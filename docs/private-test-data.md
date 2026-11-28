@@ -223,3 +223,12 @@ records lossless reversal of the preview's 3x nearest-neighbor display; the orig
 full capture and calibration were not saved. `msxp test-data` restores both through
 the existing checksum manifest. `msxp test` runs the production crop and bundled browser
 OCR regression; without the private manifest this one sample test explicitly skips.
+
+## Public percentage recovery fixtures
+
+Four lossless native frames and an extension manifest under
+`samples/live-regression/percentage-unicode-closer/` require public eligibility
+for complete percent fields with a Unicode or missing closing bracket.
+The set is 4,078,858 bytes and is committed locally in the private fixture
+repository at `b7dcfbd1`, pending a maintainer push. The test checks public
+numerical eligibility as well as the visibly labelled digits and level.

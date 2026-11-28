@@ -80,6 +80,18 @@ def test_saved_stream_recognition_and_rejection(readers,case):
         neural=result.get('neural') or {}
         parsed=interpret_exp(neural.get('text'),source_complete=neural.get('source_complete'))
         kind='full_exp' if expected.get('exp') is not None else 'percentage'
+        if expected.get('public_eligible'):
+            from exp_tracker.shadow_view import observation
+            from exp_tracker.diagnostic_evidence import project
+            from exp_tracker.diagnostic_progress import percentage_point
+            from exp_tracker.diagnostic_percentage import review
+            row=observation(result)
+            row.update(assigned_channel='streamer_a',channel='streamer_a',character_id=1,session_id=1,
+                run_id='fixture',event_id='fixture:1',hud_count=1,capture_acquired=True,timestamp_ordered=True)
+            projected=project([row])
+            decisions=review(projected,[percentage_point(r) for r in projected],
+                now=datetime.fromisoformat(result['received_at']))
+            assert decisions[0]['public_eligible'], decisions[0]
         field=parsed['strict_full' if kind=='full_exp' else 'strict_percentage_only']
         if field is None:
             proposal=parsed[kind]

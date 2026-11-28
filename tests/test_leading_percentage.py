@@ -70,7 +70,7 @@ def test_bracket_repair_is_an_ordinary_percentage_proposal_on_the_first_capture(
 
 @pytest.mark.parametrize('raw',[
     '0.85%1','170 57%1','1194.55%1','194,55%1','194.5%1',
-    '194.55%','194.55%|','I94.55%]','100.00%1','100.00%]','194.55%1[95.00%]',
+    '194.55%|','I94.55%]','100.00%1','100.00%]','194.55%1[95.00%]',
     'prefix194.55%]','1158.09%I','1,158.09%I','158.09%II','158.09%l','158.O9%I',
     'I58.09%I','158.09%I[59.00%]','1[58.09%]','158[58.09%]','1,158[58.09%]',
 ])
@@ -114,8 +114,9 @@ def test_unreadable_or_different_prior_context_does_not_block_a_valid_current_ca
         preprocessing='neutral4',source_complete=False)),
     dict(visual_level=None,neural_level=None),
 ])
-def test_current_capture_safeguards_still_block_bad_evidence(changes):
-    current=hypothesis(1,'194.55%1');current.update(changes)
+@pytest.mark.parametrize('raw',['194.55%1','[94.55%】','194.55%','[94.55%'])
+def test_current_capture_safeguards_still_block_bad_evidence(changes,raw):
+    current=hypothesis(1,raw);current.update(changes)
     assert reading(evaluate([current])[-1]) is None
 
 
@@ -232,3 +233,45 @@ def test_remembered_readings_follow_a_later_review_and_hand_out_copies():
         assert reading(value) is None
         value['percentage_review']=dict(public_eligible=True)
         assert reading(value)==fresh
+
+
+@pytest.mark.parametrize('raw,pct',[('[43.25%】','43.25'),('[43.30%】','43.30')])
+def test_unicode_closer_preserves_digits_and_reaches_public_reading(raw,pct):
+    from exp_tracker.shadow_view import raw_text
+    assert raw_text(raw)==raw
+    parsed=interpret_exp(raw)
+    assert parsed['strict_percentage_only'] is None
+    proposal,=parsed['percentage']['proposals']
+    assert proposal['reading']['percentage']==pct
+    assert proposal['edits']==[dict(index=len(raw)-1,old='】',new=']',category='closing_bracket')]
+    value=evaluate([hypothesis(1,raw)])[0]
+    assert value['percentage_review']['public_eligible']
+    assert reading(value)['percentage']==pct
+    assert value['raw_text']==raw
+
+
+@pytest.mark.parametrize('raw',['43.25%】','P[43.25%】','[43.2%】','[43.250%】',
+    '[4S.25%】','[143.25%】','[43,25%】','[43.25】','[43.25%】[43.26%]'])
+def test_unicode_closer_does_not_rescue_other_malformed_fields(raw):
+    assert interpret_exp(raw)['percentage']['classification']!='unique_proposal'
+
+
+@pytest.mark.parametrize('raw',['143.30%','[43.30%'])
+def test_complete_percentage_keeps_all_digits_without_a_closing_bracket(raw):
+    parsed=interpret_exp(raw)
+    assert parsed['strict_percentage_only'] is None
+    assert not parsed['full_exp']['proposals'] and not parsed['percentage_hypotheses']
+    assert reading(evaluate([hypothesis(1,raw)])[0])['percentage']=='43.30'
+    assert not interpret_exp(raw,source_complete=False)['percentage']['proposals']
+
+
+def test_missing_closer_still_rejects_a_plausible_exp_prefix():
+    current=hypothesis(1,'118.15%');current['visual_level']=5
+    assert reading(evaluate([current])[0]) is None
+    assert evaluate([current])[0]['percentage_review']['reason']=='ambiguous_exp_percentage_prefix'
+
+
+@pytest.mark.parametrize('raw',['143.3%','143.300%','143,30%','[143.30%',
+    '1,143.30%','P143.30%','[4S.30%','1S3.30%','143.30%extra','143.30%[44.30%]'])
+def test_missing_closer_cannot_fill_digits_or_extract_a_field(raw):
+    assert interpret_exp(raw)['percentage']['classification']!='unique_proposal'

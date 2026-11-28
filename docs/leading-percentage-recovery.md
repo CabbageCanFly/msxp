@@ -28,6 +28,58 @@ This change adds no OCR calls, model, dependency, command or schema migration.
 Restart the capture and API processes when deploying the code; no deployment or
 production data rewrite was performed for this local change.
 
+## Complete percent-terminated fields and public readings (2026-11-28)
+
+The public pipeline recovers complete fields such as `[43.25%】`, `[43.30%`
+and `143.30%`. The literal percent sign, decimal point and every percentage
+digit must be present. A Unicode closer is retained in sanitized diagnostic text
+and proposed as a closing-bracket repair. A missing closer is proposed at the
+end of the whole field. A leading `1` may stand for `[` only in the existing
+bounded `1DD.DD%` format, with DD from 10 through 99. A plausible alternative
+EXP/percentage split at the independently read level still rejects the proposal.
+Original text is preserved and the proposal stays explicitly recovered evidence.
+
+These cases use the existing current-capture gate, including fresh unique HUD
+evidence, usable level context, frame identity, crop completeness and normal
+confidence. Public continuity, jump quarantine and identity holds still apply.
+Missing-closing-bracket recovery cannot combine with a percentage-digit
+substitution. Missing digits, extra numeric prefixes and competing fields do not
+gain these rules. No capture or OCR calls are added.
+
+| Controlled comparison | Before | Candidate |
+| --- | --- | --- |
+| Full capture and public eligibility, 90 saved 1080p frames | 76 | 82 |
+| Public eligibility, independent 20-frame capture | 17 | 19 |
+| Public eligibility, read-only production snapshot of 441 attempts | 396 | 412 |
+| Lost usable readings or changed existing usable percentages | 0 | 0 |
+| Median local 90-frame public projection, seven batches of ten replays | 4.28 ms | 4.26 ms |
+
+The saved-frame comparison fixes the pixels, explicit assignment and 20-second
+replay timestamps. Five recoveries come from previously rejected field syntax.
+A sixth comes from retaining a valid unique HUD through the layout-first gate,
+which uses the same grammar. All six recovered crop values were visually checked. Fresh-frame comparison preserves capture identity holds. The
+production comparison uses the actual read-only history pipeline against one
+database snapshot, with a disposable low-priority process and no service changes.
+Its decoded-row cache is cleared between versions to avoid retaining baseline
+redaction decisions. These are replay results, not a deployed live success rate.
+The 29 remaining misses were ten name holds, six low-confidence EXP readings,
+five missing HUDs, four level-regression holds, two unreadable/ambiguous
+percentage fields, one unverified capture/level and one competing-HUD case.
+
+The earlier ASCII closing-bracket image retry increased strict OCR results on the
+90-frame set but supplied no additional public readings. Its separate experimental
+branch is excluded from this candidate.
+
+Four lossless full-frame regressions require actual public eligibility through
+the normal numerical pipeline. The 4,078,858-byte fixture set is committed locally
+in the private repository at `b7dcfbd1`, pending push.
+
+The final code suite passed 4,025 tests, with 75 explicit skips and the existing
+expected failure. The private capture regressions passed 34 cases. Comparison
+of 13,637 saved OCR texts across other regression recordings lost or changed
+zero existing numeric interpretations; five additional percentage proposals
+remain subject to the ordinary public eligibility checks.
+
 <details>
 <summary>Earlier policies and measurements, before v13</summary>
 

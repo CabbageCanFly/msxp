@@ -100,6 +100,19 @@ def _interpret_exp(text, *, source_complete=None):
         for field in ('full_exp', 'percentage'):
             result[field] = {**base, 'classification': 'unavailable', 'reason': 'missing_or_unbounded_text'}
         return result
+    missing_closer = re.fullmatch(r'(1[1-9][0-9]|\[[0-9]{1,2})\.[0-9]{2}%', text)
+    if missing_closer and source_complete is not False:
+        leading_one = text.startswith('1')
+        interpretation = ('['+text[1:] if leading_one else text)+']'
+        reading = parse_percentage_only(interpretation)
+        edits = ([dict(index=0,old='1',new='[',category='opening_bracket')] if leading_one else [])
+        edits.append(dict(index=len(text),old='',new=']',category='closing_bracket'))
+        result['percentage'].update(classification='unique_proposal',
+            reason='leading_one_bracket_recovery' if leading_one else 'complete_percentage_missing_closer',
+            proposals=[dict(reading=reading,interpretation=interpretation,
+                edits=edits,field_span=[0,len(text)],trusted=False,numerical_identity_verified=False,
+                image_verification='required',source_completeness_verified=False)])
+        return result
     # A whole 1DD.DD% field is the bounded opening-bracket confusion, not an arbitrary numeric prefix.
     leading = re.fullmatch(r'1([1-9][0-9]\.[0-9]{2})%([\]1I])', text)
     if leading and source_complete is not False:
@@ -137,6 +150,10 @@ def _interpret_exp(text, *, source_complete=None):
         index=next(i for i,c in enumerate(text) if c in 'SOB')
         corrected=text[:index]+{'S':'5','O':'0','B':'8'}[text[index]]+text[index+1:]
         parsed=interpret_exp(corrected,source_complete=source_complete)
+        # Missing-closer recovery requires literal percentage digits.
+        if corrected.endswith('%') and parsed['percentage']['reason'] in (
+                'complete_percentage_missing_closer','leading_one_bracket_recovery'):
+            return result
         for field in ('full_exp','percentage'):
             prior=parsed[field]['proposals']
             full=parsed['strict_full']
@@ -242,7 +259,8 @@ def _interpret_exp(text, *, source_complete=None):
                         trusted=False,numerical_identity_verified=False)]}
             return result
     # ')' is a bracket the strict parser already accepts; after a literal '%' it cannot be a digit.
-    if not text.endswith(('%]', '%1', '%|', '%)')):
+    unicode_percentage = re.fullmatch(r'\[[0-9]{1,2}\.[0-9]{2}%】', text)
+    if not (text.endswith(('%]', '%1', '%|', '%)')) or unicode_percentage):
         # Missing '%' is not ordinary recovery evidence. Keep a bounded review
         # hypothesis separate; no consumer may use it as a percentage endpoint.
         if source_complete is not False and re.search(r'[0-9]{1,2}\.[0-9]{2}X1$',text):

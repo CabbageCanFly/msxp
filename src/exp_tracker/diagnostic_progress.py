@@ -79,6 +79,8 @@ def _percentage_point(row, *, include_recovered=True):
     interpreted = interpret_exp(row.get('raw_text'))
     kind, reading = None, None
     leading_brackets=interpreted['percentage']['reason']=='leading_one_bracket_recovery'
+    current_capture_required=(leading_brackets or (row.get('raw_text') or '').endswith('】')
+        or interpreted['percentage']['reason']=='complete_percentage_missing_closer')
     if row.get('candidate'):
         if interpreted['strict_full'] and all(row['candidate'].get(k)==interpreted['strict_full'][k] for k in ('exp','percentage')):
             kind, reading = 'strict_full', interpreted['strict_full']
@@ -99,13 +101,13 @@ def _percentage_point(row, *, include_recovered=True):
         kind, reading = 'grammar_recovered', proposal['reading']
     if reading is None:
         return None, 'invalid_or_ambiguous_percentage'
-    if leading_brackets and (
+    if current_capture_required and (
             row.get('crop_suspect') or (row.get('neural_level') or {}).get('source_complete') is False
             or row.get('local_age_seconds') is not None and row['local_age_seconds']>15):
         return None,'unsafe_percentage_capture'
     if leading_brackets:
         raw=row['raw_text']
-        alternative=dict(exp=str(int(raw[:2])),percentage=raw[2:-2])
+        alternative=dict(exp=str(int(raw[:2])),percentage=raw[2:raw.index('%')])
         if consistency(alternative,(row.get('experimental_level') or {}).get('value'))['status']=='consistent':
             return None,'ambiguous_exp_percentage_prefix'
     point = dict(event_id=row.get('event_id'), index=row.get('index'), run_id=row.get('run_id'),
@@ -138,8 +140,8 @@ def _percentage_point(row, *, include_recovered=True):
     except (TypeError,ValueError):
         if reason in (None,'visual_level_unavailable','level_evidence_conflict'):
             reason = 'timestamp_unavailable_or_out_of_order'
-    if leading_brackets:point['requires_current_capture']=True
-    point['comparison_eligible'] = reason is None and (not leading_brackets or
+    if current_capture_required:point['requires_current_capture']=True
+    point['comparison_eligible'] = reason is None and (not current_capture_required or
         row.get('percentage_review',{}).get('current_capture',{}).get('supported') is True)
     return point, reason
 
