@@ -224,8 +224,9 @@ readings establish the real character/session and its first numerically validate
 baseline. Failed, duplicated, stale or multi-HUD frames cannot supply confirmation.
 
 Configure a streamer to pause/resume, choose a 5..300s interval (automatic recognition
-requires <=60s), rendition, timeouts, neural level/crops, public visibility or automatic
-identity. Existing historical identities require adoption before enabling automatic
+requires <=60s), rendition, timeouts, neural level/crops, 1440p capture (off by default;
+[when it helps](capture-performance.md#1440p-hevc-playback-read-at-1080p-2026-11-28)),
+public visibility or automatic identity. Existing historical identities require adoption before enabling automatic
 recognition; the portal refuses guessed mappings. New-streamer discovery uses separate
 identity state, not legacy adoption. A -> B -> A reuses IDs. Unreadable names alone do
 not interrupt plausible tracking after identity verification. Conflicts, held readings,

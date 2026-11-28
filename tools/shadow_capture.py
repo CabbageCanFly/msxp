@@ -321,6 +321,7 @@ def parser():
     source.add_argument('--channel')
     cli.add_argument('--authorized', action='store_true', help=argparse.SUPPRESS)
     cli.add_argument('--quality', default='best')
+    cli.add_argument('--capture-1440p', action='store_true', help='Request 1440p (needs the playback token) and read it at 1080p')
     cli.add_argument('--start', type=float, default=0, help='Local video seek offset, not verified frame PTS')
     cli.add_argument('--interval', type=float, default=15)
     cli.add_argument('--count', type=int, default=3)
@@ -539,7 +540,7 @@ def prepare(args, *, allow_missing_video=False, offline_fast_test=False):
     if args.output.exists() or args.save_crops and args.output.with_suffix('').exists():
         raise ValueError('Never overwrite existing diagnostic evidence')
     source = Source('file' if args.file else 'twitch', str(args.file) if args.file else args.channel,
-                    args.quality)
+                    args.quality, args.capture_1440p)
     if args.channel:
         source.streamlink_command()  # Validate channel and rendition before connecting.
     table_bytes = args.requirements.read_bytes()

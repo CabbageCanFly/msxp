@@ -84,6 +84,7 @@ class Source:
     kind: str  # file, hls (HTTP input), twitch (public playback)
     value: str
     quality: str = "best"
+    capture_1440p: bool = False  # Opt-in per streamer: request 1440p and read it at 1080p.
 
     def streamlink_command(self):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", self.quality):
@@ -100,7 +101,7 @@ class Source:
             raise ValueError("Not a Streamlink source")
         module = "exp_tracker.streamlink_playback" if self.kind == "twitch" and playback_token() else "streamlink"
         # Without this Twitch offers only H.264 and hides 1440p (HEVC, needs the playback token).
-        codecs = ["--twitch-supported-codecs", "h264,h265"] if self.kind == "twitch" else []
+        codecs = ["--twitch-supported-codecs", "h264,h265"] if self.kind == "twitch" and self.capture_1440p else []
         return [sys.executable, "-m", module, "--no-config", "--no-plugin-cache",
                 "--no-plugin-sideloading", "--webbrowser", "false", "--loglevel", "error",
                 "--http-timeout", "10", "--stream-timeout", "15", "--stream-segment-timeout", "10",
@@ -108,7 +109,7 @@ class Source:
                 "--ringbuffer-size", "4M", "--hls-live-edge", "2", *codecs, "--stdout", url, self.quality]
 
 
-def ffmpeg_command(executable, source, *, file_offset=0, keyframes_only=True, codec="ppm", max_height=1080):
+def ffmpeg_command(executable, source, *, file_offset=0, keyframes_only=True, codec="ppm"):
     command = [executable, "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "1"]
     if keyframes_only:
         command += ["-skip_frame", "nokey"]
@@ -121,9 +122,9 @@ def ffmpeg_command(executable, source, *, file_offset=0, keyframes_only=True, co
     # Decode keyframes by default; do not encode more than one preview/second.
     # This reduces CPU, NOT downloaded video bytes. The reader always drains output.
     filters = "select=isnan(prev_selected_t)+gte(t-prev_selected_t\\,1)"
-    if source.kind == "twitch" and max_height:
+    if source.capture_1440p:
         # Read 1440p at 1080p: at native size the small HUD inside an on-screen clip becomes readable.
-        filters += f",scale=-2:min({max_height}\\,ih):flags=area"
+        filters += ",scale=-2:min(1080\\,ih):flags=area"
     command += ["-an", "-sn", "-dn", "-vf", filters,
                 "-fps_mode", "vfr", "-c:v", codec, "-threads", "1", "-f", "image2pipe", "pipe:1"]
     return command
@@ -151,7 +152,6 @@ class VideoSession:
 
     # Uncompressed frames: PNG encoding was most of FFmpeg's CPU per capture (docs/capture-performance.md).
     codec = "ppm"
-    max_height = 1080  # Twitch frames are analysed at most this tall.
 
     def __init__(self, source, *, ffmpeg="ffmpeg", file_offset=0, keyframes_only=True, producer_factory=None):
         self.condition = threading.Condition()
@@ -169,8 +169,7 @@ class VideoSession:
                 self.producer = (producer_factory or subprocess.Popen)(source.streamlink_command(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 self._thread(self._logs, self.producer.stderr, "streamlink")
             self.decoder = subprocess.Popen(ffmpeg_command(ffmpeg, source, file_offset=file_offset,
-                                                           keyframes_only=keyframes_only, codec=self.codec,
-                                                           max_height=self.max_height),
+                                                           keyframes_only=keyframes_only, codec=self.codec),
                                             stdin=subprocess.PIPE if self.producer else subprocess.DEVNULL,
                                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             self._thread(self._logs, self.decoder.stderr, "ffmpeg")

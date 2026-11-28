@@ -67,6 +67,7 @@ msxp: MapleStory Classic EXP tracker
                  msxp streamer add LOGIN      add with admin defaults and tracking enabled
                  msxp streamer disable LOGIN  pause tracking, preserve history
                  msxp streamer hide LOGIN     hide publicly, keep tracking setting
+                 msxp streamer 1440p LOGIN    capture 1440p when offered (--off to stop)
                  msxp streamer merge OLD --into NEW  preview a Twitch username change (see --help)
                  msxp tracker     capture the streams + your local website (normal decoding for faster first pictures)
   More           msxp api         website only, for an existing database
@@ -381,11 +382,14 @@ def streamer(args, s):
             print(f'Merge not completed: {error}');return 1
     if args.into or args.map_character or args.apply or args.backup or args.preview:
         print('Merge options require streamer merge.');return 1
+    if args.off and args.action != '1440p':
+        print('--off requires streamer 1440p.');return 1
     raw = dict(action='roster_add' if args.action == 'add' else 'roster_update', channel=args.login,
                reason=args.reason if args.reason is not None else f'msxp streamer {args.action}')
     if args.action == 'add':
         raw.update(tracking_enabled=True, public_visible=True,
                    automatic_characters=True, experimental_neural_level=True)
+    elif args.action == '1440p':raw['capture_1440p'] = not args.off
     else:raw['tracking_enabled' if args.action == 'disable' else 'public_visible'] = False
     try:
         with Store(db, read_only=True) as store, store._transaction():plan = roster.preview(store, raw)
@@ -393,7 +397,8 @@ def streamer(args, s):
     except (ValueError, OSError, sqlite3.Error) as error:
         print(f'Not saved: {error}');return 1
     row = result['configuration']
-    print(f'Saved {row["channel"]} in {db}: tracking={row["tracking_enabled"]}, public={row["public_visible"]}.\n'
+    print(f'Saved {row["channel"]} in {db}: tracking={row["tracking_enabled"]}, public={row["public_visible"]}, '
+          f'1440p={row["capture_1440p"]}.\n'
           'The running coordinator applies settings after any in-flight capture finishes.')
     return 0
 
@@ -505,7 +510,7 @@ def main(argv=None):
     for name, text in (('help', 'show the overview'), ('install', 'install Python packages and the OCR engine'),
                        ('doctor', 'check your setup'), ('demo', 'website with fictional players'),
                        ('setup', 'create your tracker database'), ('admin', 'add and manage streamers'),
-                       ('streamer', 'add, disable tracking or hide a streamer without a browser'),
+                       ('streamer', 'add, disable, hide or set 1440p for a streamer without a browser'),
                        ('tracker', 'capture streams + local website'), ('api', 'website only'),
                        ('dashboard', 'operator view of every capture'),
                        ('health', 'missed captures and why'), ('cleanup', 'keep only the last 24 h'),
@@ -533,7 +538,8 @@ def main(argv=None):
             sub.add_argument('minutes', nargs='?', help='streamer action: minutes, or default to remove its override')
         if name == 'sql':sub.add_argument('query', nargs='?', help='optional SQL to execute instead of opening the shell')
         if name == 'streamer':
-            sub.add_argument('action', choices=['add', 'disable', 'hide', 'merge'], help='add enables tracking; merge previews a username change')
+            sub.add_argument('action', choices=['add', 'disable', 'hide', '1440p', 'merge'], help='add enables tracking; 1440p opts into 1440p capture; merge previews a username change')
+            sub.add_argument('--off', action='store_true', help='1440p: go back to the normal rendition')
             sub.add_argument('login', help='Twitch login, not a URL or character name')
             sub.add_argument('--reason', help='single-line audit reason (default: msxp streamer ACTION)')
             sub.add_argument('--into', help='merge: current Twitch username, already tracked')

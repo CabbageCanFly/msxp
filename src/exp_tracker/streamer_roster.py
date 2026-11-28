@@ -19,7 +19,7 @@ from .models import PLACEHOLDER_CHARACTER
 # The legacy authorized column remains for database compatibility, not as a capture control.
 FLAGS = ('tracking_enabled','public_visible','automatic_characters')
 DEFAULTS = dict(interval=20, quality='best', timeout=20, max_age=15, ocr_timeout=10,
-                experimental_neural_level=False, save_crops=False, discover_characters=True)
+                experimental_neural_level=False, save_crops=False, discover_characters=True, capture_1440p=False)
 
 
 def ready(store):
@@ -82,7 +82,7 @@ def selectable_character(store, channel, cid):
 
 
 def validate_policy(store, value):
-    for k in FLAGS+('experimental_neural_level','save_crops','discover_characters'):
+    for k in FLAGS+('experimental_neural_level','save_crops','discover_characters','capture_1440p'):
         if type(value.get(k)) is not bool:raise ValueError(f'{k} must be an explicit boolean')
     for k,low,high in (('interval',5,300),('timeout',1,30),('max_age',1,30),('ocr_timeout',1,30)):
         n=value.get(k)

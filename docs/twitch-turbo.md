@@ -11,9 +11,10 @@ credentials for `--twitch-status` unchanged: they do not carry your Turbo benefi
 No new dependencies or tracker command-line flags are required.
 
 The token also matters for picture quality: some channels offer 1440p (HEVC) only to an
-authenticated request. Capture asks for it and reads it at 1080p
+authenticated request. For a streamer with `msxp streamer 1440p LOGIN` turned on (off by
+default), capture asks for it and reads it at 1080p
 ([measurements](capture-performance.md#1440p-hevc-playback-read-at-1080p-2026-11-28)).
-Without a token, or with an expired one, those channels stay at 1080p H.264.
+Without the setting, or without a valid token, those channels stay at 1080p H.264.
 
 ## 1. Get your own browser token
 

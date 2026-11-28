@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
+import importlib
 from io import BytesIO
+from pathlib import Path
 import struct
 import sys
 import threading
@@ -76,18 +78,18 @@ def test_capture_decodes_uncompressed_frames_but_collection_keeps_png():
     assert command[command.index("-c:v") + 1] == "png"
 
 
-def test_twitch_requests_hevc_and_reads_it_at_1080p(monkeypatch):
+def test_1440p_capture_is_opt_in_and_read_at_1080p(monkeypatch):
     monkeypatch.setenv("TWITCH_PLAYBACK_TOKEN", "")
-    command = Source("twitch", "example").streamlink_command()
+    opted = Source("twitch", "example", capture_1440p=True)
+    command = opted.streamlink_command()
     assert command[command.index("--twitch-supported-codecs") + 1] == "h264,h265"
-    assert "--twitch-supported-codecs" not in Source("hls", "https://example.test/live").streamlink_command()
+    assert "--twitch-supported-codecs" not in Source("twitch", "example").streamlink_command()
 
-    def filters(source, **kwargs):
-        command = ffmpeg_command("ffmpeg", source, **kwargs)
+    def filters(source):
+        command = ffmpeg_command("ffmpeg", source)
         return command[command.index("-vf") + 1]
-    assert filters(Source("twitch", "example")).endswith(",scale=-2:min(1080\\,ih):flags=area")
-    assert "scale" not in filters(Source("twitch", "example"), max_height=None)  # Fixture collection.
-    assert "scale" not in filters(Source("file", "example.mp4"))  # Saved files keep their pixels.
+    assert filters(opted).endswith(",scale=-2:min(1080\\,ih):flags=area")
+    assert "scale" not in filters(Source("twitch", "example"))
 
 
 def test_source_disables_browser_and_cached_credentials(monkeypatch):
@@ -237,3 +239,11 @@ def test_snapshot_decoder_is_killed_without_waiting_for_graceful_output(monkeypa
     assert all(not thread.is_alive() for thread in session.threads)
     session.close()
     assert signals == ['kill']
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_roster_1440p_setting_reaches_the_capture_arguments(tmp_path, enabled):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    multi = importlib.import_module("multi_alpha")
+    row = dict(channel="example", source="twitch", capture_1440p=enabled)
+    assert multi.options(row, tmp_path / "db", tmp_path / "capture.jsonl").capture_1440p is enabled

@@ -110,6 +110,7 @@ whole frame at least every 300 seconds and on any doubt; it is opt-in
 | `msxp streamer add LOGIN` | Add a streamer with the admin defaults and tracking enabled |
 | `msxp streamer disable LOGIN` | Disable tracking without deleting history or changing visibility |
 | `msxp streamer hide LOGIN` | Hide a streamer from public views without changing tracking |
+| `msxp streamer 1440p LOGIN` | Capture 1440p when the channel offers it, read at 1080p (`--off` to stop; needs the playback token) |
 | `msxp streamer merge OLD --into NEW` | Preview a username change; [merge guide](docs/streamer-username-changes.md) |
 | `msxp tracker` | Captures the streams and serves your leaderboard |
 | `msxp api` | Only the website, from an existing database, without capturing |
@@ -151,6 +152,7 @@ backup file and explicitly verified mappings for duplicate characters; see
 msxp streamer add Streamer_A
 msxp streamer disable Streamer_A
 msxp streamer hide Streamer_A
+msxp streamer 1440p Streamer_A        # opt in; add --off to revert
 # From your computer, run the same commands on the server:
 msxp server streamer add Streamer_A
 msxp server streamer disable Streamer_A

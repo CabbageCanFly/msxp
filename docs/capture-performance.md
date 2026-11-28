@@ -738,10 +738,17 @@ flags.
 Twitch lists a 1440p HEVC rendition only to a request that both advertises H.265 and
 sends a playback token ([Turbo playback](twitch-turbo.md)). Streamlink advertises H.264
 only by default, so `best` was 1080p H.264 even with the token; an earlier conclusion that
-a channel offered no 1440p was wrong. Capture now passes
-`--twitch-supported-codecs h264,h265` and FFmpeg area-scales Twitch pictures taller than
-1080 down to 1080. A 1080p picture is byte-identical with and without the filter.
-Of nine live tracked channels checked, two changed rendition (Streamer_A and Streamer_B).
+a channel offered no 1440p was wrong.
+
+**Opt-in per streamer, off by default.** With the `capture_1440p` setting on, that
+streamer's capture passes `--twitch-supported-codecs h264,h265` and FFmpeg area-scales
+pictures taller than 1080 down to 1080. With it off, both commands are unchanged. The
+setting lives in the roster's existing settings JSON, so there is no schema migration and a
+row without it reads as off. Turn it on with `msxp streamer 1440p LOGIN` (`--off` to
+revert), the admin page checkbox, or `"capture_1440p": true` in a JSON config. A database
+roster applies the change without a restart. A 1080p picture is byte-identical with and
+without the filter. Of nine live tracked channels checked, two offered a different
+rendition when asked (Streamer_A and Streamer_B).
 
 **Where the garbled HUD text came from.** In paired recordings with identical source
 timestamps, Streamer_A's 1080p H.264 keyframes were sometimes doubled and smeared, then

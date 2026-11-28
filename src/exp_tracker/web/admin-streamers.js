@@ -2,7 +2,7 @@
 export function streamerUI({api, onSaved=()=>{}}) {
   const $=id=>document.getElementById(id), form=$('streamer-form');
   let rows=[], preview=null, busy=false, loading=false, version=0;
-  const flags=['tracking_enabled','public_visible','automatic_characters','discover_characters','experimental_neural_level','save_crops'];
+  const flags=['tracking_enabled','public_visible','automatic_characters','discover_characters','experimental_neural_level','save_crops','capture_1440p'];
   const numeric=['interval','timeout','max_age','ocr_timeout'];
   function message(text,error=false){$('streamer-status').textContent=text;$('streamer-status').classList.toggle('warning',error);}
   function cancel(){version++;preview=null;$('streamer-review').hidden=true;}

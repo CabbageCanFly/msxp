@@ -22,7 +22,6 @@ MAX_SECONDS = 60
 
 class DiagnosticSession(VideoSession):
     codec = 'png'  # Saved fixtures are FFmpeg's native PNG files.
-    max_height = None  # Fixtures keep the source pixels.
 
     def __init__(self, *args, **kwargs):
         try:

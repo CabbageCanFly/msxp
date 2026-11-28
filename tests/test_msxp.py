@@ -331,6 +331,15 @@ def test_streamer_commands_share_admin_defaults_and_preserve_other_settings(tmp_
         assert streamer_roster.entry(store, 'streamer_a') == hidden | {'tracking_enabled': False, 'revision': hidden['revision'] + 1}
         events = store.db.execute('SELECT reason FROM streamer_roster_events ORDER BY rowid').fetchall()
         assert [r[0] for r in events] == ['msxp streamer add', 'Custom capture settings', 'Hide from public', 'msxp streamer disable']
+    with Store(db) as store, store._transaction():
+        # A row saved before the 1440p setting existed reads as off.
+        store.db.execute("UPDATE streamer_capture SET settings_json=json_remove(settings_json,'$.capture_1440p')")
+        assert streamer_roster.entry(store, 'streamer_a')['capture_1440p'] is False
+    for extra, expected in (([], True), (['--off'], False)):
+        assert msxp.main(['streamer', '1440p', 'streamer_a', *extra]) == 0
+        with Store(db, read_only=True) as store:
+            assert streamer_roster.entry(store, 'streamer_a')['capture_1440p'] is expected
+    assert msxp.main(['streamer', 'hide', 'streamer_a', '--off']) == 1
     assert str(db) in capsys.readouterr().out
 
 

@@ -76,7 +76,7 @@ def validate_config(value, *, offline_fast_test=False, existing_root=None):
     result, seen = [], set()
     for row in streams:
         allowed = {'channel', 'character', 'source', 'file', 'start', 'interval', 'count', 'authorized', 'enabled',
-                   'experimental_neural_level', 'save_crops', 'timeout', 'max_age', 'ocr_timeout', 'quality'}
+                   'experimental_neural_level', 'save_crops', 'timeout', 'max_age', 'ocr_timeout', 'quality', 'capture_1440p'}
         if not isinstance(row, dict) or set(row) - allowed:
             raise ValueError('Unknown stream configuration field')
         channel, character = row.get('channel'), row.get('character')
@@ -89,7 +89,7 @@ def validate_config(value, *, offline_fast_test=False, existing_root=None):
             raise ValueError('Source must be file or twitch')
         if offline_fast_test and row.get('enabled', True) and row['source'] != 'file':
             raise ValueError('Offline fast testing requires ALL sources to be local video')
-        for key in ('authorized', 'experimental_neural_level', 'save_crops', 'enabled'):
+        for key in ('authorized', 'experimental_neural_level', 'save_crops', 'capture_1440p', 'enabled'):
             if key in row and type(row[key]) is not bool:
                 raise ValueError(f'{key} must be an explicit boolean')
         for key, default, low, high in [('count',3,1,60), ('interval',15,3 if offline_fast_test else 5,300), ('start',0,0,86400),
@@ -253,7 +253,7 @@ def options(row, database, output):
     for key in ('count','interval','start','timeout','max_age','ocr_timeout','quality'):
         if key in row:
             argv += ['--'+key.replace('_','-'), str(row[key])]
-    for key in ('authorized','experimental_neural_level','save_crops'):
+    for key in ('authorized','experimental_neural_level','save_crops','capture_1440p'):
         if row.get(key): argv.append('--'+key.replace('_','-'))
     return shadow.parser().parse_args(argv)
 
