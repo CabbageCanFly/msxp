@@ -29,9 +29,9 @@ from exp_tracker.shadow_types import parse_percentage_only, partial_percentage
 from exp_tracker.store import Store
 from exp_tracker.diagnostics import Diagnostics
 from adaptive_hud import CachedLocator, locate, level_reading
-from analyze_temporal_ocr import complete_pair
-from benchmark_rapidocr import context_box, interpret
-from infer_exp_level import infer_levels
+from exp_tracker.diagnostic_geometry import context_box
+from exp_tracker.diagnostic_ocr import bracketed_pair, interpret
+from exp_tracker.exp_consistency import infer_levels
 from shadow_neural import EXP_SIZE, png_bytes, pack, checked_level, empty_level
 
 
@@ -270,7 +270,7 @@ def analyze(frame, requirements, read_line, *, max_age=15, locator=locate,
     result['timings']['neural_bridge_seconds'] = clock() - started
     if result['neural'] is not None:
         result['parsed_diagnostic'] = interpret(result['neural']['text'])
-        result['candidate'] = complete_pair(result['neural']['text'])
+        result['candidate'] = bracketed_pair(result['parsed_diagnostic'])
         if result['candidate'] is not None:
             result['diagnostic_type'] = 'full_exp_pair'
         else:

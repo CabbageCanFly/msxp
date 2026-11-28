@@ -19,56 +19,9 @@ import time
 
 # The experiment environment need not install the production project's dependencies.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from exp_tracker.parsing import parse_exp
+from exp_tracker.diagnostic_geometry import context_box
+from exp_tracker.diagnostic_ocr import NUMBER, PERCENT, interpret
 from exp_tracker.models import Region
-
-
-NUMBER = r'(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)'
-PERCENT = r'[0-9]{1,2}\.[0-9]{2}'
-
-
-def interpret(text):
-    """Untrusted diagnostics: missing punctuation allowed, missing numbers never filled.
-
-    Two quantities need an opening delimiter or whitespace plus an explicit percent
-    sign. Concatenated numbers with a missing opener are deliberately ambiguous.
-    """
-    result = dict(exp=None, percentage=None, pair=None, bracketed_syntax=False,
-                  trusted=False, reason='no_single_line', tokens=None)
-    if text is None:
-        return result
-    strict = parse_exp(text)
-    loose = re.fullmatch(rf'\s*(?:EXP[.:]?)?\s*({NUMBER})(\s*[\[(]\s*|\s+)'
-                         rf'({PERCENT})\s*(%?)\s*[\])]?\s*', text, re.I)
-    complete = strict is not None or bool(loose and (any(c in loose[2] for c in '[(') or loose[4] == '%'))
-    if strict is not None:
-        result.update(exp=strict[0], percentage=strict[1], bracketed_syntax=True)
-    elif loose and (any(c in loose[2] for c in '[(') or loose[4] == '%'):
-        result.update(exp=int(loose[1].replace(',', '').replace('.', '')), percentage=float(loose[3]))
-    else:
-        exp = re.match(rf'\s*(?:EXP[.:]?)?\s*({NUMBER})\s*[\[(]', text, re.I)
-        percent = re.search(rf'[\[(]\s*({PERCENT})\s*%\s*[\])]?\s*$', text)
-        result.update(exp=int(exp[1].replace(',', '').replace('.', '')) if exp else None,
-                      percentage=float(percent[1]) if percent else None)
-    tokens = re.fullmatch(r'\s*(?:EXP[.:]?)?\s*([^\[\]()]+)[\[(]([^\[\]()%]+)%?[\])]?\s*', text, re.I)
-    if tokens:
-        result['tokens'] = dict(exp=tokens[1].strip(), percentage=tokens[2].strip())
-    delimited = re.fullmatch(r'\s*(?:EXP[.:]?)?\s*([^\[\(]+)[\[(]([^%]+)%(.*)', text, re.I)
-    if delimited:
-        # Explicitly retain extra suffix digits; token diagnostics never rescue a pair.
-        result['tokens'] = dict(exp=delimited[1].strip(), percentage=delimited[2].strip(),
-                                suffix=delimited[3])
-    if complete and result['exp'] is not None and result['percentage'] is not None:
-        if result['exp'] > 2**63-1 or not 0 <= result['percentage'] < 100:
-            result['reason'] = 'out_of_range'
-        elif result['exp'] == 0 and result['percentage'] != 0:
-            result['reason'] = 'inconsistent_zero'
-        else:
-            result['pair'] = [result['exp'], result['percentage']]
-            result['reason'] = 'bracketed_diagnostic' if result['bracketed_syntax'] else 'insufficient_punctuation'
-    else:
-        result['reason'] = 'partial_or_unparseable'
-    return result
 
 
 def digit_edits(observed, expected):
@@ -144,15 +97,6 @@ def automatic_crops(manifest, data, saved):
     return result
 
 
-def context_box(region, size, padding):
-    """Expand native floor/ceil coordinates; never synthesize out-of-frame pixels."""
-    if type(padding) is not int or padding not in (0, 2, 4) or min(size) <= 0:
-        raise ValueError('Context requires positive frame dimensions and 0, 2 or 4 native pixels')
-    left, top, right, bottom = region.pixels(*size)
-    return (max(0, left-padding), max(0, top-padding),
-            min(size[0], right+padding), min(size[1], bottom+padding))
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest', type=Path)
@@ -171,7 +115,8 @@ def main(argv=None):
     data = json.loads(args.manifest.read_text())
     stream = data['examples'][0]['id'].split('/')[0]
     selected = data['examples'] if args.all else [e for e in data['examples'] if int(e['id'].split('/')[1]) in plan['selection'][stream]]
-    files = [args.manifest, args.plan, Path(__file__), Path(__file__).parents[1]/'src/exp_tracker/parsing.py']
+    files = [args.manifest, args.plan, Path(__file__), *(Path(__file__).parents[1]/'src/exp_tracker'/name
+             for name in ('parsing.py', 'diagnostic_ocr.py', 'diagnostic_geometry.py'))]
     saved = json.loads(args.automatic_results.read_text()) if args.automatic_results else None
     sources = (automatic_crops(args.manifest, data, saved) if saved else
                {item['id']: crop_path(args.manifest, data, item) for item in selected})

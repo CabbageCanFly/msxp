@@ -75,3 +75,12 @@ def suspect_crop(record):
         origin=exp_vertical_origin(candidate['anchors'],step)
         return origin is not None and box[3]<math.ceil(origin+.105*step)
     except (KeyError,TypeError):return False
+
+
+def context_box(region, size, padding):
+    """Expand native floor/ceil coordinates; never synthesize out-of-frame pixels."""
+    if type(padding) is not int or padding not in (0, 2, 4) or min(size) <= 0:
+        raise ValueError('Context requires positive frame dimensions and 0, 2 or 4 native pixels')
+    left, top, right, bottom = region.pixels(*size)
+    return (max(0, left-padding), max(0, top-padding),
+            min(size[0], right+padding), min(size[1], bottom+padding))

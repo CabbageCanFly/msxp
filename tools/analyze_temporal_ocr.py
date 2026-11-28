@@ -5,12 +5,14 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from benchmark_rapidocr import interpret
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from exp_tracker.diagnostic_ocr import bracketed_pair, interpret
 
 
 def complete_pair(text):
-    parsed = interpret(text)
-    return parsed['pair'] if parsed['bracketed_syntax'] else None
+    return bracketed_pair(interpret(text))
 
 
 def index_rows(records):
