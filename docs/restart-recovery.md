@@ -219,3 +219,42 @@ cases were deliberately deselected. The initial sandbox run blocked a local
 loopback client; the final bounded run with loopback access passed. `git diff
 --check` also passed. Ubuntu systemd installation, live capture and restart timing
 have not been exercised for this integration.
+
+## Refactoring rollout on 28 November 2026
+
+Candidate `e2a8841` was fast-forwarded to main and deployed after an online SQLite
+snapshot passed integrity and foreign-key verification. Its companion ownership
+marker matched the live marker. The deployed change moves OCR parsing and level
+preprocessing out of benchmark modules, parses capture text once, and serves the
+popup click guard on Python product routes.
+
+Capture restarted first while the existing API continued serving. Seventeen new
+attempts and zero journal error lines were confirmed before restarting the API.
+The first HTTP probe immediately after systemd reported active preceded the
+listener becoming ready. Subsequent probes succeeded. Backend code fingerprints
+invalidated the old publication cache, so the directory rebuilt from cold.
+All 141 cards completed warming in approximately four minutes. At the final
+check, an active detail reading was about three seconds old. Across 196
+post-restart attempts, scheduler skipped-deadline counters stayed at zero.
+There were 120 diagnostic pairs, 28 percentage-only readings, 36 unavailable
+attempts, ten malformed/unavailable attempts and two offline/unavailable capture
+failures. Both services were active with zero automatic restarts and zero
+journal error lines. The observed median capture interval was 20 seconds.
+The public frontend, personal tracker, EXP table and popup script returned HTTP
+200, and the external API served all 141 cards.
+
+This observation covers roughly five minutes after the capture restart.
+Long-term capacity and manual Safari/OBS checks retain the limits recorded
+during validation.
+
+Validation preceding rollout included 3,950 Python passes, 75 explicit skips and
+one expected failure, 315 JavaScript passes, and 106 isolated Linux passes.
+The exhaustive 206-frame sweep produced the same 204 passes, one failure and one
+expected failure on both revisions. The maintainer accepted these existing
+failures and the documented browser verification limits.
+
+The recorded rollback target is `31dd3a0`. With a clean deployment checkout,
+switch to that exact revision and restart capture and API in stages, checking
+new captures and directory recovery after each. Keep the current tracking
+database and its ownership marker. A database restore requires a separate
+decision because it discards observations made after the snapshot.
