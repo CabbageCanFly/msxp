@@ -61,7 +61,7 @@ def empty_level(status):
 
 
 def level_result(raw, inference_seconds, preprocess_seconds):
-    from benchmark_rapidocr_levels import numeric_level
+    from exp_tracker.neural_level import numeric_level
     texts, scores = raw.get('txts'), raw.get('scores')
     if (texts is not None and (not isinstance(texts,(list,tuple)) or len(texts)>8
             or any(not isinstance(t,str) or len(t)>160 for t in texts))):

@@ -82,7 +82,7 @@ def recognize_fields(engine,image,level_payload=None,*,experimental=False):
                 result['neural_level']=empty_level('invalid_crop')
             else:
                 try:
-                    from benchmark_rapidocr_levels import preprocess
+                    from exp_tracker.neural_level import preprocess
                     from exp_tracker.diagnostic_geometry import level_tile_box
                     from exp_tracker.diagnostic_evidence import NEURAL_SEED_SCORE
                     started=time.perf_counter()

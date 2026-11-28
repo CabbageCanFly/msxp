@@ -8,31 +8,11 @@ from pathlib import Path
 import re
 import time
 
-from PIL import Image, ImageChops, ImageOps
+from PIL import Image
 
 from benchmark_rapidocr import timing
+from exp_tracker.neural_level import VARIANTS, numeric_level, preprocess
 from shadow_review import dump_new, private
-
-VARIANTS = ('rgb2', 'rgb4', 'neutral4')
-
-
-def preprocess(image, variant):
-    if variant not in VARIANTS:
-        raise ValueError('Only the three predeclared variants are supported')
-    image = image.convert('RGB')
-    if variant == 'neutral4':
-        red, green, blue = image.split()
-        image = ImageOps.invert(ImageChops.darker(ImageChops.darker(red, green), blue)).convert('RGB')
-    scale = 2 if variant == 'rgb2' else 4
-    return image.resize((image.width*scale, image.height*scale), Image.Resampling.BICUBIC)
-
-
-def numeric_level(text):
-    """Whole ASCII numeral, no internal space joining, prefixes, S->5 or zero repair."""
-    if not isinstance(text, str) or not re.fullmatch(r'[1-9][0-9]{0,2}', text.strip()):
-        return None
-    level = int(text.strip())
-    return level if 1 <= level <= 200 else None
 
 
 def score(text, reference, negative=False):
