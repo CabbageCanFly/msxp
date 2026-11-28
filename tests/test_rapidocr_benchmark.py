@@ -1,9 +1,16 @@
 """Parser/scoring tests need no neural dependencies, models, or private examples."""
 
 import importlib
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+
+
+def test_benchmark_help_without_site_packages():
+    script = Path(__file__).parents[1] / 'tools/benchmark_rapidocr.py'
+    subprocess.run([sys.executable, '-S', str(script), '--help'], check=True, capture_output=True)
 
 
 @pytest.fixture
