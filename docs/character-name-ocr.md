@@ -172,6 +172,40 @@ right discovery name on all 26. One stream and one name: broader fonts are untes
 An existing record saved under the wrong spelling still needs the reviewed rename
 described under [job-line remnants](#job-line-remnants-in-name-crops-2026-10-25).
 
+## Residual ghosted name text (2026-11-28 investigation)
+
+A follow-up used the current identity reader on 105 unique-HUD frames from one
+stream: 85 older saved frames and 20 fresh frames. It supplied the selected name
+and cached job, exercising the existing known-name retries. This is tracking replay,
+not an automatic-discovery benchmark or a general name-accuracy estimate.
+
+Of these frames, 101 read the correct name at the ordinary 0.90 threshold. Two read
+the correct name below that threshold; two returned another spelling and requested
+an identity hold. The four difficult crops contain soft or doubled strokes; visual
+inspection found no clipped name letters. Threshold, padding, sharpening and
+resampling experiments did not safely recover the three older weak readings.
+
+Two resampling variants independently read the fresh mismatch correctly above
+0.90. However, substituting that genuine OCR evidence in the private capture replay
+left public eligibility unchanged at **19/20**: the same frame still failed EXP
+confidence. This is an OCR improvement on one development frame, with no demonstrated
+public-reading gain. It is not shipped. More retries would add model calls and
+need independent name and near-name controls before consideration.
+
+A separate read-only production snapshot contained 470 attempts. With the pending
+percentage-recovery candidate applied only in a disposable process, 438 were public
+eligible. Hypothetically unwrapping every identity hold admitted just two more;
+other held attempts still failed independent checks. This unsafe diagnostic probe
+is neither a proposed policy nor evidence that those two readings are correct.
+Its snapshot differs from the earlier percentage-recovery comparison; the counts
+are not a before/after production success rate.
+
+No name thresholds, matching rules, model settings or production services changed.
+Private scripts, raw evidence, native crops and enlarged previews remain under the
+Git-ignored `private/` directory. The local report supplied with the investigation
+maps each crop to its saved full frame. Earlier name fixes above and identity-risk
+full-frame rechecks remain necessary.
+
 ## Run it
 
 Run from this worktree. Its optional environments and footage remain at their
