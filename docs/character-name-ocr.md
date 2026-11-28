@@ -174,6 +174,9 @@ described under [job-line remnants](#job-line-remnants-in-name-crops-2026-10-25)
 
 ## Residual ghosted name text (2026-11-28 investigation)
 
+Later the same day: for one affected stream the doubled strokes came from its 1080p H.264
+keyframes, not from the source picture. See [1440p playback](capture-performance.md#1440p-hevc-playback-read-at-1080p-2026-11-28).
+
 Unreadable names already permit ordinary numeric tracking when there is no
 unresolved identity conflict. A failed job read does not cancel EXP tracking.
 A different observed name creates a hold, which survives later unreadable names

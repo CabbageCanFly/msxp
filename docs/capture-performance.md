@@ -732,3 +732,50 @@ flags.
 - The region search was evaluated on 78 frames from three recordings, not on live
   stream cuts, overlays or long sequences at 60 s spacing.
 - Twitch access-token and playlist request rates at 15 channels per minute are untested.
+
+## 1440p HEVC playback, read at 1080p (2026-11-28)
+
+Twitch lists a 1440p HEVC rendition only to a request that both advertises H.265 and
+sends a playback token ([Turbo playback](twitch-turbo.md)). Streamlink advertises H.264
+only by default, so `best` was 1080p H.264 even with the token; an earlier conclusion that
+a channel offered no 1440p was wrong. Capture now passes
+`--twitch-supported-codecs h264,h265` and FFmpeg area-scales Twitch pictures taller than
+1080 down to 1080. A 1080p picture is byte-identical with and without the filter.
+Of nine live tracked channels checked, two changed rendition (Streamer_A and Streamer_B).
+
+**Where the garbled HUD text came from.** In paired recordings with identical source
+timestamps, Streamer_A's 1080p H.264 keyframes were sometimes doubled and smeared, then
+sharpened over the next 4-20 frames; the 1440p HEVC frames of the same instants were clean.
+Over 5,520 game frames there were 5 such episodes (1.1% of frames, 5 of 46 keyframes), all
+starting on a keyframe. A capture opens a new connection and reads its first picture, which
+is that keyframe. Streamer_B showed no such spikes.
+
+**Why not read 1440p natively.** While Streamer_A played a clip of their own earlier
+stream in a browser, the small HUD inside the video player became readable at native size:
+10 old values passed public eligibility. Scaled to 1080p, that HUD was not found. This does
+not protect against a clip shown large enough to be read at 1080p, which was already possible.
+
+Real capture, identity and public policy over one frame per second of the paired recordings
+(the keyframe rows are what production reads):
+
+| Paired replay | 1080p H.264 public | 1440p at 1080p public | Different values |
+| --- | ---: | ---: | ---: |
+| Streamer_A, game visible, keyframes | 41 / 46 | 46 / 46 | 0 |
+| Streamer_A, game visible, all | 86 / 92 | 92 / 92 | 0 |
+| Streamer_B, keyframes | 48 / 59 | 56 / 59 | 0 |
+| Streamer_B, all | 98 / 118 | 111 / 118 | 0 |
+
+Streamer_A's exact names went from 87 (plus 2 other spellings) to 92 of 92. Streamer_B lost
+4 frames that 1080p H.264 read and gained 17, all HUD-not-found differences. Area scaling
+beat bicubic and lanczos on Streamer_B (111, 100, 101) and tied on Streamer_A.
+
+Thirty interleaved fresh connections per channel agreed: public readings 21 to 21 for
+Streamer_A (the other nine had the HUD covered) and 21 to 27 for Streamer_B. Median analysis
+time stayed at 2.6-2.8 s, and time to first picture rose by under 0.1 s.
+
+**Cost.** Decoding to the first picture on a Windows development PC, 25 runs on identical
+bytes, went from 27-30 ms of CPU to 64-70 ms, and peak decoder memory from 43 MB to about
+67 MB. Advertised bitrate rose from 8.0 to about 9.7 Mbps; two-minute recordings were 17%
+and 18% larger. Unmeasured: VPS CPU, network bytes per production capture, offline channels,
+and longer or busier periods. Reading a later frame of a 1080p segment would avoid some bad
+keyframes (Streamer_A 45 / 46 one second in, Streamer_B 50 / 59) but is not implemented.

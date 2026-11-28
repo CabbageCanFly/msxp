@@ -10,6 +10,11 @@ This authenticates playback as your account. Keep the existing application
 credentials for `--twitch-status` unchanged: they do not carry your Turbo benefits.
 No new dependencies or tracker command-line flags are required.
 
+The token also matters for picture quality: some channels offer 1440p (HEVC) only to an
+authenticated request. Capture asks for it and reads it at 1080p
+([measurements](capture-performance.md#1440p-hevc-playback-read-at-1080p-2026-11-28)).
+Without a token, or with an expired one, those channels stay at 1080p H.264.
+
 ## 1. Get your own browser token
 
 Activate Turbo on the account you intend to use and sign in at `https://www.twitch.tv`.

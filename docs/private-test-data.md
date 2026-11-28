@@ -108,6 +108,7 @@ All original capture pixels are retained losslessly; generated RGBA/PGM files ca
 | Saved capture logs for replay tests | `private/test-fixtures/runs/` | A frozen copy of tracker logs. Tests read an anonymized copy built from it using the private `names.json` |
 | Compact live regressions (28.5 MB) | `samples/live-regression/` | Restore with `msxp test-data`; the private manifest holds the labels and provenance |
 | Faint status-name stroke, 3 frames at 720p (1.5 MB) | `samples/live-regression/faint-name-stroke/` | Restore with `msxp test-data`; an extension manifest there adds the cases without changing the base one |
+| 1440p read at 1080p, 3 frames (5.0 MB) | `samples/live-regression/downscaled-1440p/` | Restore with `msxp test-data`; an extension manifest there adds the cases. Recreate from a paired recording with the capture FFmpeg filter |
 | Safari browser replays (139 MB) | `samples/safari/` | Restore with `msxp test-data`; lossless HUD PNGs, original pickup archives and private labels |
 
 `tools/rebuild_fixture_crops.py --check` regenerates every crop from its saved full frame (or recording fallback) and compares pixels
