@@ -49,6 +49,7 @@ SHADOW_ASSETS = {
 }
 DIRECTORY_ASSETS = {'/static/streams.js': ('streams.js','text/javascript')}
 PRODUCT_ASSETS = {'/static/overlay-stats.js':('overlay-stats.js','text/javascript'),'/static/exp-bars.js':('exp-bars.js','text/javascript'),
+                  '/static/local/popover-guard.js':('local/popover-guard.js','text/javascript'),
                   '/static/username-history.js':('username-history.js','text/javascript'),
                   '/static/product.css':('product.css','text/css'),'/static/product.js':('product.js','text/javascript')}
 # Public-only mode also serves these shared assets; everything else outside the product is refused.
