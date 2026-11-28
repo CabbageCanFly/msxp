@@ -174,6 +174,15 @@ described under [job-line remnants](#job-line-remnants-in-name-crops-2026-10-25)
 
 ## Residual ghosted name text (2026-11-28 investigation)
 
+Unreadable names already permit ordinary numeric tracking when there is no
+unresolved identity conflict. A failed job read does not cancel EXP tracking.
+A different observed name creates a hold, which survives later unreadable names
+until identity is confirmed. Similar spelling, matching job and plausible numeric
+progress do not resolve that conflict: another character can share those properties.
+An identity hold is the first blocking gate, not proof that the name is the only
+reason a capture cannot become a public reading. Inspect the underlying numeric
+evidence before counting the potential benefit of a name fix.
+
 A follow-up used the current identity reader on 105 unique-HUD frames from one
 stream: 85 older saved frames and 20 fresh frames. It supplied the selected name
 and cached job, exercising the existing known-name retries. This is tracking replay,
