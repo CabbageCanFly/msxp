@@ -76,6 +76,20 @@ def test_capture_decodes_uncompressed_frames_but_collection_keeps_png():
     assert command[command.index("-c:v") + 1] == "png"
 
 
+def test_twitch_requests_hevc_and_reads_it_at_1080p(monkeypatch):
+    monkeypatch.setenv("TWITCH_PLAYBACK_TOKEN", "")
+    command = Source("twitch", "example").streamlink_command()
+    assert command[command.index("--twitch-supported-codecs") + 1] == "h264,h265"
+    assert "--twitch-supported-codecs" not in Source("hls", "https://example.test/live").streamlink_command()
+
+    def filters(source, **kwargs):
+        command = ffmpeg_command("ffmpeg", source, **kwargs)
+        return command[command.index("-vf") + 1]
+    assert filters(Source("twitch", "example")).endswith(",scale=-2:min(1080\\,ih):flags=area")
+    assert "scale" not in filters(Source("twitch", "example"), max_height=None)  # Fixture collection.
+    assert "scale" not in filters(Source("file", "example.mp4"))  # Saved files keep their pixels.
+
+
 def test_source_disables_browser_and_cached_credentials(monkeypatch):
     monkeypatch.setenv("TWITCH_PLAYBACK_TOKEN", "")
     command = Source("twitch", "example").streamlink_command()
