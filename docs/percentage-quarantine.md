@@ -192,3 +192,25 @@ Invalid supplied score metadata also abstains. Legacy logs without score metadat
 retain their previous behavior. Retained raw attempts are re-evaluated on replay;
 already folded retention checkpoints and archived daily totals are not repaired.
 This is a conservative score filter, not a calibrated correctness guarantee.
+
+### Low-confidence pixel investigation (2026-11-28)
+
+A follow-up replay examined 175 saved full frames from one stream, including
+35 newly collected frames and 30 earlier paired-capture frames. Of 170 localized
+EXP crops, two scored below 0.85. Both had smeared/doubled digit strokes. This is
+a bounded development sample, not an explanation of every production rejection.
+
+Grayscale, sharpening, resampling, padding, wider context and Tesseract trials
+did not demonstrate an additional safe public reading. Padding raised one
+unchanged `43.22` hypothesis from 0.78341 to 0.91801; sharpening raised another
+unchanged `50.17` hypothesis from 0.83157 to 0.93549. The adjacent clear frames
+showed 43.27% and 60.17%, respectively. This was AI-assisted inspection after
+seeing OCR, not independent blinded adjudication. The public replay still
+withheld these probes, including a second-capture requirement on the former.
+
+The original 90/20-frame public replays remained at 82/19 eligible readings.
+The additional 35/30-frame samples had 35/29 eligible readings and no EXP scores
+below 0.85. No threshold, model or crop-processing change was shipped. A higher
+score or agreement between correlated preprocessing variants cannot by itself
+establish recovered digits. Private native crops, adjacent-frame comparisons
+and experiment receipts remain outside Git.
