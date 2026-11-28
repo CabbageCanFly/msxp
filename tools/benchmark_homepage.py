@@ -120,8 +120,8 @@ def measure(db,channels,open_runs,next_n,start,repeat,full_replay=False,viewers=
         """Seconds until every appended capture is visible through the HTTP API."""
         tick=time.monotonic()
         while time.monotonic()-tick<600:
-            players={p['channel']:p for p in get(server,'/api/players')[1]['players']}
-            if all(players.get(c,{}).get('latest_attempt_at')==s.isoformat() for c,s in stamps.items()):return round(time.monotonic()-tick,2)
+            readings={p['channel']:(p.get('reading') or {}).get('timestamp') for p in get(server,'/api/players')[1]['players']}
+            if all(readings.get(c)==s.isoformat() for c,s in stamps.items()):return round(time.monotonic()-tick,2)
             time.sleep(.05)
         raise AssertionError('Publication did not arrive')
     def stats():
@@ -130,7 +130,9 @@ def measure(db,channels,open_runs,next_n,start,repeat,full_replay=False,viewers=
     try:
         ms,body=get(server,'/api/players')
         result['cold_first_response_ms']=round(ms,1);result['cold_first_warming']=len(body.get('warming',[]))
-        while len(get(server,'/api/players')[1]['players'])<channels:time.sleep(.1)
+        while len(get(server,'/api/players')[1]['players'])<channels:
+            if time.monotonic()-tick>=600:raise AssertionError('Initial directory did not arrive')
+            time.sleep(.1)
         result['cold_full_availability_seconds']=round(time.monotonic()-tick,1);result['cold_cpu_seconds']=round(cpu()-used,1)
         warm=[get(server,'/api/players')[0] for _ in range(repeat)]
         result['home_warm_ms']=dict(median=round(statistics.median(warm),1),max=round(max(warm),1))
