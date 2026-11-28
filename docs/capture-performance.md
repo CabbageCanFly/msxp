@@ -783,6 +783,24 @@ time stayed at 2.6-2.8 s, and time to first picture rose by under 0.1 s.
 **Cost.** Decoding to the first picture on a Windows development PC, 25 runs on identical
 bytes, went from 27-30 ms of CPU to 64-70 ms, and peak decoder memory from 43 MB to about
 67 MB. Advertised bitrate rose from 8.0 to about 9.7 Mbps; two-minute recordings were 17%
-and 18% larger. Unmeasured: VPS CPU, network bytes per production capture, offline channels,
-and longer or busier periods. Reading a later frame of a 1080p segment would avoid some bad
+and 18% larger. Unmeasured: network bytes per production capture, offline channels, and longer or
+busier periods. Reading a later frame of a 1080p segment would avoid some bad
 keyframes (Streamer_A 45 / 46 one second in, Streamer_B 50 / 59) but is not implemented.
+
+### Live result on the VPS (2026-11-28)
+
+Enabled for Streamer_A and Streamer_B, then turned off for Streamer_B about 17 minutes later.
+Streamer_B's EXP confidence was lower on the live 1440p path, and recovered when switched back.
+This did not match the paired recording above, so a recorded replay alone is not enough to opt a
+channel in; check its live scores.
+
+| Streamer_B EXP score | Reads | Median | Below 0.90 | Below 0.85 |
+| --- | ---: | ---: | ---: | ---: |
+| 1080p, three hours before | 531 | 0.987 | 0.8% | 0 |
+| 1080p, new code, setting off | 53 | 0.979 | 3.8% | 1 |
+| 1440p on | 51 | 0.955 | 17.6% | 1 |
+| 1080p again | 20 | 0.980 | 5.0% | 0 |
+
+These are short windows on one channel. The tracker used 180% of a core with the setting off and
+183% with it on for two channels. Streamer_A's screen was covered the whole time, so **its live
+gain is not yet confirmed**.

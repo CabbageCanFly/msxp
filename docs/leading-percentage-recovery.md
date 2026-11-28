@@ -71,8 +71,8 @@ The earlier ASCII closing-bracket image retry increased strict OCR results on th
 branch is excluded from this candidate.
 
 Four lossless full-frame regressions require actual public eligibility through
-the normal numerical pipeline. The 4,078,858-byte fixture set is committed locally
-in the private repository at `b7dcfbd1`, pending push.
+the normal numerical pipeline. The 4,078,858-byte fixture set is in the private
+repository since `b7dcfbd1`.
 
 The final code suite passed 4,025 tests, with 75 explicit skips and the existing
 expected failure. The private capture regressions passed 34 cases. Comparison

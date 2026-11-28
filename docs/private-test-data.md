@@ -230,6 +230,6 @@ OCR regression; without the private manifest this one sample test explicitly ski
 Four lossless native frames and an extension manifest under
 `samples/live-regression/percentage-unicode-closer/` require public eligibility
 for complete percent fields with a Unicode or missing closing bracket.
-The set is 4,078,858 bytes and is committed locally in the private fixture
-repository at `b7dcfbd1`, pending a maintainer push. The test checks public
+The set is 4,078,858 bytes, in the private fixture repository since
+`b7dcfbd1`. The test checks public
 numerical eligibility as well as the visibly labelled digits and level.
