@@ -801,6 +801,24 @@ channel in; check its live scores.
 | 1440p on | 51 | 0.955 | 17.6% | 1 |
 | 1080p again | 20 | 0.980 | 5.0% | 0 |
 
-These are short windows on one channel. The tracker used 180% of a core with the setting off and
-183% with it on for two channels. Streamer_A's screen was covered the whole time, so **its live
-gain is not yet confirmed**.
+These are short windows on one channel. Streamer_A's screen was covered during this first check.
+
+Streamer_A, checked on 2026-11-29 after about 20 hours on 1440p, compared with five hours of 1080p
+the day before:
+
+| Streamer_A | 1080p | 1440p |
+| --- | ---: | ---: |
+| Captures | 976 | 1,041 |
+| EXP score median | 0.950 | 0.978 |
+| Below 0.90 | 9.9% | 0% |
+| Below 0.85 | 1.3% | 0 |
+| Malformed captures | 100 | 0 |
+| Impossible percentages (an extra leading digit) | 24 | 0 |
+
+**The live gain is confirmed.** Every hour on 1440p had no reads below 0.90, and the percentage only
+went forward apart from character switches. No-HUD captures rose from 117 to 187, mostly while a
+browser covered the game.
+
+CPU: the tracker averaged 127% of a core over the 22 hours after the deploy (151% in a 60 s sample)
+and the API 67%, with about half of the 4 cores idle. The 180% read on the first day was a single
+busy sample.
