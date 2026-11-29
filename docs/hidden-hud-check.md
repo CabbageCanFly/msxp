@@ -48,6 +48,9 @@ The check never looks for a HUD anywhere else, so it cannot replace the full sea
 capture is recorded as `missing_hud` with `hud_layout.path = skipped`, keeps the missing-HUD
 backoff running, and does not count as the backoff's 2-minute full check.
 
+Snapshots live in memory, so after a restart a stream gets verdicts only once its HUD has been
+found again; a screen that stays covered from the restart onward keeps searching as before.
+
 Each capture record gets `hud_presence`: `verdict`, per-label `scores`, `absent_run`, `skipped`,
 `found` (HUDs the search returned) and `seconds`.
 
@@ -72,6 +75,9 @@ with the label boxes moved 180 and 360 px up into the game scene. Script and cac
 - **No absent verdict where the search found the HUD.** "No HUD found" frames that still match
   are mostly hard frames where the labels are visible but the search failed; those keep searching.
 - The check took 3.5 ms median (64 ms max) per capture.
+
+A local 4-minute run on four live channels with the production flags gave 0.90–0.999 label
+scores and `present` on every capture of the playing channel, at 4–6 ms per check.
 
 Limits: these are mostly gameplay frames collected for other investigations, with few real
 covered screens, and no 720p or 1440p sources. The watch-only live log is the real test.
