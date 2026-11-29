@@ -117,3 +117,21 @@ def test_backoff_skips_label_less_full_page_ocr_except_every_two_minutes(schedul
     assert full[:7]==[0,20,40,60,80,100,120]   # Normal cadence always runs the full check.
     assert full[7:]==[240,360,480,600,720,840]   # Then once per 120 s while backed off.
     assert all(skip for t,skip in starts if t not in full)
+
+
+def test_hidden_hud_skips_do_not_count_as_full_checks(schedule):
+    now=[0.];starts=[];group=lanes('channel',count=30,interval=20)
+    group[0].update(source=Source('twitch','channel'),options={})
+    def perform(lane,index,seek):
+        if index>8 and index%3:  # Gate skipped the search: no pages at all.
+            starts.append((now[0],'skipped'))
+            return dict(missing(index),hud_presence=dict(verdict='absent',skipped=True),
+                        hud_layout=dict(path='skipped',reason='hud_presence_absent',pages=[]))
+        skip=lane['options'].get('selective_only',False);starts.append((now[0],'selective' if skip else 'full'))
+        return dict(missing(index),hud_layout=dict(path='full',reason='page_fallback',
+            pages=[dict(fallback=True,reason='no_labels_skipped' if skip else 'no_labels')]*2))
+    schedule(group,perform,lambda *_:None,continuous=True,max_attempts=30,
+             clock=lambda:now[0],sleep=lambda seconds:now.__setitem__(0,now[0]+seconds))
+    full=[t for t,kind in starts if kind=='full']
+    assert full[-1]>=starts[-1][0]-180 and all(b-a<=180 for a,b in zip(full[6:],full[7:]))
+    assert any(kind=='selective' for _,kind in starts)

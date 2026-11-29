@@ -21,6 +21,7 @@ import shadow_capture as shadow
 from exp_tracker.character_automation import original
 from exp_tracker.diagnostic_evidence import CONFIRM_GAP_SECONDS
 from exp_tracker.diagnostics import Diagnostics, identity_held
+from exp_tracker import hud_presence
 from exp_tracker.metrics import ResourceMonitor
 from exp_tracker.models import PLACEHOLDER_CHARACTER
 from exp_tracker.recognition import configure_tesseract
@@ -402,7 +403,8 @@ def schedule(lanes, perform, emit, *, clock=time.monotonic, sleep=time.sleep,
             lane['effective_interval']=max(lane['args'].interval,MISSING_HUD_RECHECK_SECONDS) if slow else lane['args'].interval
             # In backoff, skip full-page OCR of label-less frames except once per MISSING_HUD_FULL_CHECK_SECONDS.
             pages=(record.get('hud_layout') or {}).get('pages') or []
-            if not slow or not any(page.get('reason')=='no_labels_skipped' for page in pages):
+            skipped=(record.get('hud_presence') or {}).get('skipped')  # A skipped search is not a full check.
+            if not slow or not (skipped or any(page.get('reason')=='no_labels_skipped' for page in pages)):
                 lane['full_check_at']=attempt_start
             if 'options' in lane:
                 lane['options']['selective_only']=(slow and attempt_start+lane['effective_interval']-lane['full_check_at']
@@ -539,6 +541,7 @@ def main(argv=None):
     cli.add_argument('--workers',type=int,default=1,help='Concurrent capture/OCR attempts, 1..8 (one per channel at a time); SQLite stays single-writer. Above 4 is not yet validated on the VPS')
     cli.add_argument('--stagger-capture',action='store_true',help='Spread first captures across each channel interval instead of starting all channels at once; roster additions take the widest free gap. Off by default')
     cli.add_argument('--hud-cache-seconds',type=float,default=0,help='Search near a unique full-frame HUD for up to this long before a full rescan; 0 disables. A new competing HUD goes unseen until then')
+    cli.add_argument('--skip-hidden-hud',action='store_true',help="Skip the full HUD search while a stream's last HUD spot clearly shows no HUD, except the 1st and every 5th such capture; off by default (the check is always logged)")
     cli.add_argument('--resident-neural',action='store_true',help='Reuse one neural worker process instead of starting one per attempt')
     cli.add_argument('--resident-tesseract',action='store_true',help='Reuse isolated native libtesseract worker processes (at most min(workers, 4)) instead of one tesseract CLI process per OCR call; off by default')
     cli.add_argument('--layout-first-hud',action=argparse.BooleanOptionalAction,default=True,
@@ -683,6 +686,8 @@ def main(argv=None):
                 print(f"Resident Tesseract: libtesseract {native['version']}, model {native['model_sha256'][:12]}, up to {native['workers']} worker(s)",flush=True)
                 if args.layout_first_hud:
                     print('Layout-first HUD: enabled, with full-frame OCR fallback.',flush=True)
+            if args.skip_hidden_hud:
+                print(f'Hidden-HUD skip: full search on the 1st and every {hud_presence.FULL_EVERY}th capture whose HUD spot shows no HUD.',flush=True)
             if args.hud_cache_seconds:
                 print(f'HUD region cache: full-frame scan at least every {args.hud_cache_seconds:g} s and on any doubt.',flush=True)
             if any(row['source']=='twitch' for row in streams) and importlib.util.find_spec('streamlink') is None:
@@ -886,6 +891,8 @@ def main(argv=None):
                                 if streamlink:lane['options']['streamlink']=streamlink
                                 if args.hud_cache_seconds:  # Per channel; survives rotation, not restarts.
                                     lane['options']['hud_cache']=shadow.CachedLocator(args.hud_cache_seconds)
+                                if lane['source'].kind=='twitch':  # Per live channel, in memory.
+                                    lane['options']['hud_presence']=hud_presence.Gate(skip=args.skip_hidden_hud)
                                 if lane['args'].character_names:  # Per channel; survives rotation, not restarts.
                                     from character_identity import IdentityCapture
                                     lane['options']['identity']=IdentityCapture(lane['channel'],confirmed=lane['character'],
