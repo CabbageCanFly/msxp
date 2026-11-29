@@ -82,6 +82,7 @@ current operation and the README TODO list for planned work.
 - [Live capture trial](live-capture.md) · [OCR consolidation](ocr-consolidation.md) ·
   [OCR reliability](ocr-reliability.md) · [OCR to SQLite verification](ocr-sqlite-verification.md)
 - [HUD localization performance](hud-localization-performance.md) · [Cached HUD regions](cached-hud-evaluation.md) ·
+  [Hidden-HUD check](hidden-hud-check.md) ·
   [15-second cadence](production-cadence-evaluation.md) · [Retention/capture interference](retention-capture-interference.md)
 - [Throughput architecture](throughput-architecture-research.md) · [Staggered-capture experiment](staggered-capture-experiment.md) ·
   [Resident-Tesseract evaluation](resident-tesseract-evaluation.md) · [Character-name review](character-name-ocr-review.md)

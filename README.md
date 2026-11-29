@@ -89,6 +89,9 @@ Existing VPS roster services already enable it. See [results and rollback](docs/
 Adding `--hud-cache-seconds 300` reads each stream near its last full-frame HUD and rescans the
 whole frame at least every 300 seconds and on any doubt; it is opt-in
 ([measurements](docs/capture-performance.md#region-cache-with-layout-first-scans-2026-11)).
+Every capture also logs a cheap check of the stream's last HUD spot; `--skip-hidden-hud` skips the
+full search while that spot clearly shows no HUD, except the 1st and every 5th such capture
+([hidden-HUD check](docs/hidden-hud-check.md)).
 
 ![Player profile showing recent pace, next-level estimates and EXP history](docs/images/player-profile.png)
 
