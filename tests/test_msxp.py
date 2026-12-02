@@ -393,3 +393,14 @@ def test_streamer_rejects_unknown_options(tmp_path):
     db = tmp_path / 'missing.sqlite3'
     with pytest.raises(SystemExit):msxp.main(['streamer', 'add', 'streamer_a', '--db', str(db), '--bogus'])
     assert not db.exists()
+
+
+def test_doctor_sends_the_shared_worker_protocol_without_importing_ocr(tmp_path,monkeypatch):
+    executable=tmp_path/'python';executable.touch()
+    monkeypatch.setattr(msxp,'OCR',executable)
+    def run(command,**kwargs):
+        payload=kwargs['input'];length=int.from_bytes(payload[:4],'big')
+        assert payload[4:4+length]==msxp.BLANK_PNG and payload[4+length:]==bytes(4)
+        return Namespace(returncode=0,stdout=b'{"text":null}')
+    monkeypatch.setattr(msxp.subprocess,'run',run)
+    assert msxp.ocr_works()

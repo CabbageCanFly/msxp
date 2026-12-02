@@ -1,4 +1,4 @@
-"""One bounded attempt, one CPU recognizer. Legacy PNG or opt-in framed PNG pair."""
+"""Bounded field-crop requests to one CPU recognizer; optional level evidence."""
 
 import contextlib
 import hashlib
@@ -12,7 +12,7 @@ import time
 # The isolated OCR environment does not install the tracker package.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from exp_tracker.ocr_protocol import MAX_BYTES, MAX_REQUEST, EXP_SIZE, LEVEL_SIZE, load_crop, unpack, empty_level, level_result
+from exp_tracker.ocr_protocol import MAX_REQUEST, EXP_SIZE, LEVEL_SIZE, load_crop, unpack, empty_level, level_result
 
 
 def recognize(engine,image):
@@ -140,7 +140,7 @@ def main():
         paths = {kind: models / f'PP-OCRv6_{kind}_small.onnx' for kind in ('det', 'rec')}
         if not all(path.is_file() for path in paths.values()):
             raise ValueError('Existing local model files required; no downloads')
-        limit=MAX_REQUEST if args.experimental_neural_level else MAX_BYTES
+        limit=MAX_REQUEST
         engine = RapidOCR(params={
             'Global.use_cls': False,
             'EngineConfig.onnxruntime.intra_op_num_threads': 1,
@@ -152,7 +152,7 @@ def main():
         hashes={kind: hashlib.sha256(path.read_bytes()).hexdigest() for kind, path in paths.items()}
 
         def answer(payload, **extra):
-            exp_payload,level_payload=unpack(payload) if args.experimental_neural_level else (payload,None)
+            exp_payload,level_payload=unpack(payload)
             image=load_crop(exp_payload,EXP_SIZE)
             result = dict(**recognize_fields(engine,image,level_payload,experimental=args.experimental_neural_level),
                           versions=versions, model_sha256=hashes, **extra)

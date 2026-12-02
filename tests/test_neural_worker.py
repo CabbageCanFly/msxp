@@ -385,7 +385,7 @@ def test_inconsistent_level_response_is_not_trusted_or_promoted(modules,change):
     assert result['status']=='invalid_response' and result['level'] is None and not result['trusted']
 
 
-def test_bridge_legacy_and_dual_use_one_process_and_preserve_exp(modules,monkeypatch):
+def test_bridge_optional_level_uses_one_packet_format_and_preserves_exp(modules,monkeypatch):
     protocol,_,shadow=modules
     invocations=[]
     def run(command,**kwargs):
@@ -395,7 +395,8 @@ def test_bridge_legacy_and_dual_use_one_process_and_preserve_exp(modules,monkeyp
             assert len(protocol.unpack(kwargs['input']))==2
             response['neural_level']=level(protocol)
         else:
-            assert kwargs['input'].startswith(b'\x89PNG')
+            exp,level_crop=protocol.unpack(kwargs['input'])
+            assert exp.startswith(b'\x89PNG') and level_crop==b''
         return SimpleNamespace(returncode=0,stdout=json.dumps(response).encode())
     monkeypatch.setattr(shadow.subprocess,'run',run)
     image=Image.new('RGB',(30,15))
@@ -486,3 +487,19 @@ def test_viewer_sanitizes_new_fields_and_keeps_tesseract_primary(modules):
     assert 'secret' not in json.dumps(result) and not result['neural_level']['trusted']
     bad=observation(dict(neural_level={**level(protocol),'text':'S1','level':51}))
     assert bad['neural_level']['status']=='invalid_response' and bad['neural_level']['level'] is None
+
+
+@pytest.mark.parametrize('read_level',[False,True])
+def test_all_capture_requests_use_the_same_bounded_field_protocol(modules,read_level):
+    protocol,_,capture=modules
+    image=Image.new('RGB',(40,15))
+    calls=[]
+    def resident(command,payload,timeout):
+        exp,level=protocol.unpack(payload)
+        assert protocol.load_crop(exp,protocol.EXP_SIZE).size==image.size
+        assert bool(level)==read_level
+        calls.append(command)
+        return b'{"text":"[1.00%]"}'
+    assert capture.neural_line(image,Path('unused'),3,image,experimental_neural_level=read_level,
+                               resident=resident)['text']=='[1.00%]'
+    assert len(calls)==1

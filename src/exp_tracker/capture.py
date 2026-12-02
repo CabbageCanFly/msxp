@@ -31,7 +31,7 @@ from exp_tracker.hud_locator import CachedLocator, locate, level_reading
 from exp_tracker.diagnostic_geometry import context_box
 from exp_tracker.diagnostic_ocr import bracketed_pair, interpret
 from exp_tracker.exp_consistency import infer_levels
-from exp_tracker.ocr_protocol import EXP_SIZE, png_bytes, pack, checked_level, empty_level
+from exp_tracker.ocr_protocol import EXP_SIZE, pack, checked_level, empty_level
 
 
 class CaptureSession(VideoSession):
@@ -127,7 +127,7 @@ class ResidentNeural:
 def neural_line(crop, python, timeout, level_crop=None, *, experimental_neural_level=False, resident=None, metrics=None):
     invalid_level=False
     try:
-        payload = pack(crop,level_crop) if experimental_neural_level else png_bytes(crop,EXP_SIZE)
+        payload = pack(crop,level_crop if experimental_neural_level else None)
     except ValueError:
         if not experimental_neural_level:
             raise CaptureError('exp_crop_exceeds_limit') from None

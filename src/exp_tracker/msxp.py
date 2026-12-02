@@ -162,7 +162,7 @@ def ocr_works():
     """Runs the live tracker's RapidOCR worker once: a damaged environment can still have its python.exe."""
     if not OCR.is_file():return False
     try:
-        output = subprocess.run([str(OCR), str(ROOT / 'src/exp_tracker/neural_worker.py')], input=BLANK_PNG, capture_output=True, timeout=120)
+        output = subprocess.run([str(OCR), str(ROOT / 'src/exp_tracker/neural_worker.py')], input=len(BLANK_PNG).to_bytes(4,'big')+BLANK_PNG+bytes(4), capture_output=True, timeout=120)
         return output.returncode == 0 and 'text' in json.loads(output.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):return False
 
