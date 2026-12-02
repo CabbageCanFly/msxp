@@ -3,22 +3,24 @@
 Start with the [README](../README.md) and `msxp help` for everyday use.
 The README's [Next improvements](../README.md#next-improvements) is the single short TODO list.
 
+Current runtime modules live under `src/exp_tracker/`; `tools/` contains standalone maintenance,
+evaluation and development commands. See [production organization and migration](production-consolidation.md).
+
 ## How a reading reaches the screen
 
 | When investigating | Start here | What crosses the boundary |
 | --- | --- | --- |
-| A stream is missing or late | `exp_tracker/msxp.py` launches `tools/multi_alpha.py`. In the split VPS installation the capture unit invokes the latter directly. `exp_tracker/capture_schedule.py` owns deadlines, worker completion and HUD backoff. `db_roster_runtime.Reconciler` applies database roster changes on that thread. `tools/capture_run_writer.py` owns run logs, rotation rollback and committed identity-switch receipts. | Workers acquire and recognize frames. The coordinator owns the capture writer lease and commits completed attempts. Check the requested cadence, category status, missing-HUD backoff and worker timings before changing concurrency. |
-| A digit, level or name looks wrong | `tools/shadow_capture.py` calls the video decoder, HUD locator and OCR workers. `tools/resident_tesseract.py` and `tools/shadow_rapidocr.py` are runtime processes. `exp_tracker/diagnostic_ocr.py` interprets raw EXP text and `neural_level.py` prepares and parses the level field. | Inspect the raw line, confidence, candidate, frame age and identity hold together. A strict numeric pair can still be wrong. Character attribution uses separate name evidence. |
+| A stream is missing or late | `exp_tracker/msxp.py` launches `src/exp_tracker/coordinator.py`. In the split VPS installation the capture unit invokes the latter directly. `exp_tracker/capture_schedule.py` owns deadlines, worker completion and HUD backoff. `roster_runtime.Reconciler` applies database roster changes on that thread. `src/exp_tracker/run_writer.py` owns run logs, rotation rollback and committed identity-switch receipts. | Workers acquire and recognize frames. The coordinator owns the capture writer lease and commits completed attempts. Check the requested cadence, category status, missing-HUD backoff and worker timings before changing concurrency. |
+| A digit, level or name looks wrong | `src/exp_tracker/capture.py` calls the video decoder, HUD locator and OCR workers. `src/exp_tracker/tesseract_worker.py` and `src/exp_tracker/neural_worker.py` are runtime processes. `exp_tracker/diagnostic_ocr.py` interprets raw EXP text and `neural_level.py` prepares and parses the level field. | Inspect the raw line, confidence, candidate, frame age and identity hold together. A strict numeric pair can still be wrong. Character attribution uses separate name evidence. |
 | A reading appears in one view but not another | `diagnostics.py` persists diagnostic attempts and reconstructs observations. `diagnostic_evidence.py` and `diagnostic_percentage.py` govern eligibility. `store.py` also owns a distinct trusted observation and correction path. | Follow streamer, character, session, run and timestamp through the replay. Quarantine, invalidation and gaps can leave the last reading visible while pace or ETA becomes unavailable. |
 | A card is stale or totals disagree | `rolling_history.py`, `pace_intervals.py` and `product.py` build the history and public values. `publisher.py` builds and projects the packets served by `server.py`. | The homepage is a compact projection. Its displayed reading has a timestamp. The detail response also includes the latest attempt, which may have produced no reading. |
 | History changes after retention or restart | `retention.py` checkpoints eligible history and prunes in transactions. The API owns a separate disposable publication cache. `publication_cache.code_revision()` fingerprints backend Python and data. | Keep the tracking database and its ownership marker together. A code update can force cold publication. Restored cards carry their original computation and reading times. See [restart recovery](restart-recovery.md) and [retention](24h-retention.md). |
 | An asset works on Pages but fails locally | `tools/export_pages.py` builds the static public site. The Python product routes in `server.py` serve shared templates with their own asset allowlists. `admin_server.py` serves the separate private administration interface. | `web/overlay-style.js` shares palette and URL validation between public and local overlays; their layout choices and defaults remain separate. Exercise both hosting paths when changing a shared page dependency. The browser overlay consumes public data and needs no admin credentials. |
 | The personal tracker disagrees with a stream card | `web/local/app.js` owns the shared-window session. `reader.js` reads the HUD, `exp.js` evaluates progress, and pickup processing uses its own worker. `store.js` owns IndexedDB. | The browser computes and stores its own observations. The pop-out consumes local state. Saved Safari pixels exercise the readers and vendored WASM engine; interactive capture also depends on browser permission and window selection. |
 
-Python package paths above are relative to `src/` or `src/exp_tracker/`. The
-`alpha` and `shadow` names survive in operator commands, service files, imports,
-and persisted coordinator identifiers. Follow those references before moving a
-tool. The split service commands and ownership boundaries are in the
+Python package paths above are relative to `src/` or `src/exp_tracker/`. `legacy.py` keeps persisted coordinator identifiers and old diagnostic URL aliases;
+current capture commands use `python -m exp_tracker.coordinator`. Existing installed
+units require the [entry-point migration](production-consolidation.md#existing-vps-installations). The split service commands and ownership boundaries are in the
 [VPS roster runbook](vps-roster-rollout.md) and [split-service guide](restart-recovery.md).
 The archived investigations below record the workload and revision behind each measurement.
 
@@ -29,7 +31,7 @@ The archived investigations below record the workload and revision behind each m
 - [Multi-character profiles and History](multi-character-profiles.md) · [OBS overlay and read-only API](overlay.md)
 - [Twitch username changes and profile merges](streamer-username-changes.md)
 - [Personal tracker in the browser (`/local`)](local-tracker.md): share your game window, no install
-- [Demo previews](demo-leaderboard.md) · [Real-data preview](product-preview.md)
+- [Current demo](../README.md#try-it-in-5-minutes) · [Real-data preview](product-preview.md)
 - [Validated-level repair](level-floor-repair.md)
 
 ## Servers and deployment
@@ -67,6 +69,10 @@ The archived investigations below record the workload and revision behind each m
 
 These notes preserve earlier measurements, commands and limits. Use the guides above for
 current operation and the README TODO list for planned work.
+
+Historical investigations retain their original measurements and commands. Retired implementations
+are available in Git history; their commands may require the recorded revision. Current entry points
+and intentional compatibility names are listed in the [migration guide](production-consolidation.md).
 
 ### Early plans and setup
 

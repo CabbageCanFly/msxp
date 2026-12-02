@@ -1,5 +1,10 @@
 # Grammar hypotheses and percentage endpoint diagnostics
 
+> Historical implementation retired during production consolidation. Use `msxp demo` or
+> `msxp tracker` for the current product; see [migration and retained history](production-consolidation.md).
+> Original executable code is available at Git revision `bf0ac51`.
+
+
 Current follow-up: [multi-stream diagnostic progress](multi-alpha.md) separately
 supports recovered percentages with explicit assignments, conservative segments
 and dashboard output. This document's original strict-only tool/policy remains

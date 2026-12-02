@@ -272,6 +272,9 @@ project's `.env` override these files. Check `msxp where` or the path printed by
 
 The admin page and dashboard are never exposed to the internet: they only listen on the server
 itself, and the tunnel brings them to your computer. The dashboard adds some CPU load while it is open.
+For updates from the former `tools/multi_alpha.py` launcher, follow the
+[production-module migration](docs/production-consolidation.md) before restarting capture.
+
 For server updates, use the [separate API/capture service guide](docs/restart-recovery.md) and
 [retention instructions](docs/24h-retention.md#updating-the-historical-feature-and-resuming-a-paused-vps-timer).
 Restart only the services affected by the change. The [docs index](docs/README.md) lists the deeper guides.

@@ -61,7 +61,7 @@ $config = Read-Host 'Absolute path of its current JSON config (if not already ro
 & $python tools/adopt_automatic.py --db $source inspect
 # Only for an already-bootstrapped schema-11 source:
 & $python tools/db_streamer_roster.py --db $source inspect
-Get-CimInstance Win32_Process | Where-Object CommandLine -Match 'multi_alpha.py|admin_server' |
+Get-CimInstance Win32_Process | Where-Object CommandLine -Match 'multi_alpha[.]py|exp_tracker[.]coordinator|admin_server' |
   Select-Object ProcessId,CommandLine
 ```
 
@@ -73,7 +73,7 @@ git status --short; git rev-parse HEAD
 systemctl cat msxp-tracker
 systemctl show msxp-tracker -p ActiveState -p MainPID -p User -p Group -p FragmentPath -p DropInPaths
 ss -ltnp | grep -E ':(8765|8766)\b' || true
-pgrep -af 'multi_alpha.py|admin_server' || true
+pgrep -af 'multi_alpha[.]py|exp_tracker[.]coordinator|admin_server' || true
 ls -ld /opt/msxp/app/private /opt/msxp/app/private/vps
 find private/vps -maxdepth 1 -name '*.sqlite3*' -printf '%M %u:%g %p\n'
 # Choose the existing VPS DB independently; do not assume it matches Windows.
@@ -185,7 +185,7 @@ sudo -u msxp test -w "$REHEARSAL"
 sudo -u msxp test -w "$REHEARSAL.multi-alpha.json"
 sudo -u msxp test -w "$(dirname "$REHEARSAL")"
 namei -l "$REHEARSAL"
-sudo -u msxp env PYTHONPATH=src .venv/bin/python tools/multi_alpha.py \
+sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.coordinator \
   --db-roster "$REHEARSAL" --port 18865 --continuous --public-only \
   --cors-origin https://msxp.pages.dev --workers 6 --stagger-capture \
   --resident-neural --resident-tesseract --ocr-python /opt/msxp/app/private/rapidocr/.venv/bin/python \
@@ -231,7 +231,7 @@ Ubuntu commands, after verifying `msxp-tracker` is stopped and Windows stays sto
 sudo systemctl stop msxp-tracker
 systemctl show msxp-tracker -p ActiveState -p MainPID
 ss -ltnp | grep ':8765\b' || true
-pgrep -af 'multi_alpha.py' || true
+pgrep -af 'multi_alpha[.]py|exp_tracker[.]coordinator' || true
 cd /opt/msxp/app
 RELEASE=CHOOSE-REVIEWED-COMMIT-ALREADY-PRESENT-LOCALLY
 sudo git cat-file -e "$RELEASE^{commit}" # Release transfer/update requires separate approval.
@@ -398,9 +398,9 @@ $resume = @('--db-roster',$returnDb,'--port','8765','--continuous','--public-onl
   '--cors-origin','https://msxp.pages.dev','--ocr-python',$ocr,'--workers','6',
   '--stagger-capture','--resident-neural','--resident-tesseract',
   '--stop-after-seconds','600','--exit-after-capture')
-& $python tools/multi_alpha.py @resume --check
+& $python -m exp_tracker.coordinator @resume --check
 # Only after explicit return-to-Windows capture approval, and successful preflight:
-& $python tools/multi_alpha.py @resume
+& $python -m exp_tracker.coordinator @resume
 ```
 
 The Windows port must be free; keep the VPS disabled. Start only after approval.
@@ -425,7 +425,7 @@ sudo -u msxp cmp "$BACKUP.multi-alpha.json" "$DRILL/tracker.sqlite3.multi-alpha.
 sudo -u msxp env PYTHONPATH=src .venv/bin/python tools/adopt_automatic.py --db "$DRILL/tracker.sqlite3" inspect
 sudo -u msxp env PYTHONPATH=src .venv/bin/python tools/db_streamer_roster.py --db "$DRILL/tracker.sqlite3" inspect
 # Capture readiness on the restored pair: free spare port, no capture/network/writes.
-sudo -u msxp env PYTHONPATH=src .venv/bin/python tools/multi_alpha.py \
+sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.coordinator \
   --db-roster "$DRILL/tracker.sqlite3" --port 18865 --continuous --public-only \
   --cors-origin https://msxp.pages.dev --workers 6 --stagger-capture \
   --resident-neural --resident-tesseract --ocr-python /opt/msxp/app/private/rapidocr/.venv/bin/python \
@@ -491,7 +491,7 @@ this managed Windows environment.
 
 Windows results: **122 passed, 0 skipped (0 sample skips)**. The six-module run
 (`test_deploy_roster`, `test_db_streamer_roster`, `test_automatic_adoption`,
-`test_backup_database`, `test_staggered_schedule`, `test_resident_tesseract`) passed
+`test_backup_database`, `test_staggered_schedule`, `test_tesseract_worker`) passed
 120 tests in 87.84s under a 180s subprocess timeout. The `test_server.py` selection
 `-k 'cors or public_only'` passed two tests in 0.23s (54 deselected) under 60s.
 All runs used `python -m pytest -n 0`, disposable workspace temporary directories

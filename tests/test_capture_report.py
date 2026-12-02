@@ -115,4 +115,3 @@ def test_capture_log_does_not_refresh_from_future_or_out_of_order_readings(log_s
     diagnostics.append('log-test',current)
     report=module.report_attempt(current,True,database=database,channel='alpha',neural_enabled=True)
     assert '(not eligible)' in report and 'STALE' in report
-

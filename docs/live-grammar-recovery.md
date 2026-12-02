@@ -12,7 +12,7 @@ pace, accounting and level-up behavior are unchanged.
 ## Fixed policy
 
 `exp_tracker.shadow_grammar.propose_full_exp`, also exposed by the existing
-`tools/grammar_recovery.py`, is a narrower mode than the historical `propose()`.
+`exp_tracker.exp_grammar`, is a narrower mode than the historical `propose()`.
 The historical decimal/percentage-only/level hypotheses remain unchanged and are
 not enabled in the dashboard.
 

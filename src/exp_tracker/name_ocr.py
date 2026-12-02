@@ -61,5 +61,3 @@ def clean_name_crop(crop, *, binary=None):
     if binary or binary is None and crop.height < 24:
         crop = crop.convert('L').point(lambda p: 255 if p > 140 else 0).convert('RGB')
     return crop
-
-

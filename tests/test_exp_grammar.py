@@ -1,5 +1,3 @@
-import importlib
-from pathlib import Path
 
 import pytest
 
@@ -49,16 +47,13 @@ def test_bounded_missing_inputs(raw):
     assert propose_full_exp(raw)['classification'] == 'unavailable'
 
 
-def test_old_experiment_and_unchanged_strict_parser_are_separate(monkeypatch):
-    monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    grammar = importlib.import_module('grammar_recovery')
-    complete_pair = importlib.import_module('analyze_temporal_ocr').complete_pair
-    assert grammar.propose('170 57%1')['proposals']  # Historical decimal hypotheses are not enabled here.
-    assert not grammar.propose_full_exp('170 57%1')['proposals']
+def test_grammar_proposals_do_not_change_the_strict_parser():
+    from exp_tracker.diagnostic_ocr import bracketed_pair, interpret
+    assert not propose_full_exp('170 57%1')['proposals']
     for raw in ('485,273[32.40%]', '494.098[32.99%]', 'EXP: 123 (12.34%)',
                 '0[0.00%]', ' 4,059 [25.17%] ', '0[1.00%]', '123[100.00%]',
                 '9223372036854775808[25.00%]'):
-        before = complete_pair(raw)
+        before = bracketed_pair(interpret(raw))
         result = propose_full_exp(raw)
         if before:
             assert result['classification'] == 'raw_strict' and not result['proposals']
@@ -66,7 +61,7 @@ def test_old_experiment_and_unchanged_strict_parser_are_separate(monkeypatch):
             assert result['strict']['percentage'] == f'{before[1]:.2f}'
         else:
             assert not result['strict']
-        assert complete_pair(raw) == before
+        assert bracketed_pair(interpret(raw)) == before
 
 
 def test_syntax_does_not_verify_numeric_identity_or_clipping():
@@ -86,9 +81,9 @@ def test_syntax_does_not_verify_numeric_identity_or_clipping():
     assert propose_full_exp('4,059[25.17%]', source_complete=False)['strict'] is not None
 
 
-def test_repaired_values_cannot_enter_strict_percentage_progress(monkeypatch):
-    monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    strict_point = importlib.import_module('percentage_progress').strict_point
+def test_repaired_values_cannot_enter_strict_percentage_progress():
+    from exp_tracker.diagnostic_progress import percentage_point
     raw = '485,273132.40%1'
     result = propose_full_exp(raw)
-    assert result['proposals'] and strict_point(dict(neural=dict(text=raw), grammar_recovery=result))[0] is None
+    assert result['proposals']
+    assert percentage_point(dict(raw_text=raw,grammar_recovery=result),include_recovered=False)[0] is None

@@ -67,5 +67,3 @@ def report_attempt(record, committed, *, database, channel, neural_enabled):
         f"badge level={row['visual_level'] if row['visual_level'] is not None else 'unavailable'}; "
         f"neural level={level}; SQLite={'committed' if committed else 'NOT COMMITTED'}; latest={freshness}. "
         + '; '.join(explanations.get(reason, reason.replace('_', ' ')) for reason in reasons))
-
-

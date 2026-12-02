@@ -44,7 +44,7 @@ using specifically named old runs also require those inputs to remain stable.
 Keep these two node prefixes (three parametrized cases) in a separate sequential
 invocation during full regression testing:
 
-- `tests/test_shadow_capture.py::test_real_neural_timeout_reaps_worker`: 0.5-second
+- `tests/test_capture_reader.py::test_real_neural_timeout_reaps_worker`: 0.5-second
   worker timeout and a five-second call-duration bound. Its standalone Windows
   exit-ordering race is diagnosed below; it now waits at most two seconds for
   cleanup, checking PID plus creation time. Defensive `finally` cleanup also
@@ -231,7 +231,7 @@ not automatically separate those cases, so use this workflow:
 ```powershell
 $py = '.\.venv\Scripts\python.exe'
 $serial = @(
-    'tests/test_shadow_capture.py::test_real_neural_timeout_reaps_worker',
+    'tests/test_capture_reader.py::test_real_neural_timeout_reaps_worker',
     'tests/test_video.py::test_real_hung_capture_children_timeout_and_are_reaped'
 )
 $omit = $serial | ForEach-Object { "--deselect=$_" }

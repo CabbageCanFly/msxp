@@ -83,9 +83,9 @@ tools reject paths outside the checkout's `private/`, symlinks included.
 
 ```sh
 cd /opt/msxp/app
-.venv/bin/python -m pytest -q tests/test_server.py tests/test_publisher.py tests/test_multi_alpha.py -k 'not saved'
+.venv/bin/python -m pytest -q tests/test_server.py tests/test_publisher.py tests/test_coordinator.py -k 'not saved'
 sh deploy/offline-check.sh        # Synthetic DB + real Caddyfile on 127.0.0.1:18080; no TLS/Twitch
-sudo -u msxp .venv/bin/python tools/multi_alpha.py --config private/vps/config.json --check --twitch-status
+sudo -u msxp .venv/bin/python -m exp_tracker.coordinator --config private/vps/config.json --check --twitch-status
 ```
 
 `offline-check.sh` verifies:
@@ -171,7 +171,7 @@ python -c "import sys,hashlib,sqlite3,pathlib;p=pathlib.Path(sys.argv[1]).resolv
      `sudo -u msxp env PYTHONPATH=src .venv/bin/python -c "import sys;from exp_tracker.store import Store;print(Store(sys.argv[1],read_only=True).schema_version)" private/vps/tracker.sqlite3`
      raises for a version this checkout cannot read. The VPS code must be at least as
      new as the code that last wrote the database (the manual-EXP admin adds schema 7).
-   - `sudo -u msxp .venv/bin/python tools/multi_alpha.py --config private/vps/config.json --check --twitch-status`
+   - `sudo -u msxp .venv/bin/python -m exp_tracker.coordinator --config private/vps/config.json --check --twitch-status`
      passes.
 6. **Controlled start.** `systemctl start msxp-tracker`, without enabling it yet, then
    `systemctl reload caddy`. Watch `journalctl -u msxp-tracker -f`.

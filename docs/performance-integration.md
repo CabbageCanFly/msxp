@@ -8,7 +8,7 @@ Continuous Twitch tracking also uses the automatic
 [missing-HUD recheck cadence](#streams-without-a-classic-hud) described below.
 
 Integration of two researched, opt-in throughput changes into the schema-11 tracker
-(`tools/multi_alpha.py`), for both legacy JSON configs and `--db-roster` mode. Both flags
+(`src/exp_tracker/coordinator.py`), for both legacy JSON configs and `--db-roster` mode. Both flags
 are **off by default**. Without them, `capture_attempt` receives exactly the arguments it
 did before, every Tesseract call runs the CLI through pytesseract, and run headers are
 unchanged. `deploy/msxp-tracker.service` is unchanged.
@@ -112,8 +112,8 @@ The loaded-VPS CPU and throughput improvement remains unmeasured.
 
 ### Architecture
 
-- **Worker pool.** `tools/resident_tesseract.py` provides a `TesseractPool` of at most
-  `min(--workers, 4)` worker processes. Each is `resident_tesseract.py --serve` with one
+- **Worker pool.** `src/exp_tracker/tesseract_worker.py` provides a `TesseractPool` of at most
+  `min(--workers, 4)` worker processes. Each is `python -m exp_tracker.tesseract_worker --serve` with one
   libtesseract handle, and the library, tessdata and version come from the configured
   `tesseract` CLI. No engine runs in the tracker process.
 - **Lazy, LIFO reuse.** Workers start on first use. Last-in, first-out reuse keeps warm
@@ -197,16 +197,16 @@ CLI processes of about 104 MiB that previously lived only during each call.
 Legacy JSON config:
 
 ```sh
-python tools/multi_alpha.py --config private/multi-alpha/config.json --ocr-python "$OCR" \
+python -m exp_tracker.coordinator --config private/multi-alpha/config.json --ocr-python "$OCR" \
   --workers 4 --stagger-capture --resident-tesseract --resident-neural --continuous
 ```
 
 Database roster, preflight first, then the run:
 
 ```sh
-python tools/multi_alpha.py --db-roster private/multi-alpha/tracking.sqlite3 --port 8766 --continuous \
+python -m exp_tracker.coordinator --db-roster private/multi-alpha/tracking.sqlite3 --port 8766 --continuous \
   --ocr-python "$OCR" --workers 4 --stagger-capture --resident-tesseract --check
-python tools/multi_alpha.py --db-roster private/multi-alpha/tracking.sqlite3 --port 8766 --continuous \
+python -m exp_tracker.coordinator --db-roster private/multi-alpha/tracking.sqlite3 --port 8766 --continuous \
   --ocr-python "$OCR" --workers 4 --stagger-capture --resident-tesseract
 ```
 
@@ -225,9 +225,9 @@ its normal procedure. Use an existing local recording and NEW disposable databas
 2. Run the baseline, then both flags, under identical conditions:
 
    ```sh
-   python tools/multi_alpha.py --config private/perf-smoke/a.json --ocr-python "$OCR" --workers 4 \
+   python -m exp_tracker.coordinator --config private/perf-smoke/a.json --ocr-python "$OCR" --workers 4 \
      --continuous --max-attempts 6 --exit-after-capture --log-root private/perf-smoke/runs-a
-   python tools/multi_alpha.py --config private/perf-smoke/b.json --ocr-python "$OCR" --workers 4 \
+   python -m exp_tracker.coordinator --config private/perf-smoke/b.json --ocr-python "$OCR" --workers 4 \
      --continuous --max-attempts 6 --exit-after-capture --log-root private/perf-smoke/runs-b \
      --stagger-capture --resident-tesseract
    ```

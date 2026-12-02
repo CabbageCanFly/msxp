@@ -78,7 +78,7 @@ def test_unexpected_nested_shapes_do_not_crash_or_leak(log):
 @pytest.mark.parametrize('relative', ['outside.jsonl', 'samples/secret.jsonl', 'private/../outside.jsonl',
                                      'private/model.onnx', 'private/credentials.env'])
 def test_paths_restricted_to_ignored_jsonl(log, relative):
-    with pytest.raises(ValueError, match='Shadow log must'):
+    with pytest.raises(ValueError, match='Capture log must'):
         DiagnosticLog(log.parents[1] / relative)
 
 

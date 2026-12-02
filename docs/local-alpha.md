@@ -1,5 +1,10 @@
 # Single-stream local alpha
 
+> Historical implementation retired during production consolidation. Use `msxp demo` or
+> `msxp tracker` for the current product; see [migration and retained history](production-consolidation.md).
+> Original executable code is available at Git revision `bf0ac51`.
+
+
 Explicit channel/character/session selection connects existing bounded shadow
 capture, SQLite diagnostics and a real-data dashboard. This is local-only,
 read-only over HTTP and **experimental/unverified**, not trusted neural tracking.

@@ -1,5 +1,10 @@
 # Demo previews
 
+> Historical implementation retired during production consolidation. Use `msxp demo` or
+> `msxp tracker` for the current product; see [migration and retained history](production-consolidation.md).
+> Original executable code is available at Git revision `bf0ac51`.
+
+
 Use `msxp demo` for the current interactive site: fictional players, character rosters,
 overlays and daily History in **EXP progress**. It runs in the current terminal and
 cleans up its temporary database and servers with Ctrl+C. See the

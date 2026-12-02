@@ -83,7 +83,7 @@ In another terminal, start the sole capture coordinator. This opens live Twitch
 connections; use it only for the already reviewed local roster:
 
 ```powershell
-& .\.venv\Scripts\python.exe tools/multi_alpha.py --db-roster private/multi-alpha/live-local.sqlite3 --continuous --capture-only --runtime-state private/multi-alpha/publication-cache/capture-runtime.json --ocr-python private/rapidocr/.venv/Scripts/python.exe --workers 6 --stagger-capture --resident-neural --resident-tesseract
+& .\.venv\Scripts\python.exe src/exp_tracker/coordinator.py --db-roster private/multi-alpha/live-local.sqlite3 --continuous --capture-only --runtime-state private/multi-alpha/publication-cache/capture-runtime.json --ocr-python private/rapidocr/.venv/Scripts/python.exe --workers 6 --stagger-capture --resident-neural --resident-tesseract
 ```
 
 Append `--check` to that capture command for preflight only. Ctrl+C in capture's
@@ -120,7 +120,7 @@ from the bundled deployment, not a claim of zero downtime:
 sudo systemctl stop msxp-tracker
 sudo systemctl status msxp-tracker --no-pager
 sudo ss -ltnp 'sport = :8765'
-pgrep -af 'multi_alpha.py' || true
+pgrep -af 'multi_alpha[.]py|exp_tracker[.]coordinator' || true
 ```
 
 Do not continue if another coordinator is still running. Retain the existing roster

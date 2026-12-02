@@ -239,16 +239,16 @@ def test_resident_worker_is_reused_and_replaced_after_timeout_or_crash(tmp_path,
     command = [sys.executable, str(script)]
     resident = shadow.ResidentNeural()
     try:
-        first = diagnostics.json.loads(resident(command, b'one', 10))
-        second = diagnostics.json.loads(resident(command, b'two', 10))
+        first = json.loads(resident(command, b'one', 10))
+        second = json.loads(resident(command, b'two', 10))
         assert (first['text'], second['text']) == ('one', 'two') and first['pid'] == second['pid']
         with pytest.raises(CaptureError, match='neural_timeout'):
             resident(command, b'hang', .5)
-        third = diagnostics.json.loads(resident(command, b'three', 10))
+        third = json.loads(resident(command, b'three', 10))
         assert third['pid'] != first['pid']
         with pytest.raises(CaptureError, match='neural_worker_failed'):
             resident(command, b'die', 10)
-        assert diagnostics.json.loads(resident(command, b'four', 10))['text'] == 'four'
+        assert json.loads(resident(command, b'four', 10))['text'] == 'four'
     finally:
         resident.close()
     assert resident.processes == {}
