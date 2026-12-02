@@ -2,7 +2,6 @@
 
 import argparse
 from contextlib import ExitStack
-from functools import partial
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -376,13 +375,12 @@ def identity_doubt(name):
 
 def capture_attempt(args, source, requirements, index, *, seek=None, session_factory=ShadowSession,
                     analyze_frame=analyze, clock=time.monotonic, resident=None, identity=None, tesseract=None, streamlink=None,
-                    hud_cache=None, selective_only=False, hud_presence=None):
+                    hud_cache=None, selective_only=False):
     """One bounded acquisition/OCR operation, shared by coordinators; resident reuses a neural worker.
 
     tesseract (a resident_tesseract.TesseractPool) serves this attempt's Tesseract calls, on this
     thread only; without it each call runs the Tesseract CLI. hud_cache (a per-channel
     adaptive_hud.CachedLocator) reads near the last full-frame HUD; doubt rescans the whole frame.
-    hud_presence (a per-channel hud_presence.Gate) records, and may act on, a cheap HUD check.
     """
     attempt_started = clock()
     record = dict(type='attempt', index=index, trusted=False, current=False,
@@ -447,11 +445,6 @@ def capture_attempt(args, source, requirements, index, *, seek=None, session_fac
                     if identity is not None and identity.needs_confirmation():hud_cache.doubt=True
                     region=(lambda image,box:layout_region(tesseract,image,box,ocr)) if layout is not None else None
                     options['locator']=lambda image:hud_cache(image,full=layout,region=region)
-                if hud_presence is not None:
-                    hud_presence.last=None
-                    # Wrap whichever search this attempt would use, including one bound into analyze_frame.
-                    base=options.get('locator') or getattr(analyze_frame,'keywords',{}).get('locator',locate)
-                    options['locator']=partial(hud_presence,locate=base)
                 try:
                     analyzed = analyze_frame(frame, requirements, reader,
                         max_age=args.max_age,
@@ -459,12 +452,8 @@ def capture_attempt(args, source, requirements, index, *, seek=None, session_fac
                 except BaseException:
                     if hud_cache is not None:hud_cache.doubt=True
                     raise
-                skipped=hud_presence is not None and (hud_presence.last or {}).get('skipped')
-                if hud_presence is not None and hud_presence.last is not None:
-                    analyzed['hud_presence']=hud_presence.last
                 if layout is not None:
-                    analyzed['hud_layout']=(dict(path='skipped',reason='hud_presence_absent',pages=[]) if skipped else
-                                            layout.info if layout.info['reason']!='not_run' else
+                    analyzed['hud_layout']=(layout.info if layout.info['reason']!='not_run' else
                                             dict(path='cached_region',reason='seed_confirmed',pages=[]))
                 if hud_cache is not None:hud_cache.doubt=identity_doubt(analyzed.get('character_name'))
             record['timings'].update(analyzed.pop('timings'))
@@ -605,6 +594,7 @@ def main(argv=None, *, on_record=None, on_activity=None):
     options={}
     if resident: options['resident']=resident
     if args.hud_cache_seconds:
+        from functools import partial
         options['analyze_frame']=partial(analyze,locator=CachedLocator(args.hud_cache_seconds))
     if args.character_names:
         from character_identity import IdentityCapture
