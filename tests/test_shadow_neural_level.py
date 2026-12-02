@@ -458,9 +458,12 @@ def test_pipeline_keeps_visual_arithmetic_freshness_and_pace_separate(modules):
     def slow(crop,level_crop): now[0]=120; return reader(crop,level_crop)
     stale=shadow.analyze(frame,{1:15,2:34},slow,experimental_neural_level=True,**args)
     assert not stale['current'] and stale['status']=='stale_local_frame' and stale['neural_level']['level']==51
-    from percentage_progress import strict_point
+    from exp_tracker.diagnostic_evidence import project
+    from exp_tracker.diagnostic_progress import percentage_point
     row={**result,'index':1,'source':{'channel':'synthetic'},'visual_level':None,'visual_status':'unavailable'}
-    assert strict_point(row)[1]=='visual_level_unavailable'
+    view=observation(row)
+    view.update(capture_acquired=True,hud_count=1,character_id=1,session_id=1,event_id='run:1',run_id='run',received_at=frame.received_at)
+    assert percentage_point(project([view])[0])[1]=='visual_level_unavailable'
 
 
 def test_missing_huds_never_launch_optional_recognition_and_flag_defaults_off(modules):

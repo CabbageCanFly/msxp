@@ -12,6 +12,7 @@ import pytest
 from exp_tracker.models import Region
 
 from exp_tracker import hud_locator as hud
+from tools import evaluate_profile_hud as profile_hud
 
 
 def anchors(x=100,y=40,step=20):
@@ -388,34 +389,34 @@ def test_private_two_feed_frame_reads_only_the_main_status_bar(name,level):
 
 
 def test_missing_profile_or_failed_match_never_uses_tesseract_exp(monkeypatch):
-    monkeypatch.setattr(hud,'level_reading',lambda crop:(10,[]))
+    monkeypatch.setattr(profile_hud,'level_reading',lambda crop:(10,[]))
     image=Image.new('RGB',(50,10))
-    assert hud.recognize_fields(image,candidate(),[]).status=='unreadable'
-    monkeypatch.setattr(hud,'match_exp',lambda *a,**kw:dict(variant='pixel',text='',confidence=0))
+    assert profile_hud.recognize_fields(image,candidate(),[]).status=='unreadable'
+    monkeypatch.setattr(profile_hud,'match_exp',lambda *a,**kw:dict(variant='pixel',text='',confidence=0))
     bank=[dict(id='synthetic',anchor_step=20,profile=object())]
-    result=hud.recognize_fields(image,candidate(),bank)
+    result=profile_hud.recognize_fields(image,candidate(),bank)
     assert result.status=='unreadable' and result.reading is None
 
 
 def test_disagreeing_profiles_are_a_veto(monkeypatch):
-    monkeypatch.setattr(hud,'level_reading',lambda crop:(10,[]))
-    monkeypatch.setattr(hud,'match_exp',lambda crop,profile,**kw:dict(variant='pixel',text=profile,confidence=.99))
+    monkeypatch.setattr(profile_hud,'level_reading',lambda crop:(10,[]))
+    monkeypatch.setattr(profile_hud,'match_exp',lambda crop,profile,**kw:dict(variant='pixel',text=profile,confidence=.99))
     bank=[dict(id=str(i),anchor_step=20,profile=text) for i,text in enumerate(['100[1.00%]','200[2.00%]'])]
-    result=hud.recognize_fields(Image.new('RGB',(50,10)),candidate(),bank)
+    result=profile_hud.recognize_fields(Image.new('RGB',(50,10)),candidate(),bank)
     assert result.status=='ambiguous' and result.reading is None
 
 
 def test_existing_guard_still_receives_matched_profile(monkeypatch):
-    monkeypatch.setattr(hud,'level_reading',lambda crop:(10,[]))
-    monkeypatch.setattr(hud,'match_exp',lambda *a,**kw:dict(variant='pixel',text='100[1.00%]',confidence=.99))
+    monkeypatch.setattr(profile_hud,'level_reading',lambda crop:(10,[]))
+    monkeypatch.setattr(profile_hud,'match_exp',lambda *a,**kw:dict(variant='pixel',text='100[1.00%]',confidence=.99))
     bank=[dict(id='synthetic',anchor_step=20,profile=object())]
     calls=[]
     def guard(result,profile):
         calls.append(profile)
         result.status='low_confidence'
         return result
-    monkeypatch.setattr(hud,'guard_unverified_exp',guard)
-    assert hud.recognize_fields(Image.new('RGB',(50,10)),candidate(),bank).status=='low_confidence'
+    monkeypatch.setattr(profile_hud,'guard_unverified_exp',guard)
+    assert profile_hud.recognize_fields(Image.new('RGB',(50,10)),candidate(),bank).status=='low_confidence'
     assert calls==[bank[0]['profile']]
 
 
@@ -423,7 +424,7 @@ def test_bank_requires_bounded_finite_geometry(tmp_path):
     path=tmp_path/'bank.json'
     for entries in ([],[{}]*5,[dict(anchor_step=-1,path='missing.json')]):
         path.write_text(json.dumps(dict(profiles=entries)))
-        with pytest.raises(ValueError):hud.load_bank(path)
+        with pytest.raises(ValueError):profile_hud.load_bank(path)
 
 
 @pytest.fixture

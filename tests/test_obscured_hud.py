@@ -131,7 +131,8 @@ def test_optional_visual_evaluator_abstains_without_level_crop(modules,monkeypat
     hud,_=modules
     candidate=hud.layouts(anchors()[:3],(500,400))[0]
     monkeypatch.setattr(hud,'level_reading',forbidden)
-    result=hud.recognize_fields(frame().image(),candidate,[])
+    from tools.evaluate_profile_hud import recognize_fields
+    result=recognize_fields(frame().image(),candidate,[])
     assert result.status=='unreadable' and result.reading is None
 
 

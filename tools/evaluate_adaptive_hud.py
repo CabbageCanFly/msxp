@@ -17,7 +17,7 @@ import subprocess
 
 from PIL import Image, ImageChops
 
-from exp_tracker.hud_locator import inspect, load_bank
+from evaluate_profile_hud import inspect, load_bank
 from exp_tracker.models import Region
 from exp_tracker.parsing import parse_exp, parse_level
 

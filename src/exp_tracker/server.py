@@ -32,7 +32,6 @@ ASSETS = {
     "/static/live-overlay.css": ("live-overlay.css", "text/css"),
     "/static/overlay.js": ("overlay.js", "text/javascript"),
     "/static/leaderboard.css": ("leaderboard.css", "text/css"),
-    "/static/leaderboard.js": ("leaderboard.js", "text/javascript"),
     "/static/leaderboard.svg": ("leaderboard.svg", "image/svg+xml"),
     "/static/steely.png": ("steely.png", "image/png"),
     "/static/sleepywood.webp": ("sleepywood.webp", "image/webp"),
@@ -292,8 +291,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(404 if unknown else 503, {"error": "unknown_channel" if unknown else "database_unavailable"})
             except sqlite3.Error:
                 self.reply(503, {"error": "database_unavailable"})
-        elif path == "/demo/leaderboard":
-            self.reply(200, (WEB / "leaderboard.html").read_bytes(), "text/html")
         elif path in ASSETS:
             name, content_type = ASSETS[path]
             self.reply(200, (WEB / name).read_bytes(), content_type, cache="public, max-age=86400" if path in CACHED_ASSETS else "no-store")
