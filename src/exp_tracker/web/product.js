@@ -197,7 +197,6 @@ function displayedExp(r,full=false) {
 }
 // Public hover text stays short; the evidence behind each value is in the local Advanced pages.
 function expTitle(r) {
-  if(r?.evidence==='manual_admin')return `Entered manually by the tracker operator.${r.estimated_exp?' EXP is estimated from the entered %.':''}${r.estimated_percentage?' % is estimated from the entered EXP.':''}${r.exp_validity?.status==='invalid'?' The entered EXP and % don\'t fully match.':''}`;
   if(r?.estimated_exp)return 'Estimated from the level %; the exact EXP isn\'t shown on stream.';
   if(r?.evidence==='level_start')return 'Start of the new level · no EXP read at this level yet';
   return r?.exp_validity?.status==='invalid'?'EXP hidden: it didn\'t match the level and %':r?.exp==null?'EXP not available yet':`${numbers.format(BigInt(r.exp))} EXP${['grammar_recovered','conditional_symbol'].includes(r.evidence)?' · partly unclear on stream, may be slightly off':''}`;
@@ -248,7 +247,6 @@ function levelText(p) {
 }
 function levelTitle(p) {
   const l=displayLevel(p),saved=p.display_level,t=levelTransition(p);
-  if(l?.status==='manual_admin')return 'Level entered manually by the tracker operator.';
   if(t)return `Possible level-up to Lv. ${t.to_level}; waiting for confirmation.`;
   if(saved && LEVEL_SOURCES[saved.evidence.status])return LEVEL_SOURCES[saved.evidence.status];
   if(saved)return `${lastKnown(p)?'Last known level':'Level'} · read ${ageText(saved.age_seconds+(performance.now()-receivedAt)/1000)}`;
@@ -649,7 +647,7 @@ function renderPlayer() {
   el('progress').hidden=shownBp==null;
   const absolute=displayedExp(shown,true);
   amount('exp',absolute==='—'?'—':absolute+' EXP',displayedExp(shown));el('exp').title=expTitle(shown);
-  el('percentage').textContent=percentageText(shown);el('percentage').title=shown?.evidence==='manual_admin'?expTitle(shown):'';
+  el('percentage').textContent=percentageText(shown);el('percentage').title='';
   el('status').textContent=statusText(p);el('status').dataset.online=String(statusText(p)==='Online');
   // Skip "Updated …" when the status already says how long ago, e.g. "Not currently tracked · updated 13m ago".
   const lastAge=p.last_seen?.age_seconds==null?s.age:p.last_seen.age_seconds+(performance.now()-receivedAt)/1000;

@@ -285,7 +285,7 @@ for(const view of ['player','overlay'])test(`${view} shows manual partial values
   assert.equal(p.elements.level.textContent,'Lv. 64');
   assert.match(p.elements.exp.textContent,/0/);
   assert.equal(p.elements.percentage.textContent,'—');assert.equal(p.elements.progress.hidden,true);
-  assert.match(p.elements.exp.title,/Entered manually/);assert.match(p.elements.level.title,/Level entered manually/);
+  assert.doesNotMatch(p.elements.exp.title,/manually/);assert.doesNotMatch(p.elements.level.title,/manually/);
   p.render(player({reading:{...reading,exp:null,bp:0,percentage:'0.00'}}));
   assert.equal(p.elements.percentage.textContent,'0.00%');assert.equal(p.elements.progress.hidden,false);
   assert.equal(p.elements.progress.value,0);
@@ -337,7 +337,7 @@ test('homepage renders an operator correction with ordinary numeric labels',()=>
     timestamp:'2026-01-01T00:00:00Z',level,provenance:{level:64,current_exp:123456,percentage_bp:5000}}});
   const entry=p.run('entry({player:fixture,rank:1,value:64})');
   assert.ok(entry);assert.equal(p.run('levelText(fixture)'),'64');
-  assert.match(p.run('expTitle(fixture.reading)'),/Entered manually by the tracker operator/);
+  assert.doesNotMatch(p.run('expTitle(fixture.reading)'),/manually/);
 });
 
 for(const view of ['player','overlay'])test(`${view} marks estimated percentage and preserves inconsistent manual coordinates`,()=>{
@@ -345,11 +345,11 @@ for(const view of ['player','overlay'])test(`${view} marks estimated percentage 
   const reading={exp:'749000',percentage:'50.00',bp:5000,evidence:'manual_admin',timestamp:'2026-01-01T00:00:00Z',level,
     estimated_percentage:{source:'manual_exp_and_community_requirement'},provenance:{kind:'baseline',level:64,current_exp:749000,percentage_bp:null}};
   p.render(player({reading}));assert.equal(p.elements.percentage.textContent,'~50.00%');
-  assert.match(p.elements.exp.title,/% is estimated from the entered EXP/);
+  assert.doesNotMatch(p.elements.exp.title,/entered/);
   p.render(player({reading:{...reading,exp:'1',estimated_percentage:null,exp_validity:{status:'invalid'},
     provenance:{kind:'point',level:64,current_exp:1,percentage_bp:5000}}}));
   assert.equal(p.elements.percentage.textContent,'50.00%');assert.match(p.elements.exp.textContent,/1/);
-  assert.match(p.elements.exp.title,/don't fully match/);
+  assert.doesNotMatch(p.elements.exp.title,/entered/);
 });
 
 test('character page tab names the channel before any reading; overlay keeps its own title',()=>{
