@@ -1,4 +1,4 @@
-"""Experimental shadow persistence. This module never calls trusted ingestion."""
+"""Capture evidence persistence, replay and public projections; separate from trusted ingestion."""
 
 import argparse
 from collections import OrderedDict
@@ -14,6 +14,7 @@ import sys
 import threading
 
 from .diagnostic_log import MAX_LINE, MAX_ROWS, DiagnosticLog, observation, timestamp
+from .legacy import CAPTURE_APPLICATION
 from .store import Store, utc
 from .exp_grammar import interpret_exp, propose_full_exp
 from .exp_requirements import community_table, requirement
@@ -136,7 +137,7 @@ def rotation_link(previous, current):
     return (after.get('start_reason')=='scheduled_rotation' and after.get('previous_run_id')==previous['run_id']
         and summary.get('completion_reason')=='scheduled_rotation' and summary.get('next_run_id')==current['run_id']
         and summary.get('attempts')==60 and summary.get('interrupted') is False
-        and after.get('coordinator')=='multi_alpha_v1'
+        and after.get('coordinator')==CAPTURE_APPLICATION
         and isinstance(after.get('coordinator_instance'),str) and bool(re.fullmatch(r'[0-9a-f]{32}',after['coordinator_instance']))
         and isinstance(after.get('source_identity'),str) and bool(re.fullmatch(r'[0-9a-f]{64}',after['source_identity']))
         and all(before.get(k)==after.get(k) for k in same)
@@ -305,7 +306,7 @@ class Diagnostics:
             channel = self.db.execute('SELECT login FROM streamers WHERE id=?', (run['streamer_id'],)).fetchone()[0]
             if not isinstance(source, dict) or source.get('kind') not in ('file', 'twitch') or (
                     source.get('kind') == 'twitch' and str(source.get('channel', '')).lower() != channel):
-                raise ValueError('Shadow source does not match assigned channel')
+                raise ValueError('Capture source does not match assigned channel')
             previous = self.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE run_id=? AND attempt_index=?',
                                        (run_id, index)).fetchone()
             if previous:

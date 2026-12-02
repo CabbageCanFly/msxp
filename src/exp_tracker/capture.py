@@ -1,4 +1,4 @@
-"""Bounded, serial capture -> experimental OCR diagnostics. Never trusted ingestion."""
+"""Bounded frame acquisition and OCR evidence; separate from calibrated trusted ingestion."""
 
 import argparse
 from contextlib import ExitStack
@@ -333,8 +333,8 @@ def parser():
                      help='Explicit diagnostic table; default community v2 selects agreeing levels 1–89, not disputed 90–99')
     cli.add_argument('--output', type=Path, required=True)
     cli.add_argument('--save-crops', action='store_true', help='Save only field crops beside the NEW JSONL')
-    cli.add_argument('--experimental-neural-level',action='store_true',help='Opt in to UNVERIFIED neutral4 level diagnostics in the existing neural worker')
-    cli.add_argument('--character-names',action='store_true',help='No-DB review of name suggestions from local video or Twitch; use multi_alpha for isolated automatic tracking')
+    cli.add_argument('--neural-level','--experimental-neural-level',dest='experimental_neural_level',action='store_true',help='Opt in to UNVERIFIED neutral4 level diagnostics in the existing neural worker')
+    cli.add_argument('--character-names',action='store_true',help='No-DB review of name suggestions from local video or Twitch; use msxp tracker for isolated automatic tracking')
     cli.add_argument('--name-interval',type=float,default=0,help='Name check interval in seconds; 0 checks every eligible capture. Numeric events and confirmation bypass it')
     cli.add_argument('--resident-neural',action='store_true',help='Reuse the existing neural worker for EXP, level and optional names')
     cli.add_argument('--hud-cache-seconds',type=float,default=0,help='Optional existing regional HUD cache; competing HUDs can go unseen until refresh')
@@ -377,9 +377,9 @@ def capture_attempt(args, source, requirements, index, *, seek=None, session_fac
                     hud_cache=None, selective_only=False):
     """One bounded acquisition/OCR operation, shared by coordinators; resident reuses a neural worker.
 
-    tesseract (a resident_tesseract.TesseractPool) serves this attempt's Tesseract calls, on this
+    tesseract (a tesseract_worker.TesseractPool) serves this attempt's Tesseract calls, on this
     thread only; without it each call runs the Tesseract CLI. hud_cache (a per-channel
-    adaptive_hud.CachedLocator) reads near the last full-frame HUD; doubt rescans the whole frame.
+    hud_locator.CachedLocator) reads near the last full-frame HUD; doubt rescans the whole frame.
     """
     attempt_started = clock()
     record = dict(type='attempt', index=index, trusted=False, current=False,
@@ -511,7 +511,7 @@ def prepare(args, *, allow_missing_video=False, offline_fast_test=False):
     if not 1 <= args.count <= 60:
         raise ValueError('count must be 1..60')
     if getattr(args,'character_names',False) and args.db:
-        raise ValueError('Standalone --character-names requires no --db; use multi_alpha for identity-aware persistence')
+        raise ValueError('Standalone --character-names requires no --db; use msxp tracker for identity-aware persistence')
     for name, high in [('name_interval',3600),('hud_cache_seconds',3600)]:
         value=getattr(args,name,0)
         if not math.isfinite(value) or not 0<=value<=high:
@@ -633,7 +633,7 @@ def main(argv=None, *, on_record=None, on_activity=None):
             monitor.close()
             emit(summary)
     except (OSError, ValueError, sqlite3.Error) as error:
-        print('Shadow capture/persistence stopped; inspect the private JSONL and explicit session assignment', file=sys.stderr)
+        print('Capture/persistence stopped; inspect the private JSONL and explicit session assignment', file=sys.stderr)
         return 1
     finally:
         monitor.close()

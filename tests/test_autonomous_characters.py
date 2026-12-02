@@ -15,7 +15,7 @@ from exp_tracker.exp_requirements import requirement
 from exp_tracker.retention import prune
 from exp_tracker.store import Store
 from tests.test_identity_coordinator import coordinator  # noqa: F401
-from tests.test_multi_alpha import multi  # noqa: F401
+from tests.test_coordinator import multi  # noqa: F401
 from tests.test_identity_coordinator import SCHEDULE
 from tests.test_store import profile, reading  # noqa: F401
 
@@ -295,7 +295,7 @@ def lanes(multi,monkeypatch):  # noqa: F811
         if reference not in options['identity'].known:counters['stale_known']=reference  # Saved names follow switches.
         time.sleep(.005)  # Exercise actual overlapping scheduler workers, without shared OCR globals.
         return record(index,name,selected=reference,at=start+timedelta(seconds=15*(n+1)))
-    monkeypatch.setattr(module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(module.capture,'capture_attempt',capture)
     return module,path,settings,scripts,counters
 
 

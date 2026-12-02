@@ -12,12 +12,12 @@ from .schema import MIGRATION_10, VERSION
 from .store import Store, utc
 from .writer_lock import writer_lease
 
-APP = 'multi_alpha_v1'
+from .legacy import CAPTURE_APPLICATION as APP, OWNERSHIP_SUFFIX
 STATE_PREFIX = 'existing-auto-state:'
 
 
 def marker(path):
-    return path.with_suffix(path.suffix + '.multi-alpha.json')
+    return path.with_suffix(path.suffix + OWNERSHIP_SUFFIX)
 
 
 def ownership(path):
@@ -29,7 +29,7 @@ def ownership(path):
         raise ValueError('cannot read ownership marker; another coordinator may own this database') from None
     if (not isinstance(info, dict) or info.get('application') != APP or
             info.get('live_twitch_trial') or info.get('automatic_characters')):
-        raise ValueError('existing adoption requires an ordinary owned multi-alpha database, not a trial')
+        raise ValueError('existing adoption requires an ordinary owned capture database, not a trial')
     return info
 
 

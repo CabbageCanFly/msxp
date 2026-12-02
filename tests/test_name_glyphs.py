@@ -77,7 +77,7 @@ def test_missing_bank_keeps_baseline(calibrated,monkeypatch):
 @pytest.mark.parametrize('reference',[None,'Ax00'])
 def test_capture_retains_raw_and_skips_unneeded_known_name_retry(calibrated,monkeypatch,reference):
     from exp_tracker import capture_identity as character_identity
-    from tests.test_character_identity import make_frame, candidate, response
+    from tests.test_capture_identity import make_frame, candidate, response
     monkeypatch.setattr(character_identity,'name_region',lambda *_:dict(box=[10,10,196,35]))
     state = character_identity.IdentityCapture('alpha',confirmed=reference)
     state.job = state.job_seen = 'Cleric'

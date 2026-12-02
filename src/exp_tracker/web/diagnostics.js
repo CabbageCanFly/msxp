@@ -5,7 +5,7 @@ const compact = new Intl.NumberFormat("en-US", {notation: "compact", maximumFrac
 const svgNS = "http://www.w3.org/2000/svg";
 const reason = code => (code ?? "unavailable").replaceAll("_"," ");
 const dashboardChannel = /^\/dashboard\/([A-Za-z0-9_]{1,25})$/.exec(globalThis.location?.pathname ?? "")?.[1];
-const endpoint = dashboardChannel ? `/dev/api/streams/${encodeURIComponent(dashboardChannel)}/diagnostics` : "/dev/api/shadow";
+const endpoint = dashboardChannel ? `/dev/api/streams/${encodeURIComponent(dashboardChannel)}/diagnostics` : "/dev/api/log";
 let historyQuery = dashboardChannel ? globalThis.location?.search || "" : "";
 let pollTimer=null,activeController=null,pollSequence=0;
 const operationLabels={running:"Capturing",waiting:"Waiting for next capture",capture_delayed:"Capture delayed",capture_failing:"Capture failing",stopped:"Coordinator stopped",coordinator_stopped:"Coordinator stopped",previous_unfinished_run:"Previous unfinished run · activity unknown",historical_session:"Historical session"};
@@ -249,7 +249,7 @@ function render() {
     }
     const trusted = snapshot.trusted_state;
     document.getElementById("trusted-summary").textContent = snapshot.session && trusted?.last_trusted?.session_id === snapshot.session.id ?
-      `Separate trusted engine: ${exactExp(trusted.observed_session_exp)} counted session EXP. Shadow candidates do not contribute.` :
+      `Separate trusted engine: ${exactExp(trusted.observed_session_exp)} counted session EXP. Capture candidates do not contribute.` :
       "Trusted session totals unavailable · no trusted session observations. These diagnostic candidates do not count EXP gains.";
     const last = rows.at(-1), holder = document.getElementById("latest-grammar");
     const card = !last?.candidate && !last?.percentage_only_candidate ? grammarCards(last) : null;

@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const source = readFileSync(new URL("../src/exp_tracker/web/shadow.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../src/exp_tracker/web/diagnostics.js", import.meta.url), "utf8");
 class Element {
   constructor(tag = "div") { this.tag = tag; this.children = []; this.dataset = {}; this.attributes = {}; }
   append(...children) { this.children.push(...children); }
@@ -11,7 +11,7 @@ class Element {
   setAttribute(key, value) { this.attributes[key] = String(value); }
   addEventListener(name, callback) { (this.listeners ??= {})[name] = callback; }
 }
-function page(pathname = "/dev/shadow") {
+function page(pathname = "/dev/log") {
   const elements = {}, timers = [];
   const context = vm.createContext({Intl, Date, BigInt, AbortController, URLSearchParams, location: {pathname}, performance: {now: () => 0},
     document: {hidden: false, getElementById: id => elements[id] ??= new Element(),
@@ -269,7 +269,7 @@ test("polling reads only its fixed endpoint and schedules after completion", asy
   const requests = [];
   p.context.fetch = async (url, options) => { requests.push({url, options}); return {ok:true, json: async () => state({source_status: "offline_or_unavailable"})}; };
   await vm.runInContext('poll()', p.context);
-  assert.equal(requests[0].url, "/dev/api/shadow");
+  assert.equal(requests[0].url, "/dev/api/log");
   assert.equal(requests[0].options.cache, "no-store");
   assert.equal(p.elements["source-status"].textContent, "offline_or_unavailable");
   assert.ok(p.timers.some(timer => timer.delay === 5000));

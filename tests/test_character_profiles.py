@@ -17,7 +17,7 @@ from exp_tracker.jobs import table
 from exp_tracker.publisher import PRIVATE_FIELDS, public, public_character, public_roster
 from exp_tracker.retention import prune
 from exp_tracker.store import Store
-import tests.test_character_identity  # noqa: F401  (puts tools/ on sys.path)
+import tests.test_capture_identity  # noqa: F401  (puts tools/ on sys.path)
 from tests.test_server import request
 import character_demo as demo
 

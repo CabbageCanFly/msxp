@@ -14,7 +14,7 @@ from check_exp_consistency import MODES, assess
 from evaluate_live_grammar import agreement
 from exp_tracker.exp_requirements import community_table
 from exp_tracker.exp_grammar import interpret_exp, propose_full_exp
-from shadow_review import private, read_run, read_sealed, digest, dump_new
+from review_ocr import private, read_run, read_sealed, digest, dump_new
 
 
 def percentage_agreement(reading, reference):

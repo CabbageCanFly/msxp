@@ -571,13 +571,13 @@ def test_public_only_publishes_in_background_and_refuses_developer_routes(tracki
         assert all(b'data-site="public"' in get(p)[2] for p in ('/','/stream/alpha','/live/overlay/alpha'))
         assert get('/api/players/missing')[0]==404 and get('/stream/bad!')[0]==400 and get('/api/players','POST')[0]==405
         for p in ('/dev/streams','/dev/api/streams','/dev/api/streams/alpha/diagnostics','/dev/api/streams/alpha/diagnostics?session=1',
-                  '/dev/api/streams/alpha/sessions','/dev/api/streams/alpha/runs','/dashboard/alpha','/dashboard/missing','/dev/shadow',
-                  '/dev/api/shadow','/static/shadow.js','/static/shadow.css','/static/streams.js','/api/streams/alpha/state',
+                  '/dev/api/streams/alpha/sessions','/dev/api/streams/alpha/runs','/dashboard/alpha','/dashboard/missing','/dev/log',
+                  '/dev/api/log','/static/diagnostics.js','/static/diagnostics.css','/static/streams.js','/api/streams/alpha/state',
                   '/overlay/alpha','/demo/leaderboard','/static/leaderboard.js','/static/overlay.js','/static/tracker.html'):
             status,_,body=get(p);assert (status,json.loads(body))==(404,{'error':'not_found'}),p
     with server_module.create_server(path,port=0,diagnostic_dashboard=True) as server:  # Developer mode is unchanged.
         assert b'data-site' not in request((server,None),'/')[2] and request((server,None),'/dev/api/streams')[0]==200
-    for kwargs in (dict(diagnostic_dashboard=True),dict(shadow_log=path)):
+    for kwargs in (dict(diagnostic_dashboard=True),dict(diagnostic_log=path)):
         with pytest.raises(ValueError,match='public-only'):server_module.create_server(path,port=0,public_only=True,**kwargs)
 
 

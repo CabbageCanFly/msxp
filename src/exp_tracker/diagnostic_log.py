@@ -1,4 +1,4 @@
-"""Bounded, sanitized read-only view of an explicitly selected private shadow log."""
+"""Bounded, sanitized read-only view of an explicitly selected private capture log."""
 
 from collections import deque
 from datetime import datetime, timezone
@@ -156,7 +156,7 @@ class DiagnosticLog:
         resolved = self.path.resolve()
         if resolved.suffix.lower() != '.jsonl' or not any(
                 resolved.is_relative_to(self.root / name) for name in ('private', 'artifacts')):
-            raise ValueError('Shadow log must be a JSONL under the working directory private/ or artifacts/')
+            raise ValueError('Capture log must be a JSONL under the working directory private/ or artifacts/')
         return resolved
 
     def snapshot(self, now=None):

@@ -5,7 +5,7 @@ import pytest
 
 from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.store import Store
-from tests.test_multi_alpha import multi, main as capture
+from tests.test_coordinator import multi, main as capture
 
 
 @pytest.fixture
@@ -182,13 +182,13 @@ def test_roster_mismatch_fails_without_changing_config_or_database(roster, capsy
 def test_active_coordinator_config_edit_does_not_mutate_running_lanes(roster, monkeypatch):
     _, fixture = roster
     module, path, _, calls, _ = fixture
-    original = module.shadow.capture_attempt
+    original = module.capture.capture_attempt
     edited = []
     def capture_and_edit(*args, **kwargs):
         if not edited:
             edited.append(command(roster, 'disable', 'beta'))
         return original(*args, **kwargs)
-    monkeypatch.setattr(module.shadow, 'capture_attempt', capture_and_edit)
+    monkeypatch.setattr(module.capture, 'capture_attempt', capture_and_edit)
     assert capture(fixture) == 0
     assert edited == [0]
     assert [c[0] for c in calls] == ['alpha', 'beta', 'alpha', 'beta']

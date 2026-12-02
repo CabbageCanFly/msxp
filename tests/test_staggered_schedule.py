@@ -8,7 +8,7 @@ import pytest
 
 from exp_tracker.store import Store
 from tests.test_capture_performance import attempt, lanes, schedule  # noqa: F401  (fixture reuse)
-from tests.test_multi_alpha import main as run_main, multi, record  # noqa: F401  (fixture reuse)
+from tests.test_coordinator import main as run_main, multi, record  # noqa: F401  (fixture reuse)
 
 
 def fake_clock():
@@ -149,7 +149,7 @@ def test_coordinator_default_is_unchanged_and_unrecorded(multi, monkeypatch):
     def capture(args, source, requirements, index, **kwargs):
         seen.append(kwargs)
         return record(index)
-    monkeypatch.setattr(module.shadow, 'capture_attempt', capture)
+    monkeypatch.setattr(module.capture, 'capture_attempt', capture)
     assert run_main(multi) == 0
     assert all(set(kw) == {'seek'} for kw in seen) and len(seen) == 4
     with Store(database, read_only=True) as store:
@@ -227,11 +227,11 @@ def test_db_roster_spreads_startup_and_a_resumed_channel_avoids_active_slots(run
     change(path, 'newcaster', authorized=True, tracking_enabled=True)  # 14 lanes at 20 s.
     scripts['newcaster'] = ['Alpha']               # Two strong frames switch PendingOCR to Alpha.
     starts = []
-    capture = module.shadow.capture_attempt
+    capture = module.capture.capture_attempt
     def timed(args, source, requirements, index, **options):
         starts.append((source.value, clock[0]))
         return capture(args, source, requirements, index, **options)
-    monkeypatch.setattr(module.shadow, 'capture_attempt', timed)
+    monkeypatch.setattr(module.capture, 'capture_attempt', timed)
     actions = set()
     def tick(running, now):
         if now >= 30 and 'pause' not in actions:

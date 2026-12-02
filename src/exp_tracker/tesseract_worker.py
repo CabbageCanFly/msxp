@@ -1,6 +1,6 @@
 """Opt-in resident libtesseract (C API via ctypes) in isolated, reused worker processes.
 
-multi_alpha --resident-tesseract gives each capture attempt a TesseractPool, set as
+msxp tracker --resident-tesseract gives each capture attempt a TesseractPool, set as
 exp_tracker.recognition.ocr_engine for that attempt only. The goal is to reproduce
 pytesseract.image_to_data(..., output_type=DICT) exactly, for the configurations
 exp_tracker.recognition._ocr builds, without starting a Tesseract process per call.
@@ -237,7 +237,7 @@ class ResidentTesseract:
 
     def _start(self):
         self._stop()
-        # One OCR thread per worker, as multi_alpha sets for the CLI; the pool provides parallelism.
+        # One OCR thread per worker, as msxp tracker sets for the CLI; the pool provides parallelism.
         self.process = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, env={**os.environ, 'OMP_THREAD_LIMIT': '1'})
         # close() sets closed before reading self.process, so a close racing this start is seen
@@ -445,4 +445,4 @@ if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--serve':
         serve(sys.argv[2])
     else:
-        raise SystemExit('Usage: resident_tesseract.py --serve TESSERACT_CLI (started by ResidentTesseract)')
+        raise SystemExit('Usage: python -m exp_tracker.tesseract_worker --serve TESSERACT_CLI (started by ResidentTesseract)')

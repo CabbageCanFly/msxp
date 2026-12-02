@@ -12,7 +12,7 @@ from PIL import Image
 import pytest
 
 from exp_tracker.video import CaptureError, Source
-from tests.test_adaptive_hud import anchors, hud
+from tests.test_hud_locator import anchors, hud
 
 
 def fake_ocr(monkeypatch, tokens, size):
@@ -239,22 +239,22 @@ def test_resident_worker_is_reused_and_replaced_after_timeout_or_crash(tmp_path,
     command = [sys.executable, str(script)]
     resident = shadow.ResidentNeural()
     try:
-        first = shadow.json.loads(resident(command, b'one', 10))
-        second = shadow.json.loads(resident(command, b'two', 10))
+        first = diagnostics.json.loads(resident(command, b'one', 10))
+        second = diagnostics.json.loads(resident(command, b'two', 10))
         assert (first['text'], second['text']) == ('one', 'two') and first['pid'] == second['pid']
         with pytest.raises(CaptureError, match='neural_timeout'):
             resident(command, b'hang', .5)
-        third = shadow.json.loads(resident(command, b'three', 10))
+        third = diagnostics.json.loads(resident(command, b'three', 10))
         assert third['pid'] != first['pid']
         with pytest.raises(CaptureError, match='neural_worker_failed'):
             resident(command, b'die', 10)
-        assert shadow.json.loads(resident(command, b'four', 10))['text'] == 'four'
+        assert diagnostics.json.loads(resident(command, b'four', 10))['text'] == 'four'
     finally:
         resident.close()
     assert resident.processes == {}
 
 
-from tests.test_multi_alpha import main as run_main, multi, record  # noqa: E402,F401  (fixture reuse)
+from tests.test_coordinator import main as run_main, multi, record  # noqa: E402,F401  (fixture reuse)
 
 
 def test_coordinator_flags_reach_each_attempt_and_are_bounded(multi, monkeypatch):
@@ -263,9 +263,9 @@ def test_coordinator_flags_reach_each_attempt_and_are_bounded(multi, monkeypatch
     def capture(args, source, requirements, index, **kwargs):
         seen.append((args.tracking_channel, kwargs))
         return record(index)
-    monkeypatch.setattr(module.shadow, 'capture_attempt', capture)
+    monkeypatch.setattr(module.capture, 'capture_attempt', capture)
     closed = []
-    monkeypatch.setattr(module.shadow.ResidentNeural, 'close', lambda self: closed.append(self))
+    monkeypatch.setattr(module.capture.ResidentNeural, 'close', lambda self: closed.append(self))
     assert run_main(multi, '--workers', '2', '--hud-cache-seconds', '30', '--resident-neural') == 0
     assert sorted(channel for channel, _ in seen) == ['alpha', 'alpha', 'beta', 'beta']
     residents = {id(kw['resident']) for _, kw in seen}
@@ -295,7 +295,7 @@ def test_ocr_python_keeps_the_supplied_virtualenv_path_instead_of_its_link_targe
     def capture(args, source, requirements, index, **kwargs):
         seen.append(args.ocr_python)
         return record(index)
-    monkeypatch.setattr(module.shadow, 'capture_attempt', capture)
+    monkeypatch.setattr(module.capture, 'capture_attempt', capture)
     assert run_main(multi, '--ocr-python', 'ocr-venv/bin/python') == 0
     assert set(seen) == {supplied} and len(seen) == 4
 
@@ -366,14 +366,14 @@ def test_parallel_interrupt_then_clean_restart_on_the_same_database(multi, monke
     from exp_tracker.store import Store
     module, path = multi[0], multi[1]
     closed = []
-    monkeypatch.setattr(module.shadow.ResidentNeural, 'close', lambda self: closed.append(self))
+    monkeypatch.setattr(module.capture.ResidentNeural, 'close', lambda self: closed.append(self))
     count = [0]; lock = threading.Lock()
     def capture(args, source, requirements, index, **kwargs):
         with lock:
             count[0] += 1; current = count[0]
         if current == 2: raise KeyboardInterrupt
         return record(index)
-    monkeypatch.setattr(module.shadow, 'capture_attempt', capture)
+    monkeypatch.setattr(module.capture, 'capture_attempt', capture)
     assert run_main(multi, '--workers', '2', '--resident-neural') == 130
     assert len(closed) == 1                                   # Resident closed on interrupt, too.
     db = path.parent/'shared.sqlite3'
@@ -381,7 +381,7 @@ def test_parallel_interrupt_then_clean_restart_on_the_same_database(multi, monke
         first = {c: Diagnostics(store).snapshot(c)['run_status'] for c in ('alpha', 'beta')}
         attempts = store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts').fetchone()[0]
     assert first == {'alpha': 'interrupted', 'beta': 'interrupted'}
-    monkeypatch.setattr(module.shadow, 'capture_attempt', lambda *a, **kw: record(a[3]))
+    monkeypatch.setattr(module.capture, 'capture_attempt', lambda *a, **kw: record(a[3]))
     assert run_main(multi, '--workers', '2', '--resident-neural') == 0 and len(closed) == 2
     with Store(db, read_only=True) as store:
         assert store.db.execute('SELECT COUNT(*) FROM diagnostic_runs').fetchone()[0] == 4

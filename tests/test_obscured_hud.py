@@ -10,7 +10,7 @@ from PIL import Image
 import pytest
 
 from exp_tracker.video import Frame
-from tests.test_adaptive_hud import anchors
+from tests.test_hud_locator import anchors
 from tests.test_exp_level_inference import display
 from tests.test_product import tracking, NOW, get  # noqa: F401 (pytest fixture)
 

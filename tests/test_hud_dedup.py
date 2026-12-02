@@ -12,7 +12,7 @@ import pytest
 
 from exp_tracker.models import Region
 from exp_tracker.video import Frame
-from tests.test_adaptive_hud import hud,anchors
+from tests.test_hud_locator import hud,anchors
 from tests.test_obscured_hud import modules,forbidden  # noqa: F401 (pytest fixture)
 from tests.test_product import tracking,NOW,get  # noqa: F401 (pytest fixture)
 from private_data import recorded

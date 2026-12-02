@@ -14,7 +14,7 @@ from exp_tracker import tesseract_worker as native
 from exp_tracker import capture as shadow
 from exp_tracker.video import CaptureError,Frame,Source
 from exp_tracker.recognition import ocr_engine
-from tests.test_resident_tesseract import FAKE,hud_frame
+from tests.test_tesseract_worker import FAKE,hud_frame
 
 
 LAYOUT_FAKE=FAKE.replace('    # One TSV word', '''    if psm in (100,101,102):
@@ -149,15 +149,15 @@ def test_capture_attempt_uses_worker_locator_and_keeps_field_reads_outside_lease
     assert 2<=result['timings']['tesseract_layout_requests']<=3 and ocr_engine.get() is None
 
 
-from tests.test_resident_tesseract import multi,run_main,fake_pools,headers  # noqa: E402,F401
+from tests.test_tesseract_worker import multi,run_main,fake_pools,headers  # noqa: E402,F401
 
 
 @pytest.mark.parametrize('disabled',[False,True])
 def test_coordinator_default_and_rollback_are_explicit_in_preflight_and_run_headers(multi,monkeypatch,disabled):
     made=fake_pools(monkeypatch);seen=[]
-    from tests.test_multi_alpha import record
+    from tests.test_coordinator import record
     def capture(args,*rest,**kwargs):seen.append(args.layout_first_hud);return record(rest[-1])
-    monkeypatch.setattr(multi[0].shadow,'capture_attempt',capture)
+    monkeypatch.setattr(multi[0].capture,'capture_attempt',capture)
     extra=['--no-layout-first-hud'] if disabled else []
     assert run_main(multi,'--resident-tesseract',*extra)==0
     assert made[0].layout_checked is (not disabled) and seen==[not disabled]*4
@@ -167,12 +167,12 @@ def test_coordinator_default_and_rollback_are_explicit_in_preflight_and_run_head
 
 def test_cached_hud_search_combines_with_layout_first_full_scans(multi,monkeypatch):
     made=fake_pools(monkeypatch);seen=[]
-    from tests.test_multi_alpha import record
+    from tests.test_coordinator import record
     def capture(args,*rest,**kwargs):
         seen.append((args.layout_first_hud,kwargs['hud_cache'].refresh_seconds))
         assert 'analyze_frame' not in kwargs
         return record(rest[-1])
-    monkeypatch.setattr(multi[0].shadow,'capture_attempt',capture)
+    monkeypatch.setattr(multi[0].capture,'capture_attempt',capture)
     assert run_main(multi,'--resident-tesseract','--hud-cache-seconds','60')==0
     assert made[0].layout_checked is True and seen==[(True,60)]*4
 

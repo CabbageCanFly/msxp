@@ -24,10 +24,10 @@ def multi(tmp_path,monkeypatch):
         **{**kwargs,'environ':{},'env_file':tmp_path/'no-twitch.env'}))
     monkeypatch.syspath_prepend(str(Path('tools').resolve()))
     module=importlib.import_module('exp_tracker.coordinator')
-    monkeypatch.setattr(module.shadow,'ROOT',tmp_path)
+    monkeypatch.setattr(module.capture,'ROOT',tmp_path)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(module,'configure_tesseract',lambda:None)
-    monkeypatch.setattr(module.shadow.shutil,'which',lambda _: 'ffmpeg')
+    monkeypatch.setattr(module.capture.shutil,'which',lambda _: 'ffmpeg')
     real_find=module.importlib.util.find_spec
     monkeypatch.setattr(module.importlib.util,'find_spec',lambda name: object() if name=='streamlink' else real_find(name))
     executable=tmp_path/'private/rapidocr/.venv'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')  # As shadow_capture expects.
@@ -44,7 +44,7 @@ def multi(tmp_path,monkeypatch):
     def capture(args,source,requirements,index,**kwargs):
         calls.append((args.tracking_channel,index,now[0]));now[0]+=1
         return record(index)
-    monkeypatch.setattr(module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(module.capture,'capture_attempt',capture)
     return module,path,config,calls,now
 
 
@@ -111,7 +111,7 @@ def test_capture_failures_do_not_starve_other_lane_and_no_overlap(multi,monkeypa
         active[0]=False
         if args.tracking_channel=='beta':raise OSError('secret playback URL must not escape')
         return record(index)
-    monkeypatch.setattr(module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(module.capture,'capture_attempt',capture)
     assert main(multi)==0 and calls==['alpha','beta','alpha','beta']
     with Store(path.parent/'shared.sqlite3',read_only=True) as store:
         failed=Diagnostics(store).snapshot('beta')['observations']
@@ -154,7 +154,7 @@ def test_ownership_assignment_mismatch_and_lock_are_explicit(multi):
 
 def test_sqlite_failure_preserves_log_and_other_channel_and_allows_replay(multi,monkeypatch):
     module,path,_,_,_=multi
-    original=module.shadow.capture_attempt
+    original=module.capture.capture_attempt
     servers=[]
     create_server=module.create_server
     def server(*args,**kw):
@@ -175,7 +175,7 @@ def test_sqlite_failure_preserves_log_and_other_channel_and_allows_replay(multi,
             assert snap['run_status']=='unfinished'  # A stopped lane is no longer a live worker.
             assert servers[0].coordinator_status['alpha']['state']=='stopped'
         return original(args,*rest,**kwargs)
-    monkeypatch.setattr(module.shadow,'capture_attempt',fail)
+    monkeypatch.setattr(module.capture,'capture_attempt',fail)
     assert main(multi)==1
     db=path.parent/'shared.sqlite3'
     with Store(db) as store:
@@ -194,7 +194,7 @@ def test_interrupt_closes_coherent_runs_and_stops_further_jobs(multi,monkeypatch
         count[0]+=1
         if count[0]==2:raise KeyboardInterrupt
         return record(index)
-    monkeypatch.setattr(module.shadow,'capture_attempt',interrupt)
+    monkeypatch.setattr(module.capture,'capture_attempt',interrupt)
     assert main(multi)==130 and count[0]==2
     with Store(path.parent/'shared.sqlite3',read_only=True) as store:
         for c in ('alpha','beta'):
@@ -233,7 +233,7 @@ def test_coordinator_never_prunes_but_owns_its_logs_for_the_separate_worker(mult
 
 def test_mid_run_character_switch_stops_only_that_lane(multi,monkeypatch):
     module,path,_,_,_=multi
-    original=module.shadow.capture_attempt
+    original=module.capture.capture_attempt
     changed=[False]
     def switch(args,*rest,**kwargs):
         if args.tracking_channel=='alpha' and not changed[0]:
@@ -243,7 +243,7 @@ def test_mid_run_character_switch_stops_only_that_lane(multi,monkeypatch):
                 store.start_session('alpha',expected_character_id=char)
             changed[0]=True
         return original(args,*rest,**kwargs)
-    monkeypatch.setattr(module.shadow,'capture_attempt',switch)
+    monkeypatch.setattr(module.capture,'capture_attempt',switch)
     assert main(multi)==1
     with Store(path.parent/'shared.sqlite3',read_only=True) as store:
         assert Diagnostics(store).snapshot('alpha')['observations']==[]
@@ -306,11 +306,11 @@ def test_many_assignments_and_monotonic_stop_condition(multi,count):
 
 def test_continuous_interrupt_finalizes_and_does_not_run_more_jobs(multi,monkeypatch):
     module,path,_,calls,_=multi
-    original=module.shadow.capture_attempt
+    original=module.capture.capture_attempt
     def capture(*args,**kw):
         if len(calls)==121: raise KeyboardInterrupt
         return original(*args,**kw)
-    monkeypatch.setattr(module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(module.capture,'capture_attempt',capture)
     assert main(multi,'--continuous')==130
     with Store(path.parent/'shared.sqlite3',read_only=True) as store:
         assert store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts').fetchone()[0]==122
@@ -319,13 +319,13 @@ def test_continuous_interrupt_finalizes_and_does_not_run_more_jobs(multi,monkeyp
 
 def test_continuous_overload_rotates_despite_isolated_failed_captures(multi,monkeypatch):
     module,path,config,calls,clock=multi
-    original=module.shadow.capture_attempt
+    original=module.capture.capture_attempt
     config['streams'][1]['interval']=8;path.write_text(json.dumps(config))
     def capture(args,*rest,**kw):
         result=original(args,*rest,**kw);clock[0]+=20
         if args.tracking_channel=='beta' and result['index']%3==0:raise OSError('private path/URL not for HTTP')
         return result
-    monkeypatch.setattr(module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(module.capture,'capture_attempt',capture)
     assert main(multi,'--continuous','--max-attempts','125')==0
     assert len(calls)==250 and {r[0] for r in calls}=={'alpha','beta'}
     with Store(path.parent/'shared.sqlite3',read_only=True) as store:
@@ -346,13 +346,13 @@ def test_rotation_transaction_failure_keeps_old_run_identity_and_reports_stopped
     def server(*args,**kw):
         result=create_server(*args,**kw);servers.append(result);return result
     monkeypatch.setattr(module,'create_server',server)
-    capture=module.shadow.capture_attempt
+    capture=module.capture.capture_attempt
     def check_stopped(*args,**kw):
         if failed:
             assert servers[0].coordinator_status['beta']['state']=='stopped'
             assert failed[0] not in servers[0].active_run_ids
         return capture(*args,**kw)
-    monkeypatch.setattr(module.shadow,'capture_attempt',check_stopped)
+    monkeypatch.setattr(module.capture,'capture_attempt',check_stopped)
     def rotate(self,previous,following,channel,summary,configuration):
         if channel=='beta':
             failed.append(previous)
@@ -383,7 +383,7 @@ def test_consecutive_outage_crosses_rotation_then_recovers_without_starving_heal
     module,path,config,calls,clock=multi
     for stream in config['streams']:stream['interval']=interval
     path.write_text(json.dumps(config))
-    original=module.shadow.capture_attempt
+    original=module.capture.capture_attempt
     totals=dict(alpha=0,beta=0)
     def capture(args,*rest,**kw):
         channel=args.tracking_channel;totals[channel]+=1
@@ -394,7 +394,7 @@ def test_consecutive_outage_crosses_rotation_then_recovers_without_starving_heal
                 neural=None,visual_level=None,visual_status='not_run',localization=None,
                 reasons=['frame_timeout'])
         return result
-    monkeypatch.setattr(module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(module.capture,'capture_attempt',capture)
     assert main(multi,'--continuous','--max-attempts','67')==0
     assert totals==dict(alpha=67,beta=67)
     assert all(a[0]!=b[0] for a,b in zip(calls,calls[1:]))
@@ -427,12 +427,12 @@ def test_public_only_coordinator_serves_public_routes_and_refuses_developer_rout
         assert (kw['public_only'],kw['diagnostic_dashboard'],kw['background'],kw['cors_origins'])==(True,False,True,['https://msxp.pages.dev'])
         result=create_server(*args,**kw);servers.append(result);return result
     monkeypatch.setattr(module,'create_server',server)
-    capture=module.shadow.capture_attempt
+    capture=module.capture.capture_attempt
     def check(*args,**kw):
         seen.append([request((servers[0],None),p)[0] for p in ('/api/players','/stream/alpha','/live/overlay/alpha','/dev/api/streams','/dashboard/alpha')])
         assert request((servers[0],None),'/api/players',origin='https://msxp.pages.dev')[1]['Access-Control-Allow-Origin']=='https://msxp.pages.dev'
         return capture(*args,**kw)
-    monkeypatch.setattr(module.shadow,'capture_attempt',check)
+    monkeypatch.setattr(module.capture,'capture_attempt',check)
     assert main(multi,'--public-only','--cors-origin','https://msxp.pages.dev')==0
     assert seen and all(s==[200,200,200,404,404] for s in seen)
     assert 'Public-only: developer diagnostics are disabled' in capsys.readouterr().out

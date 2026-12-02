@@ -17,7 +17,7 @@ const r = (s, level, exp) => ({at: at(s), ...pair(level, exp)});
 // Run the capture entry point and frame copy with synthetic browser frames, without OCR or storage.
 const app = readFileSync(new URL('app.js', web), 'utf8');
 const pickupSession = readFileSync(new URL('pickup-session.js', web), 'utf8');
-const pickupWorker = readFileSync(new URL('pickup-worker.js', web), 'utf8').replace(/^import .*;\n/gm, '');
+const pickupWorker = readFileSync(new URL('pickup-worker.js', web), 'utf8').replace(/^import .*;\r?\n/gm, '');
 
 test('Safari HUD workarounds exclude Chrome, Edge and Firefox user agents', () => {
   const flag = app.match(/^const safari = .*;$/m)[0];
@@ -1337,7 +1337,7 @@ test('Safari keeps known font digits when the fixed words are unreadable', async
     const context = vm.createContext({binarize: H.binarize, pgm: H.pgm, lineWords: () => [],
       readLine: () => 'Y?u have ?ai?ed ????s (+888)', learnLine() {}, amountSpan: () => null, URL, setTimeout, clearTimeout,
     });
-    vm.runInContext(pickupSession.replace(/^import .*;\n/gm, '').replaceAll('export ', '')
+    vm.runInContext(pickupSession.replace(/^import .*;\r?\n/gm, '').replaceAll('export ', '')
       .replaceAll('import.meta.url', JSON.stringify(new URL('pickup-session.js', web).href)), context);
     const engine = {exclusive: (fn) => fn(), read: async () => ({text: 'You have gained mesos (+808)'})};
     const result = await context.readMessage(engine, [mask, mask], [], {}, soft);

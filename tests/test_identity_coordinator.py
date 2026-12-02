@@ -11,8 +11,8 @@ import time
 from PIL import Image
 import pytest
 
-from tests.test_character_identity import candidate  # Also puts tools/ on sys.path.
-from tests.test_multi_alpha import multi  # noqa: F401  (fixture)
+from tests.test_capture_identity import candidate  # Also puts tools/ on sys.path.
+from tests.test_coordinator import multi  # noqa: F401  (fixture)
 from exp_tracker.diagnostics import Diagnostics, HELD_ENVELOPE, identity_held
 from exp_tracker.store import Store
 from exp_tracker.video import CaptureError, Frame
@@ -53,7 +53,7 @@ def coordinator(multi, monkeypatch):  # noqa: F811
     class CaptureClock(datetime):
         @classmethod
         def now(cls, tz=None):return current.get('stamp',BASE).astimezone(tz)
-    monkeypatch.setattr(module.shadow,'datetime',CaptureClock)
+    monkeypatch.setattr(module.capture,'datetime',CaptureClock)
 
     def sleep(seconds): now[0] += seconds
     monkeypatch.setattr(module, 'schedule', lambda lanes, perform, emit, **kw:
@@ -74,7 +74,7 @@ def coordinator(multi, monkeypatch):  # noqa: F811
             names = [A, B] if step['name'] == 'CONFLICT' else [step['name']]
             return json.dumps(dict(text=None, raw=dict(txts=names, scores=[.99] * len(names)))).encode()
         def close(self): pass
-    monkeypatch.setattr(module.shadow, 'ResidentNeural', Resident)
+    monkeypatch.setattr(module.capture, 'ResidentNeural', Resident)
 
     real = REAL_CAPTURE
     def capture(args, source, requirements, index, *, seek=None, **options):
@@ -104,11 +104,11 @@ def coordinator(multi, monkeypatch):  # noqa: F811
             source_bytes = len(data.getvalue())
             def frame(self, **kw): return Frame(data.getvalue(), n, time.monotonic(), received)
             def close(self): pass
-        analyze = functools.partial(module.shadow.analyze, locator=lambda image: candidate() * (2 if step[0]=='MULTI' else 1),
+        analyze = functools.partial(module.capture.analyze, locator=lambda image: candidate() * (2 if step[0]=='MULTI' else 1),
                                     read_level=lambda crop: (level, []))
         return real(args, source, requirements, index, seek=seek, session_factory=lambda *a, **k: Session(),
                     analyze_frame=analyze, **options)
-    monkeypatch.setattr(module.shadow, 'capture_attempt', capture)
+    monkeypatch.setattr(module.capture, 'capture_attempt', capture)
     return module, path, config, played, steps, scripts
 
 

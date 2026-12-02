@@ -11,6 +11,7 @@ from .diagnostics import Diagnostics
 from .models import same_character_name
 from .invalidations import Invalidations, MAX_SELECTION, validate_reason
 from .schema import VERSION, MIGRATION_10
+from .legacy import CAPTURE_APPLICATION, OWNERSHIP_SUFFIX
 from .store import Store, utc
 from .writer_lock import writer_lease
 
@@ -234,12 +235,12 @@ def apply(path, channel, cid, label, plan, *, confirm, backup):
             (plan['database'], plan['channel'], plan['character_id'], plan['character'])):
         raise ValueError('preview does not match this database/channel/character or has been modified')
     if confirm != confirmation(plan): raise ValueError('supply the exact confirmation token from the preview')
-    marker = path.with_suffix(path.suffix + '.multi-alpha.json')
+    marker = path.with_suffix(path.suffix + OWNERSHIP_SUFFIX)
     with (writer_lease(marker) if marker.exists() else nullcontext()) as handle:
         if handle:
             info = json.load(handle)
-            if not isinstance(info, dict) or info.get('application') != 'multi_alpha_v1':
-                raise ValueError('not a multi-alpha database marker')
+            if not isinstance(info, dict) or info.get('application') != CAPTURE_APPLICATION:
+                raise ValueError('not a capture database marker')
         # Opening Store read-only first prevents implicit migration before backup/locking.
         with Store(path, read_only=True) as store:
             if store.schema_version not in (10,11): raise ValueError('floor repair requires schema 10 or 11')

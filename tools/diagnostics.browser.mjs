@@ -5,14 +5,14 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
 import {join, resolve, sep} from "node:path";
 import {setTimeout as delay} from "node:timers/promises";
 
-const url = new URL(process.argv[2] || "http://127.0.0.1:8765/dev/shadow");
+const url = new URL(process.argv[2] || "http://127.0.0.1:8765/dev/log");
 // Chromium's native date input uses an inline data image; it makes no network call.
 const localRequest=request=>new URL(request).protocol==='data:' || new URL(request).origin===url.origin;
 assert.equal(url.hostname, "127.0.0.1");
 const dashboard = /^\/dashboard\/([A-Za-z0-9_]{1,25})$/.exec(url.pathname);
 const isDirectory = url.pathname === '/dev/streams';
-assert.ok(url.pathname === "/dev/shadow" || dashboard || isDirectory);
-const endpoint = isDirectory ? '/dev/api/streams' : dashboard ? `/dev/api/streams/${dashboard[1]}/diagnostics` : '/dev/api/shadow';
+assert.ok(url.pathname === "/dev/log" || dashboard || isDirectory);
+const endpoint = isDirectory ? '/dev/api/streams' : dashboard ? `/dev/api/streams/${dashboard[1]}/diagnostics` : '/dev/api/log';
 const expected = await (await fetch(new URL(endpoint+url.search, url))).json();
 assert.ok(isDirectory ? expected.streams.length > 0 : expected.observations.length > 0, "Use a populated opt-in local diagnostic server");
 const output = resolve(process.argv[3] || "artifacts/shadow-view");

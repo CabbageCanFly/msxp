@@ -167,7 +167,7 @@ def test_preview_serves_nested_routes_with_intact_urls_and_404s_developer_paths(
         assert status == 200 and marker in body, path
         assert f"connect-src 'self' {API}" in headers['Content-Security-Policy']
     for path in ('/dev/streams', '/demo/leaderboard', '/dashboard/some_channel', '/admin', '/api/players', '/overlay/some_channel',
-                 '/stream/a/b', '/stream/', '/live/overlay/', '/static/admin.js', '/static/shadow.js', '/../README.md'):
+                 '/stream/a/b', '/stream/', '/live/overlay/', '/static/admin.js', '/static/diagnostics.js', '/../README.md'):
         status, body, _ = get(preview + path)
         assert status == 404 and b'Page not found' in body, path
     assert get(preview + '/static/fonts/nunito-latin.woff2')[2]['Cache-Control'] == 'public, max-age=86400'

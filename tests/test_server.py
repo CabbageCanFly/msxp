@@ -95,9 +95,9 @@ def test_persisted_dashboard_uses_only_selected_session_and_preserves_trusted_ap
         assert data['trusted_state']['last_trusted'] == trusted_before['last_trusted']
         assert data['selected_character']['id'] == trusted_before['selected_character_id']
         assert 'secret' not in body.decode()
-        for path in ['/dashboard/demo', '/static/shadow.js', '/static/shadow.css']:
+        for path in ['/dashboard/demo', '/static/diagnostics.js', '/static/diagnostics.css']:
             assert request(fixture, path)[0] == 200
-        assert request(fixture, '/dev/shadow')[0] == 404
+        assert request(fixture, '/dev/log')[0] == 404
         assert request(fixture, '/dev/api/streams/absent/diagnostics')[0] == 404
         assert request(fixture, '/dev/api/streams/bad!/diagnostics')[0] == 400
         assert request(fixture, '/dev/api/streams/demo/diagnostics', 'POST')[0] == 405
@@ -337,7 +337,7 @@ def test_leaderboard_does_not_expand_file_serving(http_server, path):
 
 
 
-@pytest.mark.parametrize('path', ['/dev/shadow', '/dev/api/shadow', '/static/shadow.js', '/static/shadow.css'])
+@pytest.mark.parametrize('path', ['/dev/log', '/dev/api/log', '/static/diagnostics.js', '/static/diagnostics.css'])
 def test_shadow_routes_are_opt_in(http_server, path):
     assert request(http_server, path)[0] == 404
 
@@ -350,20 +350,20 @@ def test_shadow_api_is_sanitized_read_only_and_cannot_select_arbitrary_files(dat
                attempted_at='2026-01-01T00:00:00Z', source={'kind':'twitch', 'channel':'synthetic', 'url':'secret'})
     log.write_text(json.dumps(row)+'\n')
     before = database.read_bytes(), log.read_bytes()
-    with server.create_server(database, port=0, shadow_log=log) as httpd:
+    with server.create_server(database, port=0, diagnostic_log=log) as httpd:
         def forbidden(*args, **kwargs):
             pytest.fail('Diagnostic HTTP requests must not open Store')
         monkeypatch.setattr(server, 'Store', forbidden)
-        code, headers, body = request((httpd, None), '/dev/api/shadow?path=outside.jsonl')
+        code, headers, body = request((httpd, None), '/dev/api/log?path=outside.jsonl')
         assert code == 200 and json.loads(body)['source_status'] == 'capture_failed'
         assert b'secret' not in body and b'outside.jsonl' not in body
         assert headers['Cache-Control'] == 'no-store' and 'default-src' in headers['Content-Security-Policy']
-        for path in ['/dev/shadow', '/static/shadow.js', '/static/shadow.css']:
+        for path in ['/dev/log', '/static/diagnostics.js', '/static/diagnostics.css']:
             assert request((httpd, None), path)[0] == 200
-        assert b'UNVERIFIED' in request((httpd, None), '/dev/shadow')[2]
-        for path in ['/dev/shadow/raw', '/dev/shadow/crop.png', '/private/trial.jsonl']:
+        assert b'UNVERIFIED' in request((httpd, None), '/dev/log')[2]
+        for path in ['/dev/log/raw', '/dev/log/crop.png', '/private/trial.jsonl']:
             assert request((httpd, None), path)[0] == 404
-        assert request((httpd, None), '/dev/api/shadow', 'POST')[0] == 405
+        assert request((httpd, None), '/dev/api/log', 'POST')[0] == 405
     assert (database.read_bytes(), log.read_bytes()) == before
 
 
@@ -371,7 +371,7 @@ def test_shadow_frontend_logic():
     node = shutil.which('node')
     if not node:
         pytest.skip('Optional Node.js frontend tests')
-    subprocess.run([node, '--test', 'tools/shadow.test.mjs'], check=True, timeout=20)
+    subprocess.run([node, '--test', 'tools/diagnostics.test.mjs'], check=True, timeout=20)
 
 
 def test_stream_directory_frontend_logic():
@@ -439,9 +439,9 @@ def test_shadow_http_follows_completed_appends_without_touching_log(database, tm
     monkeypatch.chdir(tmp_path)
     log = tmp_path / 'artifacts/growing.jsonl'
     log.parent.mkdir()
-    with server.create_server(database, port=0, shadow_log=log) as httpd:
+    with server.create_server(database, port=0, diagnostic_log=log) as httpd:
         def snapshot():
-            return json.loads(request((httpd, None), '/dev/api/shadow')[2])
+            return json.loads(request((httpd, None), '/dev/api/log')[2])
         assert snapshot()['log_status'] == 'missing' and not log.exists()
         row = dict(type='attempt', index=1, status='diagnostic_pair', candidate=[0,0.0],
                    attempted_at='2026-01-01T00:00:00Z')
@@ -603,3 +603,18 @@ def test_cors_allows_only_configured_origins_on_every_response(database, capsys)
             server.create_server(database, port=0, cors_origins=[bad])
     assert server.main(["--db", str(database), "--port", "0", "--public-only", "--cors-origin", "*"]) == 1
     assert "CORS origins" in capsys.readouterr().err
+
+
+def test_legacy_diagnostic_urls_keep_the_same_private_read_only_boundary(database,tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    log=tmp_path/'private/legacy.jsonl';log.parent.mkdir();log.write_text('')
+    with server.create_server(database,port=0,diagnostic_log=log) as httpd:
+        for old,current in server.DIAGNOSTIC_ROUTE_ALIASES.items():
+            before=request((httpd,None),old);after=request((httpd,None),current)
+            assert before[0]==after[0]==200
+            assert before[1]['Content-Type']==after[1]['Content-Type']
+            if current=='/dev/api/log':
+                assert json.loads(before[2])['observations']==json.loads(after[2])['observations']
+            else:assert before[2]==after[2]
+    with server.create_server(database,port=0,public_only=True) as httpd:
+        for old in server.DIAGNOSTIC_ROUTE_ALIASES:assert request((httpd,None),old)[0]==404

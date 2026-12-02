@@ -11,7 +11,7 @@ export function parseExp(text) {
   return {exp, bp: Number(m[2]) * 100 + Number(m[3])};
 }
 
-// A percentage-only field ("78.63%", brackets found in pixels), as shadow_types.parse_percentage_only: two
+// A percentage-only field ("78.63%", brackets found in pixels), as diagnostic_types.parse_percentage_only: two
 // decimals, 0.00-100.00. Returns basis points or null.
 export function parsePercent(text) {
   const m = /^(\d{1,2}|100)\.(\d{2})%$/.exec(String(text).trim());

@@ -327,7 +327,7 @@ def running_roster(managed,multi,monkeypatch):
     scripts={};base=datetime.now(timezone.utc)+timedelta(minutes=5)
     class Resident:
         def close(self):pass
-    monkeypatch.setattr(module.shadow,'ResidentNeural',Resident)
+    monkeypatch.setattr(module.capture,'ResidentNeural',Resident)
     def capture(args,source,requirements,index,**options):
         login=source.value
         with guard:
@@ -345,7 +345,7 @@ def running_roster(managed,multi,monkeypatch):
             return value
         finally:
             with guard:active.remove(login)
-    monkeypatch.setattr(module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(module.capture,'capture_attempt',capture)
     driver={'tick':lambda running,now:None}
     def schedule(lanes,perform,emit,**kw):
         actual=kw['reconcile']
@@ -493,14 +493,14 @@ def test_reconcile_drains_inflight_settings_and_coalesces_pause_resume(managed):
 
 def test_inflight_capture_keeps_old_revision_and_other_channels_continue(running_roster,monkeypatch):
     legacy,_,_,_,_,_=running_roster;module=legacy[0];path=legacy[3]
-    capture=module.shadow.capture_attempt;changed=[False]
+    capture=module.capture.capture_attempt;changed=[False]
     def updating(args,source,requirements,index,**opts):
         value=capture(args,source,requirements,index,**opts)
         value['capture_interval']=args.interval
         if source.value=='channel0' and not changed[0]:
             change(path,'channel0',interval=10);changed[0]=True
         return value
-    monkeypatch.setattr(module.shadow,'capture_attempt',updating)
+    monkeypatch.setattr(module.capture,'capture_attempt',updating)
     assert run_db(running_roster,'--stop-after-seconds','50')==0
     with Store(path,read_only=True) as store:
         rows=store.db.execute('''SELECT r.configuration_json,a.payload_json FROM diagnostic_runs r
@@ -595,14 +595,14 @@ def test_database_roster_rotation_and_retention_keep_identity_and_daily_history(
 def test_disable_approved_during_inflight_conflict_is_rechecked_before_manual_capture(running_roster,monkeypatch):
     legacy,counters,_,scripts,_,_=running_roster;module=legacy[0];path=legacy[3]
     change(path,'newcaster',authorized=True,tracking_enabled=True);scripts['newcaster']=['Alpha','Alpha','Beta','Beta']
-    capture=module.shadow.capture_attempt;disabled=[False]
+    capture=module.capture.capture_attempt;disabled=[False]
     def updating(args,source,requirements,index,**opts):
         value=capture(args,source,requirements,index,**opts)
         if source.value=='newcaster' and counters['newcaster']==3:
             # The admin sees the last committed A, before this in-flight B frame is attributed.
             change(path,'newcaster',automatic_characters=False);disabled[0]=True
         return value
-    monkeypatch.setattr(module.shadow,'capture_attempt',updating)
+    monkeypatch.setattr(module.capture,'capture_attempt',updating)
     assert run_db(running_roster,'--stop-after-seconds','85')==0
     assert disabled[0] and counters['newcaster']==3 and counters['channel0']>=4
     with Store(path,read_only=True) as store:
@@ -636,7 +636,7 @@ def test_selected_invalidation_drains_capture_and_rebinds_to_fallback_or_pending
     legacy,counters,_,scripts,_,_=running_roster;module=legacy[0];path=legacy[3]
     change(path,'newcaster',authorized=True,tracking_enabled=True)
     scripts['newcaster']=['Alpha']
-    capture=module.shadow.capture_attempt;invalidated=[]
+    capture=module.capture.capture_attempt;invalidated=[]
     def updating(args,source,requirements,index,**opts):
         value=capture(args,source,requirements,index,**opts)
         if source.value=='newcaster' and counters['newcaster']==3:
@@ -653,7 +653,7 @@ def test_selected_invalidation_drains_capture_and_rebinds_to_fallback_or_pending
                 invalidated.append(cid)
             scripts['newcaster']=['Beta']
         return value
-    monkeypatch.setattr(module.shadow,'capture_attempt',updating)
+    monkeypatch.setattr(module.capture,'capture_attempt',updating)
     assert run_db(running_roster,'--stop-after-seconds','140')==0
     with Store(path,read_only=True) as store:
         assert invalidated
@@ -777,7 +777,7 @@ def test_fixed_capture_reads_names_confirms_level_catchup_and_never_switches(run
         for i in (1,2):guard_level(store,cid,record(i,level=50))
         assert store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(cid,)).fetchone()[0]==50
     scripts['newcaster']=['Alpha','Alpha','Beta','Beta','Alpha','Alpha']
-    capture=module.shadow.capture_attempt
+    capture=module.capture.capture_attempt
     def reading(args,source,requirements,index,**options):
         value=capture(args,source,requirements,index,**options)
         if source.value=='newcaster':
@@ -789,7 +789,7 @@ def test_fixed_capture_reads_names_confirms_level_catchup_and_never_switches(run
             value.update(source=dict(kind='twitch',channel='newcaster'),visual_level=None,visual_status='unavailable',
                 neural_level=dict(level=54,text='54',status='numeric_candidate',score=.99,preprocessing='neutral4'))
         return value
-    monkeypatch.setattr(module.shadow,'capture_attempt',reading)
+    monkeypatch.setattr(module.capture,'capture_attempt',reading)
     assert run_db(running_roster,'--stop-after-seconds','105')==0
     with Store(path,read_only=True) as store:
         sid=store._channel('newcaster')['id']
@@ -822,7 +822,7 @@ def test_pending_level_jump_requests_full_frames_until_confirmed(running_roster,
         for index in (1, 2):
             guard_level(store, cid, record(index, level=2))
 
-    capture = module.shadow.capture_attempt
+    capture = module.capture.capture_attempt
     searches = []
     now = datetime.now(timezone.utc) + timedelta(minutes=5)
 
@@ -839,7 +839,7 @@ def test_pending_level_jump_requests_full_frames_until_confirmed(running_roster,
         value['character_name']['evidence']['provenance']['search'] = search
         return value
 
-    monkeypatch.setattr(module.shadow, 'capture_attempt', reading)
+    monkeypatch.setattr(module.capture, 'capture_attempt', reading)
     assert run_db(running_roster, '--max-attempts', '5', '--hud-cache-seconds', '300') == 0
     assert searches == ['full_frame', 'cached_region', 'full_frame', 'full_frame', 'cached_region']
     with Store(path, read_only=True) as store:
@@ -864,7 +864,7 @@ def test_percentage_only_level_up_requests_full_frames_for_all_neural_votes(runn
         for index in (1, 2):
             guard_level(store, cid, record(index, level=57))
 
-    capture = module.shadow.capture_attempt
+    capture = module.capture.capture_attempt
     searches = []
     now = datetime.now(timezone.utc) + timedelta(minutes=5)
 
@@ -882,7 +882,7 @@ def test_percentage_only_level_up_requests_full_frames_for_all_neural_votes(runn
         value['character_name']['evidence']['provenance']['search'] = search
         return value
 
-    monkeypatch.setattr(module.shadow, 'capture_attempt', reading)
+    monkeypatch.setattr(module.capture, 'capture_attempt', reading)
     assert run_db(running_roster, '--max-attempts', '6', '--hud-cache-seconds', '300') == 0
     # Level 58 on a percentage-only HUD needs five votes, each a full-frame name read (2026-11-21 production stall).
     assert searches == ['full_frame'] * 5 + ['cached_region']
@@ -907,7 +907,7 @@ def test_level_read_above_floor_requests_full_frames(running_roster, monkeypatch
         for index in (1, 2):
             guard_level(store, cid, record(index, level=57))
 
-    capture = module.shadow.capture_attempt
+    capture = module.capture.capture_attempt
     searches = []
     now = datetime.now(timezone.utc) + timedelta(minutes=5)
 
@@ -926,7 +926,7 @@ def test_level_read_above_floor_requests_full_frames(running_roster, monkeypatch
         value['character_name']['evidence']['provenance']['search'] = search
         return value
 
-    monkeypatch.setattr(module.shadow, 'capture_attempt', reading)
+    monkeypatch.setattr(module.capture, 'capture_attempt', reading)
     assert run_db(running_roster, '--max-attempts', '4', '--hud-cache-seconds', '300') == 0
     assert searches == expected
 
@@ -947,7 +947,7 @@ def test_unresolved_name_misread_keeps_requesting_full_frames(running_roster, mo
         for index in (1, 2):
             guard_level(store, cid, record(index, level=57))
 
-    capture = module.shadow.capture_attempt
+    capture = module.capture.capture_attempt
     searches = []
     now = datetime.now(timezone.utc) + timedelta(minutes=5)
     names = {2: ('Alpba', .65), 3: ('Alpha', .85)}
@@ -968,22 +968,22 @@ def test_unresolved_name_misread_keeps_requesting_full_frames(running_roster, mo
         evidence['received_at'] = value['received_at']
         value['source'] = dict(kind='twitch', channel='newcaster')
         evidence['provenance']['search'] = search
-        cache.doubt = module.shadow.identity_doubt(value['character_name'])  # As capture_attempt does.
+        cache.doubt = module.capture.identity_doubt(value['character_name'])  # As capture_attempt does.
         return value
 
-    monkeypatch.setattr(module.shadow, 'capture_attempt', reading)
+    monkeypatch.setattr(module.capture, 'capture_attempt', reading)
     assert run_db(running_roster, '--max-attempts', '5', '--hud-cache-seconds', '300') == 0
     assert searches == ['full_frame', 'cached_region', 'full_frame', 'full_frame', 'cached_region']
 
 
 def test_bounded_attempt_limit_survives_dynamic_lane_replacement(running_roster,monkeypatch):
     legacy,counters,_,_,_,_=running_roster;module=legacy[0];path=legacy[3]
-    capture=module.shadow.capture_attempt;updated=[False]
+    capture=module.capture.capture_attempt;updated=[False]
     def updating(args,source,requirements,index,**opts):
         value=capture(args,source,requirements,index,**opts)
         if source.value=='channel0' and not updated[0]:change(path,'channel0',interval=10);updated[0]=True
         return value
-    monkeypatch.setattr(module.shadow,'capture_attempt',updating)
+    monkeypatch.setattr(module.capture,'capture_attempt',updating)
     assert run_db(running_roster,'--max-attempts','2')==0
     assert updated[0] and counters['channel0']==2
 

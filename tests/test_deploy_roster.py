@@ -45,7 +45,7 @@ def preflight(managed,monkeypatch):
     monkeypatch.setattr(importlib.import_module('exp_tracker.tesseract_worker'),'TesseractPool',pool)
     monkeypatch.setattr(module,'available_port',lambda port,**kwargs:None)
     def forbidden(*args,**kwargs):raise AssertionError('Preflight must not connect or capture')
-    monkeypatch.setattr(module.shadow,'capture_attempt',forbidden)
+    monkeypatch.setattr(module.capture,'capture_attempt',forbidden)
     monkeypatch.setattr(module,'create_server',forbidden)
     return module,path,pools
 
@@ -149,13 +149,13 @@ def test_capture_only_coexists_with_api_without_starting_a_second_publisher(mana
     def forbidden(*args,**kwargs):raise AssertionError('Capture-only must not create HTTP or probe its port')
     monkeypatch.setattr(module,'create_server',forbidden)
     monkeypatch.setattr(module,'available_port',forbidden)
-    actual=module.shadow.capture_attempt;checks=[]
+    actual=module.capture.capture_attempt;checks=[]
     def capture(*args,**kwargs):
         with pytest.raises(ValueError,match='Another coordinator'):
             with writer_lease(path.with_suffix(path.suffix+'.multi-alpha.json')):pass
         checks.append(True)
         return actual(*args,**kwargs)
-    monkeypatch.setattr(module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(module.capture,'capture_attempt',capture)
     with create_server(path,port=0,public_only=True,runtime_state=runtime) as api:
         listener=api.socket.fileno()
         assert module.main(['--db-roster',str(path),'--continuous','--capture-only',

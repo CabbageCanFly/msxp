@@ -20,6 +20,8 @@ import tempfile
 import time
 import webbrowser
 
+from .legacy import CAPTURE_LOG_ROOT
+
 ROOT = Path(__file__).resolve().parents[2]
 WINDOWS = os.name == 'nt'
 BIN = 'Scripts/python.exe' if WINDOWS else 'bin/python'
@@ -192,7 +194,7 @@ def build(name, args, s, extra=()):
         'dashboard': ([py, '-m', 'exp_tracker.server', '--db', db, '--port', port, '--diagnostic-dashboard', *twitch], True),
         'health': ([py, 'tools/tracker_health.py', '--db', db, '--minutes', str(getattr(args, 'minutes', 60))], False),
         'cleanup': ([py, '-m', 'exp_tracker.retention', '--db', db,
-                     *(['--apply', '--log-root', 'private/multi-alpha/runs'] if getattr(args, 'apply', False) else [])], False),
+                     *(['--apply', '--log-root', CAPTURE_LOG_ROOT] if getattr(args, 'apply', False) else [])], False),
         'test': ([py, '-m', 'pytest'], False),
         'alert': ([py, '-m', 'exp_tracker.alerts', *(['--test'] if getattr(args, 'action', '') == 'test' else ['--db', db])], False),
         'test-data': ([py, 'tools/restore_test_data.py', '--download', *(['--check'] if getattr(args, 'check', False) else [])], False),
@@ -290,7 +292,7 @@ def services():
 def where(s):
     rows = [('Project folder', ROOT), ('Your settings and secrets', ROOT / '.env'),
             *(('Server settings', p) for p in SERVER_ENV if p.exists()), ('Tracker database', path(s['MSXP_DATABASE'])),
-            ('Capture logs', ROOT / 'private/multi-alpha/runs'), ('Backups', ROOT / 'private/backups'),
+            ('Capture logs', ROOT / CAPTURE_LOG_ROOT), ('Backups', ROOT / 'private/backups'),
             ('Manual backups', ROOT / 'private/manual-backups'), ('Python environment', VENV.parents[1]),
             ('OCR environment', OCR.parents[1])]
     for what, location in rows:
@@ -318,7 +320,7 @@ def logs(args):
     if args.since or args.until or args.search is not None or args.browse:
         print('Time filters, text search and browsing need the server journal. Use: msxp server logs tracker ...')
         return 1
-    newest = max((ROOT / 'private/multi-alpha/runs').glob('*/operator*.jsonl'), key=lambda p: p.stat().st_mtime, default=None)
+    newest = max((ROOT / CAPTURE_LOG_ROOT).glob('*/operator*.jsonl'), key=lambda p: p.stat().st_mtime, default=None)
     if not newest:print('No capture logs yet. A running msxp tracker prints its log in its own window.');return 0
     print(f'Newest capture log: {newest}\n(msxp tracker also prints a readable log in its own window)\n')
     lines = newest.read_text(encoding='utf-8', errors='replace').splitlines(keepends=True)

@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 import zlib
 
+from .legacy import OWNERSHIP_SUFFIX
 from .retention import dumps, loads
 from .rolling_history import LOCK, MAX_BYTES, MAX_EVENTS, MAX_RUNS, MAX_CHECKPOINTS, select_runs
 from .writer_lock import writer_lease
@@ -43,7 +44,7 @@ class PublicationCache:
     def __init__(self,path,database,schema):
         self.path=Path(path).resolve();self.db=None;self.lease=None;self.digests={}
         self.scope=[FORMAT,identity(database),schema,code_revision()]
-        if self.path in (Path(database).resolve(),Path(database).resolve().with_suffix(Path(database).suffix+'.multi-alpha.json')) or (self.path.exists() and self.path.samefile(database)):
+        if self.path in (Path(database).resolve(),Path(database).resolve().with_suffix(Path(database).suffix+OWNERSHIP_SUFFIX)) or (self.path.exists() and self.path.samefile(database)):
             raise ValueError('publication cache must be separate from the tracking database')
         self.path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
         lock=self.path.with_suffix(self.path.suffix+'.lock');lock.touch(mode=0o600,exist_ok=True)

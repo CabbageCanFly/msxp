@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 import uuid
 
-from exp_tracker import capture as shadow
+from exp_tracker import capture
 from exp_tracker.capture_report import report_attempt
 from exp_tracker.character_automation import AutonomousCharacters, original
 from exp_tracker.automatic_adoption import APP
@@ -44,7 +44,7 @@ class RunWriter:
             lane['args'].output=self.directory/lane['channel']/run_id/'capture.jsonl'
         lane['args'].output.parent.mkdir(parents=True, exist_ok=False)
         lane['log'] = lane['args'].output.open('x', encoding='utf-8'); self.handles[lane['channel']]=lane['log']
-        header = shadow.configuration(lane['args'], lane['table_bytes'], lane['table'], lane['run_id'])
+        header = capture.configuration(lane['args'], lane['table_bytes'], lane['table'], lane['run_id'])
         source=lane['source']
         identity=(source.kind, str(Path(source.value).resolve()) if source.kind=='file' else source.value)
         header.update(coordinator=APP,coordinator_instance=self.instance,
@@ -86,7 +86,7 @@ class RunWriter:
     def automatic(self, lane, record):
         record['resources']=self.monitor.snapshot()
         following=uuid.uuid4().hex
-        header=shadow.configuration(lane['args'],lane['table_bytes'],lane['table'],following)
+        header=capture.configuration(lane['args'],lane['table_bytes'],lane['table'],following)
         old_header=lane['configuration']
         header.update({k:old_header[k] for k in ('coordinator','coordinator_instance','source_identity','source_kind','offline_fast_test','timing_mode','database_roster','roster_revision','stagger_capture','resident_tesseract','layout_first_hud','preloaded_streamlink') if k in old_header})
         pending={}

@@ -12,7 +12,7 @@ from PIL import Image
 
 from benchmark_rapidocr import timing
 from exp_tracker.neural_level import VARIANTS, numeric_level, preprocess
-from shadow_review import dump_new, private
+from review_ocr import dump_new, private
 
 
 def score(text, reference, negative=False):

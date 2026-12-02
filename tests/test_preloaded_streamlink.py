@@ -162,7 +162,7 @@ if __name__=='__main__':
         assert result.returncode==0,result.stderr.decode(errors='replace')
 
 
-from tests.test_multi_alpha import multi,main as run_main,record  # noqa: E402,F401
+from tests.test_coordinator import multi,main as run_main,record  # noqa: E402,F401
 
 
 @pytest.mark.parametrize('check',[False,True])
@@ -175,7 +175,7 @@ def test_coordinator_wires_one_launcher_and_always_closes_it(multi,monkeypatch,c
         def close(self):self.closed=True
     monkeypatch.setattr(preload,'PreloadedStreamlink',Launcher)
     def capture(*args,**kwargs):seen.append(kwargs);return record(args[3])
-    monkeypatch.setattr(module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(module.capture,'capture_attempt',capture)
     assert run_main(multi,'--preload-streamlink',*(['--check'] if check else []))==0
     assert len(made)==1 and made[0].closed
     assert len(seen)==(0 if check else 4) and all(item['streamlink'] is made[0] for item in seen)
@@ -188,7 +188,7 @@ def test_preload_failure_stops_before_database_or_capture(multi,monkeypatch):
         def check(self):raise ValueError('Preloaded Streamlink CLI preflight failed')
         def close(self):closed.append(True)
     monkeypatch.setattr(preload,'PreloadedStreamlink',Launcher)
-    monkeypatch.setattr(module.shadow,'capture_attempt',lambda *a,**kw:pytest.fail('capture started'))
+    monkeypatch.setattr(module.capture,'capture_attempt',lambda *a,**kw:pytest.fail('capture started'))
     assert run_main(multi,'--preload-streamlink')==1
     assert closed==[True] and not (path.parent/'shared.sqlite3').exists()
 
@@ -283,5 +283,5 @@ def test_automatic_preload_does_not_launch_during_historical_replay(multi,monkey
     monkeypatch.setattr(module.sys,'platform','linux')
     monkeypatch.delenv('MSXP_PRELOAD_STREAMLINK',raising=False)
     monkeypatch.setattr(preload,'PreloadedStreamlink',lambda:pytest.fail('replay launched playback'))
-    monkeypatch.setattr(module.shadow,'capture_attempt',lambda *a,**kw:pytest.fail('replay captured'))
+    monkeypatch.setattr(module.capture,'capture_attempt',lambda *a,**kw:pytest.fail('replay captured'))
     assert run_main(multi,*flags)==0

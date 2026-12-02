@@ -11,7 +11,7 @@ import pytest
 def workflow(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/'tools'))
-    return importlib.import_module('shadow_review')
+    return importlib.import_module('review_ocr')
 
 
 def run_fixture(root, name='one', texts=None, missing=()):

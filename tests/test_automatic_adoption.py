@@ -17,7 +17,7 @@ from exp_tracker.retention import prune
 from exp_tracker.invalidations import Invalidations
 from exp_tracker.writer_lock import writer_lease
 from tests.test_autonomous_characters import record, config as header, AT
-from tests.test_multi_alpha import multi  # noqa: F401
+from tests.test_coordinator import multi  # noqa: F401
 from tests.test_identity_coordinator import SCHEDULE
 
 REASON = 'Reviewed saved footage and confirmed this historical character name'
@@ -265,7 +265,7 @@ def existing_capture(legacy,monkeypatch,multi):
         SCHEDULE(group,perform,emit,clock=lambda:clock[0],sleep=lambda t:clock.__setitem__(0,clock[0]+t),**kw))
     class Resident:
         def close(self):pass
-    monkeypatch.setattr(module.shadow,'ResidentNeural',Resident)
+    monkeypatch.setattr(module.capture,'ResidentNeural',Resident)
     def capture(args,source,requirements,index,**options):
         login=source.value
         with lock:
@@ -283,7 +283,7 @@ def existing_capture(legacy,monkeypatch,multi):
             return r
         finally:
             with lock:active.remove(login)
-    monkeypatch.setattr(module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(module.capture,'capture_attempt',capture)
     return legacy,scripts,counters,parallel,options_seen
 
 
@@ -455,7 +455,7 @@ def test_external_existing_config_resolves_its_own_database_without_relaxing_def
     module,path,_,db,_=legacy
     adopt(legacy)
     feature_root=tmp_path/'separate-feature'
-    monkeypatch.setattr(module.shadow,'ROOT',feature_root)
+    monkeypatch.setattr(module.capture,'ROOT',feature_root)
     with pytest.raises(ValueError,match='ignored'):
         module.load_config(path)
     resolved,_,streams=module.load_config(path,existing_tracker=True)

@@ -302,7 +302,7 @@ def test_version_mismatch_is_refused():
         native.NativeTesseract({**info, 'cli_version': '0.0.0'})
 
 
-from tests.test_multi_alpha import main as run_main, multi, record  # noqa: E402,F401  (fixture reuse)
+from tests.test_coordinator import main as run_main, multi, record  # noqa: E402,F401  (fixture reuse)
 from tests.test_automatic_adoption import legacy  # noqa: E402,F401
 from tests.test_db_streamer_roster import change, managed, run_db, running_roster  # noqa: E402,F401
 from exp_tracker.store import Store  # noqa: E402
@@ -345,8 +345,8 @@ def test_coordinator_flag_gives_every_attempt_one_bounded_pool_and_closes_it(mul
     def capture(args, source, requirements, index, **kwargs):
         seen.append(kwargs)
         return record(index)
-    monkeypatch.setattr(module.shadow, 'capture_attempt', capture)
-    monkeypatch.setattr(module.shadow.ResidentNeural, 'close', lambda self: None)
+    monkeypatch.setattr(module.capture, 'capture_attempt', capture)
+    monkeypatch.setattr(module.capture.ResidentNeural, 'close', lambda self: None)
     assert run_main(multi, '--resident-tesseract', *extra) == 0
     preflight, pool = made                              # Preflight worker, then the run's pool.
     assert (preflight.size, preflight.closed, pool.size, pool.closed) == (1, True, size, True)
@@ -363,7 +363,7 @@ def test_coordinator_flag_gives_every_attempt_one_bounded_pool_and_closes_it(mul
 def test_unavailable_native_library_stops_before_any_database_or_capture(multi, monkeypatch, capsys, check):
     module = multi[0]
     made = fake_pools(monkeypatch, 'Resident Tesseract unavailable (tesseract_worker_unavailable): libtesseract not found')
-    monkeypatch.setattr(module.shadow, 'capture_attempt', lambda *a, **kw: pytest.fail('captured'))
+    monkeypatch.setattr(module.capture, 'capture_attempt', lambda *a, **kw: pytest.fail('captured'))
     assert run_main(multi, '--resident-tesseract', *(['--check'] if check else [])) == 1
     assert 'libtesseract not found' in capsys.readouterr().err
     assert made[0].closed and not (multi[1].parent/'shared.sqlite3').exists()
@@ -376,11 +376,11 @@ def test_db_roster_attempts_share_the_pool_across_an_identity_switch(running_ros
     change(path, 'newcaster', authorized=True, tracking_enabled=True)
     scripts['newcaster'] = ['Alpha']
     pools = []
-    capture = module.shadow.capture_attempt
+    capture = module.capture.capture_attempt
     def checked(args, source, requirements, index, **options):
         pools.append(options['tesseract'])
         return capture(args, source, requirements, index, **options)
-    monkeypatch.setattr(module.shadow, 'capture_attempt', checked)
+    monkeypatch.setattr(module.capture, 'capture_attempt', checked)
     assert run_db(running_roster, '--resident-tesseract', '--stagger-capture', '--max-attempts', '3') == 0
     assert set(map(id, pools)) == {id(made[1])} and made[1].size == 3 and made[1].closed
     assert counters['newcaster'] == 3

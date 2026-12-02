@@ -19,7 +19,7 @@ MAX_LOG_BYTES = 4 * 1024 * 1024
 FIELDS = ('exp', 'percentage', 'level')
 METHODS = ('human_transcription', 'human_chatgpt_assisted', 'independent_human_review', 'practice_mechanics')
 ROOT = Path(__file__).resolve().parents[1]
-SCORING_FILES = ('tools/shadow_review.py', 'tools/analyze_temporal_ocr.py',
+SCORING_FILES = ('tools/review_ocr.py', 'tools/analyze_temporal_ocr.py',
                  'tools/benchmark_rapidocr.py', 'src/exp_tracker/diagnostic_ocr.py', 'src/exp_tracker/parsing.py')
 
 

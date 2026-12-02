@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import threading
 
+from .legacy import OWNERSHIP_SUFFIX
 from .publication_cache import identity
 from .store import utc
 
@@ -16,7 +17,7 @@ HEARTBEAT_SECONDS=15
 
 def validate_path(path,database):
     path=Path(path).resolve();database=Path(database).resolve()
-    if path in (database,database.with_suffix(database.suffix+'.multi-alpha.json')) or (
+    if path in (database,database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)) or (
             path.exists() and path.samefile(database)):
         raise ValueError('runtime state must be separate from the database and ownership marker')
     return path

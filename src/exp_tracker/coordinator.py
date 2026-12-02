@@ -1,4 +1,4 @@
-"""One bounded sequential shadow coordinator, shared SQLite and localhost directory."""
+"""Capture coordinator: bounded workers, roster reconciliation and one SQLite writer."""
 
 import argparse
 from contextlib import closing, contextmanager
@@ -15,7 +15,7 @@ import threading
 import time
 import uuid
 
-from exp_tracker import capture as shadow
+from exp_tracker import capture
 from exp_tracker.diagnostic_evidence import CONFIRM_GAP_SECONDS
 from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.metrics import ResourceMonitor
@@ -27,13 +27,13 @@ from exp_tracker.writer_lock import writer_lease
 
 from exp_tracker.capture_schedule import schedule, MISSING_HUD_GRACE_SECONDS, MISSING_HUD_RECHECK_SECONDS
 
-APP = 'multi_alpha_v1'
+from .legacy import CAPTURE_APPLICATION as APP, OWNERSHIP_SUFFIX, CAPTURE_LOG_ROOT, CONFIG_DATABASE
 # Ceiling is half the two-frame gap so jittered consecutive frames confirm with margin.
 LIVE_TRIAL_INTERVAL = (15, CONFIRM_GAP_SECONDS/2)
 
 
 def private(path):
-    return shadow.private_path(Path(path))
+    return capture.private_path(Path(path))
 
 
 def load_config(path, *, offline_fast_test=False, existing_tracker=False):
@@ -60,7 +60,7 @@ def validate_config(value, *, offline_fast_test=False, existing_root=None):
     streams = value.get('streams')
     if not isinstance(streams, list):
         raise ValueError('Configure a list of explicit stream assignments')
-    requested = Path(value.get('database', 'private/multi-alpha/tracking.sqlite3'))
+    requested = Path(value.get('database', CONFIG_DATABASE))
     database = (existing_root/requested).resolve() if existing_root else private(requested)
     if existing_root and not any(database.is_relative_to(existing_root/name) for name in ('private','artifacts')):
         raise ValueError('Existing tracker database must remain under its config checkout private/ or artifacts/')
@@ -96,21 +96,21 @@ def validate_config(value, *, offline_fast_test=False, existing_root=None):
         if 'quality' in row:
             if not isinstance(row['quality'], str):
                 raise ValueError('quality must be a named rendition')
-            shadow.Source('twitch', channel, row['quality']).streamlink_command()
+            capture.Source('twitch', channel, row['quality']).streamlink_command()
         result.append({**row, 'channel': channel.lower()})
     return database, port, result
 
 
 def owner_info(database, automatic, trial=None, existing=()):
     """Read-only ownership preflight; never adopt or migrate another writer's DB."""
-    marker = database.with_suffix(database.suffix+'.multi-alpha.json')
+    marker = database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)
     if database.exists() != marker.exists():
         raise ValueError('Database ownership mismatch; choose a NEW shared database, do not import a single-stream DB')
     if not marker.exists():return
     try:info = json.loads(marker.read_text(encoding='utf-8'))
     except PermissionError:raise ValueError('Cannot inspect ownership marker; another coordinator may own this database') from None
     if not isinstance(info,dict) or info.get('application') != APP:
-        raise ValueError('Not a multi-alpha database marker')
+        raise ValueError('Not a capture database marker')
     if existing:
         from exp_tracker.automatic_adoption import ownership as adopted_owner, states
         adopted_owner(database)
@@ -165,7 +165,7 @@ def available_port(port, *, existing=False):
 @contextmanager
 def ownership(database, *, automatic=False, trial=None, existing=(), adopted=False):
     """A local provenance marker and OS-released lock; never adopt a single-stream DB."""
-    marker = database.with_suffix(database.suffix+'.multi-alpha.json')
+    marker = database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)
     owner_info(database,automatic,trial,existing)
     database.parent.mkdir(parents=True, exist_ok=True)
     if not marker.exists():
@@ -174,7 +174,7 @@ def ownership(database, *, automatic=False, trial=None, existing=(), adopted=Fal
     with writer_lease(marker) as handle:
         info = json.load(handle)
         if not isinstance(info,dict) or info.get('application') != APP:
-            raise ValueError('Not a multi-alpha database marker')
+            raise ValueError('Not a capture database marker')
         if (adopted or existing) and (info.get('automatic_characters') or info.get('live_twitch_trial')):
             raise ValueError('Existing tracker mode cannot adopt a trial ownership marker')
         if automatic and info.get('automatic_characters') is not True:
@@ -249,7 +249,7 @@ def options(row, database, output):
             argv += ['--'+key.replace('_','-'), str(row[key])]
     for key in ('authorized','experimental_neural_level','save_crops','capture_1440p'):
         if row.get(key): argv.append('--'+key.replace('_','-'))
-    return shadow.parser().parse_args(argv)
+    return capture.parser().parse_args(argv)
 
 
 def category_gate(lanes, availability=None, *, seconds=60, any_category=False, channels=()):
@@ -369,7 +369,7 @@ def main(argv=None):
                 desired=[row for row in desired if not roster.waiting_for_character(reader,row)]
             streams=[dict(row,source='twitch',character='PendingOCR',count=60) for row in desired if row['tracking_enabled']]
             trial=None
-            with writer_lease(database.with_suffix(database.suffix+'.multi-alpha.json')):pass
+            with writer_lease(database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)):pass
             if not args.capture_only:available_port(port,existing=True)
             if args.runtime_state:
                 from exp_tracker.capture_runtime import validate_path
@@ -385,13 +385,13 @@ def main(argv=None):
             from exp_tracker.automatic_adoption import ownership as adopted_owner
             adopted_owner(database)
             owner_info(database,False,existing=existing)
-            with writer_lease(database.with_suffix(database.suffix+'.multi-alpha.json')):pass
+            with writer_lease(database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)):pass
             available_port(port,existing=True)
         if not db_mode:existing_preflight(database,streams,existing,required=existing_mode)
         if trial is not None:
             owner_info(database,args.automatic_characters,trial)
             if database.exists():
-                with writer_lease(database.with_suffix(database.suffix+'.multi-alpha.json')):pass
+                with writer_lease(database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)):pass
             available_port(port)
         mappings = {}
         if args.replay:
@@ -402,7 +402,7 @@ def main(argv=None):
                 raise ValueError('Replay needs exactly one CHANNEL=LOG for every configured channel')
             for path in mappings.values():
                 if not private(path).is_file(): raise ValueError('Replay log not found')
-        directory = private(args.log_root or 'private/multi-alpha/runs') / (datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8])
+        directory = private(args.log_root or CAPTURE_LOG_ROOT) / (datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8])
         lanes = []
         def make_lane(row):
             output=directory/row['channel']/uuid.uuid4().hex/'capture.jsonl' if db_mode else directory/row['channel']/'capture.jsonl'
@@ -411,7 +411,7 @@ def main(argv=None):
             opts.layout_first_hud=args.resident_tesseract and args.layout_first_hud
             if args.continuous: opts.count=60
             if not args.replay:
-                source, table_bytes, table, requirements = shadow.prepare(opts, allow_missing_video=True,offline_fast_test=args.offline_fast_test)
+                source, table_bytes, table, requirements = capture.prepare(opts, allow_missing_video=True,offline_fast_test=args.offline_fast_test)
                 # After prepare: its standalone no-DB guard does not apply, holds are enforced at emit/append.
                 opts.automatic_characters=args.automatic_characters or row['channel'] in existing or db_mode and row['automatic_characters']
                 opts.character_names=args.character_names or opts.automatic_characters or db_mode
@@ -487,8 +487,8 @@ def main(argv=None):
                 directory.mkdir(parents=True, exist_ok=False)
                 from exp_tracker.retention_files import own
                 own(directory,database)  # Lets a separate retention worker expire this directory's files later.
-                with closing(ResourceMonitor(sample_interval=1, scope=f'multi-alpha coordinator, HTTP and {args.workers}-worker capture/OCR children')) as monitor, Store(database,allow_migration=trial is None and not existing_mode and not db_mode) as store:
-                    resident = shadow.ResidentNeural() if args.resident_neural or args.character_names or existing or db_mode else None
+                with closing(ResourceMonitor(sample_interval=1, scope=f'capture coordinator, HTTP and {args.workers}-worker capture/OCR children')) as monitor, Store(database,allow_migration=trial is None and not existing_mode and not db_mode) as store:
+                    resident = capture.ResidentNeural() if args.resident_neural or args.character_names or existing or db_mode else None
                     tesseract = TesseractPool(worker_command(),native['workers']) if native else None
                     from exp_tracker.run_writer import RunWriter
                     writer=RunWriter(store,database,directory,monitor,httpd.active_run_ids,args,native=native,streamlink=streamlink)
@@ -514,7 +514,7 @@ def main(argv=None):
                             if tesseract:lane['options']['tesseract']=tesseract  # Shared bounded pool; never shares a reply.
                             if streamlink:lane['options']['streamlink']=streamlink
                             if args.hud_cache_seconds:  # Per channel; survives rotation, not restarts.
-                                lane['options']['hud_cache']=shadow.CachedLocator(args.hud_cache_seconds)
+                                lane['options']['hud_cache']=capture.CachedLocator(args.hud_cache_seconds)
                             if lane['args'].character_names:  # Per channel; survives rotation, not restarts.
                                 from exp_tracker.capture_identity import IdentityCapture
                                 lane['options']['identity']=IdentityCapture(lane['channel'],confirmed=lane['character'],
@@ -545,7 +545,7 @@ def main(argv=None):
                                 start_dynamic,close_dynamic,httpd.coordinator_status,httpd.active_run_ids)
                             scheduler_options['reconcile']=reconciler
                         def perform(lane,n,seek):
-                            return shadow.capture_attempt(lane['args'],lane['source'],lane['requirements'],n,seek=seek,**lane['options'])
+                            return capture.capture_attempt(lane['args'],lane['source'],lane['requirements'],n,seek=seek,**lane['options'])
                         interrupted = schedule(lanes,perform,writer.emit,workers=args.workers,stagger=args.stagger_capture,
                             activity=httpd.coordinator_status,active_runs=httpd.active_run_ids,**scheduler_options)
                         for lane in lanes:

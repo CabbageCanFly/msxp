@@ -11,6 +11,7 @@ import sys
 import threading
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
+from .legacy import DIAGNOSTIC_ROUTE_ALIASES
 from .store import STALE_AFTER_SECONDS, Store, utc
 from .diagnostic_log import DiagnosticLog
 from .diagnostics import Diagnostics, operation
@@ -42,9 +43,9 @@ ASSETS = {
     "/static/fonts/fredoka-latin.woff2": ("fonts/fredoka-latin.woff2", "font/woff2"),
     "/static/fonts/nunito-latin.woff2": ("fonts/nunito-latin.woff2", "font/woff2"),
 }
-SHADOW_ASSETS = {
-    "/static/shadow.css": ("shadow.css", "text/css"),
-    "/static/shadow.js": ("shadow.js", "text/javascript"),
+DIAGNOSTIC_ASSETS = {
+    "/static/diagnostics.css": ("diagnostics.css", "text/css"),
+    "/static/diagnostics.js": ("diagnostics.js", "text/javascript"),
 }
 DIRECTORY_ASSETS = {'/static/streams.js': ('streams.js','text/javascript')}
 PRODUCT_ASSETS = {'/static/overlay-style.js':('overlay-style.js','text/javascript'),'/static/overlay-stats.js':('overlay-stats.js','text/javascript'),'/static/exp-bars.js':('exp-bars.js','text/javascript'),
@@ -111,6 +112,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
+        path = DIAGNOSTIC_ROUTE_ALIASES.get(path,path)
         api = re.fullmatch(r"/api/streams/([^/]*)/state", path)
         overlay = re.fullmatch(r"/overlay/([^/]*)", path)
         dashboard = re.fullmatch(r"/dashboard/([^/]*)", path)
@@ -248,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
                         elif history_api:
                             value=diagnostic.sessions(channel,before=before) if history_api[2]=='sessions' else diagnostic.runs(channel,session,before=before)
                     if dashboard:
-                        self.reply(200, (WEB / 'shadow.html').read_bytes(), 'text/html')
+                        self.reply(200, (WEB / 'diagnostics.html').read_bytes(), 'text/html')
                     else:
                         self.reply(200, value)
                 except ValueError as error:
@@ -262,13 +264,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(404 if unknown else 400 if query_error else 503, body)
                 except sqlite3.Error:
                     self.reply(503, {'error': 'database_unavailable'})
-        elif path in ("/dev/shadow", "/dev/api/shadow") or path in SHADOW_ASSETS:
-            if self.server.shadow_log is None and not (path in SHADOW_ASSETS and self.server.diagnostic_dashboard):
+        elif path in ("/dev/log", "/dev/api/log") or path in DIAGNOSTIC_ASSETS:
+            if self.server.diagnostic_log is None and not (path in DIAGNOSTIC_ASSETS and self.server.diagnostic_dashboard):
                 self.reply(404, {"error": "not_found"})
-            elif path == "/dev/api/shadow":
-                self.reply(200, self.server.shadow_log.snapshot())
+            elif path == "/dev/api/log":
+                self.reply(200, self.server.diagnostic_log.snapshot())
             else:
-                name, content_type = SHADOW_ASSETS.get(path, ("shadow.html", "text/html"))
+                name, content_type = DIAGNOSTIC_ASSETS.get(path, ("diagnostics.html", "text/html"))
                 self.reply(200, (WEB / name).read_bytes(), content_type)
         elif api or overlay:
             channel = (api or overlay)[1]
@@ -313,23 +315,23 @@ def sitemap(site, logins):
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'.encode()
 
 
-def create_server(database, *, port=8765, shadow_log=None, diagnostic_dashboard=False,twitch_status=False,background=False,public_only=False,cors_origins=(),publication_cache=None,runtime_state=None):
+def create_server(database, *, port=8765, diagnostic_log=None, diagnostic_dashboard=False,twitch_status=False,background=False,public_only=False,cors_origins=(),publication_cache=None,runtime_state=None):
     """background=True runs the publisher thread; otherwise requests settle it inline.
     public_only serves only the homepage, character pages, OBS overlay and their APIs/assets.
     cors_origins: exact origins (e.g. https://msxp.pages.dev) whose browsers may read responses."""
     if any(not isinstance(o, str) or not ORIGIN.fullmatch(o) for o in cors_origins):
         raise ValueError('CORS origins must be exact https://host[:port] origins (http only for localhost)')
-    if public_only and (diagnostic_dashboard or shadow_log is not None):
+    if public_only and (diagnostic_dashboard or diagnostic_log is not None):
         raise ValueError('public-only mode excludes developer diagnostics and the shadow viewer')
     database = Path(database).resolve()
     if publication_cache and runtime_state and Path(publication_cache).resolve()==Path(runtime_state).resolve():
         raise ValueError('publication cache and runtime state must be separate files')
     with Store(database, read_only=True) as store:
         schema=store.schema_version  # Validate without creating, migrating or changing journal mode.
-    diagnostics = DiagnosticLog(shadow_log) if shadow_log is not None else None
+    diagnostics = DiagnosticLog(diagnostic_log) if diagnostic_log is not None else None
     server = TrackerHTTPServer(("127.0.0.1", port), Handler)
     server.database = database
-    server.shadow_log = diagnostics
+    server.diagnostic_log = diagnostics
     server.diagnostic_dashboard = diagnostic_dashboard
     server.public_only = public_only
     server.cors_origins = frozenset(cors_origins)
@@ -362,7 +364,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True, help="Existing current-schema database; never initialized by HTTP")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--shadow-log", type=Path, help="Opt in to /dev/shadow for one private/artifacts JSONL; read-only")
+    parser.add_argument("--diagnostic-log", "--shadow-log", dest="diagnostic_log", type=Path, help="Opt in to /dev/log for one private/artifacts JSONL; read-only")
     parser.add_argument('--diagnostic-dashboard', action='store_true', help='Enable the experimental homepage, live overlay and advanced SQLite diagnostics')
     parser.add_argument('--public-only', action='store_true', help='Serve only the public homepage, character pages and OBS overlay; developer routes return 404')
     parser.add_argument('--twitch-status',action='store_true',help='Opt in to cached Helix live status using server environment credentials')
@@ -373,7 +375,7 @@ def main(argv=None):
     if not 0 <= args.port <= 65535:
         parser.error("port must be 0..65535")
     try:
-        with create_server(args.db, port=args.port, shadow_log=args.shadow_log,
+        with create_server(args.db, port=args.port, diagnostic_log=args.diagnostic_log,
                            diagnostic_dashboard=args.diagnostic_dashboard,twitch_status=args.twitch_status,background=True,public_only=args.public_only,
                            cors_origins=args.cors_origin,publication_cache=args.publication_cache,runtime_state=args.runtime_state) as server:
             print(f'Database: {server.database}', flush=True)
@@ -383,8 +385,8 @@ def main(argv=None):
                     +('cold rebuild (cache unavailable)' if server.publication_cache_error else 'enabled'),flush=True)
             if not server.public_only:
                 print(f"Local read-only server: http://127.0.0.1:{server.server_port}/overlay/CHANNEL", flush=True)
-            if server.shadow_log:
-                print(f"UNVERIFIED shadow viewer: http://127.0.0.1:{server.server_port}/dev/shadow", flush=True)
+            if server.diagnostic_log:
+                print(f"Capture diagnostics viewer: http://127.0.0.1:{server.server_port}/dev/log", flush=True)
             if server.diagnostic_dashboard or server.public_only:
                 print(f"EXP Tracker homepage: http://127.0.0.1:{server.server_port}/",flush=True)
                 with Store(server.database, read_only=True) as store:

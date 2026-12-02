@@ -120,7 +120,7 @@ def recognize_fields(engine,image,level_payload=None,*,experimental=False):
 def main():
     import argparse
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--experimental-neural-level',action='store_true')
+    parser.add_argument('--neural-level','--experimental-neural-level',dest='experimental_neural_level',action='store_true')
     parser.add_argument('--serve',action='store_true',help='Resident: !I-length-prefixed requests on stdin, one JSON line each; any error exits')
     args=parser.parse_args()
     out=sys.stdout

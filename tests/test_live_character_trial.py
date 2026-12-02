@@ -11,7 +11,7 @@ from exp_tracker.character_automation import original
 from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.store import Store
 from tests.test_identity_coordinator import coordinator, payloads, BASE  # noqa: F401
-from tests.test_multi_alpha import multi  # noqa: F401
+from tests.test_coordinator import multi  # noqa: F401
 
 
 @pytest.fixture
@@ -40,13 +40,13 @@ def test_placeholder_discovers_name_and_unreadable_names_keep_numeric_tracking(l
     live.scripts['alpha'] = [('Alpha',67,4000),('Alpha',67,4010),(None,67,4020),
                              ('Alpha',67,4030),('Alpha',67,4040),('Alpha',67,4050)]
     observed = []
-    real = live.module.shadow.capture_attempt
+    real = live.module.capture.capture_attempt
     def capture(args,source,requirements,index,*,seek=None,**options):
         assert source.kind=='twitch' and source.value=='alpha' and args.authorized and seek is None
         assert args.automatic_characters and args.character_names
         observed.append(id(options['resident']))
         return real(args,source,requirements,index,seek=seek,**options)
-    monkeypatch.setattr(live.module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(live.module.capture,'capture_attempt',capture)
     assert run(live)==0
     rows = payloads(live.db,'alpha')
     assert 'identity_hold' in rows[0]
@@ -230,7 +230,7 @@ def test_two_twitch_channels_use_separate_character_ids_and_floors(live):
 
 
 def test_standalone_twitch_name_preview_needs_no_separate_flag_or_db(live):
-    shadow=live.module.shadow
+    shadow=live.module.capture
     argv=['--channel','alpha','--character-names','--output',str(live.path.parent/'review.jsonl')]
     source,*_=shadow.prepare(shadow.parser().parse_args(argv))
     assert source.kind=='twitch' and source.value=='alpha'
@@ -255,11 +255,11 @@ def test_store_no_migration_guard_checks_inside_writer_transaction(live):
 def test_nonautomatic_twitch_keeps_existing_path_and_defaults(live,monkeypatch):
     live.config.update(database=str(live.db.parent/'nonautomatic.sqlite3'),port=0)
     live.config['streams'][0]['character']='Alpha'
-    original_capture=live.module.shadow.capture_attempt
+    original_capture=live.module.capture.capture_attempt
     def capture(args,*rest,**kwargs):
         assert not args.character_names and not args.automatic_characters and 'identity' not in kwargs
         return original_capture(args,*rest,**kwargs)
-    monkeypatch.setattr(live.module.shadow,'capture_attempt',capture)
+    monkeypatch.setattr(live.module.capture,'capture_attempt',capture)
     assert run(live,automatic=False)==0
     db=live.db.parent/'nonautomatic.sqlite3'
     with Store(db,read_only=True) as store:
