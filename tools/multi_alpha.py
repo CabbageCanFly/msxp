@@ -4,7 +4,6 @@ import argparse
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import importlib.util
-import hashlib
 import json
 import math
 import os
@@ -17,21 +16,18 @@ import time
 import uuid
 
 import shadow_capture as shadow
-from exp_tracker.character_automation import original
 from exp_tracker.diagnostic_evidence import CONFIRM_GAP_SECONDS
-from exp_tracker.diagnostics import Diagnostics, identity_held
+from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.metrics import ResourceMonitor
 from exp_tracker.models import PLACEHOLDER_CHARACTER
 from exp_tracker.recognition import configure_tesseract
 from exp_tracker.server import CHANNEL, create_server
 from exp_tracker.store import Store, utc
-from exp_tracker.retention_files import OperatorLog
 from exp_tracker.writer_lock import writer_lease
-from local_alpha import report_attempt
 
 from exp_tracker.capture_schedule import schedule, MISSING_HUD_GRACE_SECONDS, MISSING_HUD_RECHECK_SECONDS
 
-APP = 'multi_alpha_v1' 
+APP = 'multi_alpha_v1'
 # Ceiling is half the two-frame gap so jittered consecutive frames confirm with margin.
 LIVE_TRIAL_INTERVAL = (15, CONFIRM_GAP_SECONDS/2)
 
@@ -492,222 +488,90 @@ def main(argv=None):
                 from exp_tracker.retention_files import own
                 own(directory,database)  # Lets a separate retention worker expire this directory's files later.
                 with closing(ResourceMonitor(sample_interval=1, scope=f'multi-alpha coordinator, HTTP and {args.workers}-worker capture/OCR children')) as monitor, Store(database,allow_migration=trial is None and not existing_mode and not db_mode) as store:
-                    diagnostic = Diagnostics(store)
-                    if args.automatic_characters or existing or db_mode:
-                        from exp_tracker.character_automation import AutonomousCharacters
-                        automation=AutonomousCharacters(store)
-                    handles = {}
                     resident = shadow.ResidentNeural() if args.resident_neural or args.character_names or existing or db_mode else None
                     tesseract = TesseractPool(worker_command(),native['workers']) if native else None
-                    instance=uuid.uuid4().hex
+                    from capture_run_writer import RunWriter
+                    writer=RunWriter(store,database,directory,monitor,httpd.active_run_ids,args,native=native,streamlink=streamlink)
                     try:
-                        def open_run(lane, run_id, previous=None):
-                            lane['run_id']=run_id
-                            if previous:
-                                lane['args'].output=directory/lane['channel']/run_id/'capture.jsonl'
-                            lane['args'].output.parent.mkdir(parents=True, exist_ok=False)
-                            lane['log'] = lane['args'].output.open('x', encoding='utf-8'); handles[lane['channel']]=lane['log']
-                            header = shadow.configuration(lane['args'], lane['table_bytes'], lane['table'], lane['run_id'])
-                            source=lane['source']
-                            identity=(source.kind, str(Path(source.value).resolve()) if source.kind=='file' else source.value)
-                            header.update(coordinator=APP,coordinator_instance=instance,
-                                source_identity=hashlib.sha256(json.dumps(identity).encode()).hexdigest(),
-                                source_kind=source.kind,start_reason='scheduled_rotation' if previous else 'process_start',
-                                previous_run_id=previous,offline_fast_test=args.offline_fast_test,timing_mode='real',
-                                **({'stagger_capture':True} if args.stagger_capture else {}),
-                                **({'resident_tesseract':native} if native else {}),
-                                **({'layout_first_hud':True} if lane['args'].layout_first_hud else {}),
-                                **({'preloaded_streamlink':True} if streamlink else {}))
-                            if db_mode:header.update(database_roster=True,roster_revision=lane['roster_revision'])
-                            lane['log'].write(json.dumps(header)+'\n'); lane['log'].flush()
-                            return header
                         for lane, binding in zip(lanes, streams):
                             lane.update(character_id=binding['character_id'], session_id=binding['session_id'],character=binding['character'])
-                            header=open_run(lane,uuid.uuid4().hex)
-                            binding = diagnostic.begin(lane['run_id'], lane['channel'], header)
+                            header=writer.open_run(lane,uuid.uuid4().hex)
+                            binding = writer.diagnostic.begin(lane['run_id'], lane['channel'], header)
                             if (binding['character_id'],binding['session_id']) != (lane['character_id'],lane['session_id']):
                                 raise ValueError('Startup assignment changed; no capture started')
                             httpd.active_run_ids.add(lane['run_id'])
                         print(f'Capture RUNNING: at most {args.workers} active job(s), one per channel, bounded per-channel attempts, no queued frames'
                               +(', first captures staggered across each interval.' if args.stagger_capture else '.'),flush=True)
-                        with OperatorLog(directory) as operator:
-                            def persist(lane, record):
-                                if lane['args'].automatic_characters and record['type']=='attempt':
-                                    record['resources']=monitor.snapshot()
-                                    following=uuid.uuid4().hex
-                                    header=shadow.configuration(lane['args'],lane['table_bytes'],lane['table'],following)
-                                    old_header=json.loads(store.db.execute('SELECT configuration_json FROM diagnostic_runs WHERE run_id=?', (lane['run_id'],)).fetchone()[0])
-                                    header.update({k:old_header[k] for k in ('coordinator','coordinator_instance','source_identity','source_kind','offline_fast_test','timing_mode','database_roster','roster_revision','stagger_capture','resident_tesseract','layout_first_hud','preloaded_streamlink') if k in old_header})
-                                    pending={}
-                                    def write(receipt, payload):
-                                        handle=lane['log']
-                                        if receipt['switched']:
-                                            path=directory/lane['channel']/following/'capture.jsonl'
-                                            path.parent.mkdir(parents=True,exist_ok=False)
-                                            handle=path.open('x',encoding='utf-8')
-                                            pending.update(log=handle,path=path)
-                                            lane['log'].write(json.dumps(receipt['summary'])+'\n');lane['log'].flush()
-                                            handle.write(json.dumps(receipt['configuration'])+'\n')
-                                        handle.write(json.dumps(payload,allow_nan=False)+'\n');handle.flush()
-                                    try:
-                                        receipt=automation.append(lane['run_id'],record,following,header,write=write)
-                                    except BaseException:
-                                        if pending: pending['log'].close()
-                                        raise
-                                    if receipt['switched']:
-                                        previous,old=lane['run_id'],lane['log']
-                                        lane.update(run_id=receipt['run_id'],character_id=receipt['character_id'],
-                                            session_id=receipt['session_id'],character=receipt['name'],run_attempts=1,log=pending['log'])
-                                        lane['args'].output=pending['path'];handles[lane['channel']]=lane['log']
-                                        httpd.active_run_ids.discard(previous);httpd.active_run_ids.add(lane['run_id'])
-                                        lane['options']['identity'].select(receipt['name'],record['received_at'],source='automatic_two_frame')
-                                        lane['options']['identity'].known=saved_names(lane['channel'])
-                                        old.close()
-                                        print(f"{lane['channel']}: automatically selected {receipt['name']} / character {receipt['character_id']} / session {receipt['session_id']}",flush=True)
-                                    else:
-                                        evidence = (record.get('character_name') or {}).get('evidence') or {}
-                                        if (evidence.get('job') or {}).get('status') in ('candidate', 'stale_local_frame'):
-                                            # A vote rejected by the writer must leave job checks enabled.
-                                            saved_job = store.character_job(lane['character_id'])
-                                            lane['options']['identity'].job = saved_job['job'] if saved_job else None
-                                    lane['commits']+=1
-                                    print(report_attempt(receipt['record'],True,database=database,channel=lane['channel'],
-                                        neural_enabled=lane['args'].experimental_neural_level).replace('#',f"{lane['channel']} [{lane.get('character')}] #",1),flush=True)
-                                    return
-                                record = identity_held(record)  # Before the log too, so replay stores the same payload.
-                                if record['type']=='summary' and lane.get('rotation_failed'):
-                                    raise ValueError('Rotation intent already logged; keep database run unfinished')
-                                record['resources'] = monitor.snapshot()
-                                lane['log'].write(json.dumps(record,allow_nan=False)+'\n'); lane['log'].flush()
-                                committed = False
+                        scheduler_options=dict(continuous=True,max_attempts=args.max_attempts,stop_after_seconds=args.stop_after_seconds,rotate=writer.rotate) if args.continuous else {}
+                        # Current official status avoids offline/unrelated playback; uncertainty never blocks capture.
+                        if args.continuous and (db_mode or any(row['source']=='twitch' for row in streams)):
+                            scheduler_options['gate']=category_gate(lanes,any_category=args.any_category,
+                                channels=[row['channel'] for row in streams if row.get('source')=='twitch'])
+                            print('Twitch captures pause while offline'+(' or outside the MapleStory category.' if not args.any_category else '.'),flush=True)
+                            print(f'After {MISSING_HUD_GRACE_SECONDS}s without a Classic HUD, live streams recheck every {MISSING_HUD_RECHECK_SECONDS}s; a detected HUD restores normal checks.',flush=True)
+                        def lane_options(lane):
+                            lane['options']={'resident':resident} if resident else {}
+                            if tesseract:lane['options']['tesseract']=tesseract  # Shared bounded pool; never shares a reply.
+                            if streamlink:lane['options']['streamlink']=streamlink
+                            if args.hud_cache_seconds:  # Per channel; survives rotation, not restarts.
+                                lane['options']['hud_cache']=shadow.CachedLocator(args.hud_cache_seconds)
+                            if lane['args'].character_names:  # Per channel; survives rotation, not restarts.
+                                from character_identity import IdentityCapture
+                                lane['options']['identity']=IdentityCapture(lane['channel'],confirmed=lane['character'],
+                                    **({'confirmation_source':'persisted_selection','known':writer.saved_names(lane['channel'])} if lane['args'].automatic_characters else {}))
+                        for lane in lanes:lane_options(lane)
+                        if db_mode:
+                            from db_roster_runtime import Reconciler
+                            def start_dynamic(lane):
+                                with store._transaction():
+                                    s=store._channel(lane['channel']);cid=s['selected_character_id']
+                                    if cid is None:
+                                        if lane['origin']!='discovered':raise ValueError('historical streamer has no selected identity')
+                                        cid=store.add_character(lane['channel'],'PendingOCR')
+                                        store.select_character(lane['channel'],cid,only_if_unselected=True)
+                                    sid=store.start_session(lane['channel'],expected_character_id=cid)
+                                    label=store.db.execute('SELECT label FROM characters WHERE id=?',(cid,)).fetchone()[0]
+                                    lane.update(character_id=cid,session_id=sid,character=label)
+                                    header=writer.open_run(lane,uuid.uuid4().hex)
+                                    writer.diagnostic.begin(lane['run_id'],lane['channel'],header)
+                                lane_options(lane);httpd.active_run_ids.add(lane['run_id'])
+                            def close_dynamic(lane,reason):
                                 try:
-                                    if record['type']=='summary' and lane.get('persistence_failed'):
-                                        raise ValueError('Keep database run unfinished for explicit replay recovery')
-                                    diagnostic.append(lane['run_id'], record)
-                                    committed = True
-                                    if record['type']=='attempt': lane['commits'] += 1
+                                    if not lane.get('persistence_failed'):
+                                        writer.emit(lane,dict(type='summary',trusted=False,attempts=lane['run_attempts'],interrupted=False,completion_reason=reason))
                                 finally:
-                                    operator.write(json.dumps(dict(channel=lane['channel'],run_id=lane['run_id'],
-                                        index=record.get('index'),type=record['type'],sqlite_committed=committed,
-                                        status=record.get('status'),reasons=record.get('reasons',[]),
-                                        timings=record.get('timings',{})))+'\n'); operator.flush()
-                                    if record['type']=='attempt':
-                                        print(report_attempt(record, committed, database=database, channel=lane['channel'],
-                                            neural_enabled=lane['args'].experimental_neural_level).replace('#',f"{lane['channel']} [{lane.get('character')}] #",1),flush=True)
-                            def emit(lane, record):
-                                persist(lane, record)
-                                cache = lane['options'].get('hud_cache')
-                                if cache is not None and record.get('current') and store.schema_version >= 10:
-                                    # Level confirmation counts only full-frame name votes: two for a skip, five for a
-                                    # percentage-only level-up, so cached captures must not wait out the vote window.
-                                    # A neural read above the floor needs them too: a skip's chain starts only on one.
-                                    pending_jump = store.db.execute('''SELECT 1 FROM character_level_guard
-                                        WHERE character_id=? AND (json_extract(pending_json, '$.level') > level OR ? > level)''',
-                                        (lane['character_id'], (record.get('neural_level') or {}).get('level'))).fetchone()
-                                    # A misread name holds frames until a full-frame read clears it; one rescan can be blurry too.
-                                    saved = store.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE run_id=? AND attempt_index=?',
-                                        (lane['run_id'], record['index'])).fetchone()
-                                    if pending_jump or saved and original(json.loads(saved[0])).get('automatic_identity_risk'):
-                                        cache.doubt = True
-                            def rotate(lane):
-                                previous=lane['run_id']; following=uuid.uuid4().hex
-                                summary=dict(type='summary',trusted=False,attempts=60,interrupted=False,
-                                    completion_reason='scheduled_rotation',next_run_id=following)
-                                old,old_output=lane['log'],lane['args'].output
-                                try:
-                                    old.write(json.dumps(summary)+'\n');old.flush()
-                                    header=open_run(lane,following,previous)
-                                    diagnostic.rotate(previous,following,lane['channel'],summary,header)
-                                except (OSError,sqlite3.Error,ValueError):
-                                    lane['rotation_failed']=True
-                                    if lane['log'] is not old: lane['log'].close()
-                                    lane.update(run_id=previous,log=old)
-                                    lane['args'].output=old_output
-                                    handles[lane['channel']]=old
-                                    operator.write(json.dumps(dict(type='lifecycle_failure',channel=lane['channel'],
-                                        run_id=previous,proposed_run_id=following,state='stopped',
-                                        reason='rotation_failed',sqlite_committed=False))+'\n');operator.flush()
-                                    print(f"{lane['channel']}: rotation NOT committed; capture stopped for this channel; original run preserved, inspect private logs",flush=True)
-                                    raise
-                                else:
-                                    old.close()
-                                httpd.active_run_ids.discard(previous);httpd.active_run_ids.add(following)
-                                print(f"{lane['channel']}: scheduled rotation after 60 committed attempts; session {lane['session_id']} retained",flush=True)
-                            scheduler_options=dict(continuous=True,max_attempts=args.max_attempts,stop_after_seconds=args.stop_after_seconds,rotate=rotate) if args.continuous else {}
-                            # Current official status avoids offline/unrelated playback; uncertainty never blocks capture.
-                            if args.continuous and (db_mode or any(row['source']=='twitch' for row in streams)):
-                                scheduler_options['gate']=category_gate(lanes,any_category=args.any_category,
-                                    channels=[row['channel'] for row in streams if row.get('source')=='twitch'])
-                                print('Twitch captures pause while offline'+(' or outside the MapleStory category.' if not args.any_category else '.'),flush=True)
-                                print(f'After {MISSING_HUD_GRACE_SECONDS}s without a Classic HUD, live streams recheck every {MISSING_HUD_RECHECK_SECONDS}s; a detected HUD restores normal checks.',flush=True)
-                            def saved_names(channel):
-                                # shortcut: admin renames/invalidations mid-run reach capture on the next switch or restart; automation still refuses ruled-out names.
-                                streamer=store._channel(channel);ruled=store.invalidated_characters(streamer['id'])
-                                return tuple(label for id,label in store.db.execute('SELECT id,label FROM characters WHERE streamer_id=?',(streamer['id'],))
-                                             if id not in ruled and label!=PLACEHOLDER_CHARACTER)
-                            def lane_options(lane):
-                                lane['options']={'resident':resident} if resident else {}
-                                if tesseract:lane['options']['tesseract']=tesseract  # Shared bounded pool; never shares a reply.
-                                if streamlink:lane['options']['streamlink']=streamlink
-                                if args.hud_cache_seconds:  # Per channel; survives rotation, not restarts.
-                                    lane['options']['hud_cache']=shadow.CachedLocator(args.hud_cache_seconds)
-                                if lane['args'].character_names:  # Per channel; survives rotation, not restarts.
-                                    from character_identity import IdentityCapture
-                                    lane['options']['identity']=IdentityCapture(lane['channel'],confirmed=lane['character'],
-                                        **({'confirmation_source':'persisted_selection','known':saved_names(lane['channel'])} if lane['args'].automatic_characters else {}))
-                            for lane in lanes:lane_options(lane)
-                            if db_mode:
-                                from db_roster_runtime import Reconciler
-                                def start_dynamic(lane):
-                                    with store._transaction():
-                                        s=store._channel(lane['channel']);cid=s['selected_character_id']
-                                        if cid is None:
-                                            if lane['origin']!='discovered':raise ValueError('historical streamer has no selected identity')
-                                            cid=store.add_character(lane['channel'],'PendingOCR')
-                                            store.select_character(lane['channel'],cid,only_if_unselected=True)
-                                        sid=store.start_session(lane['channel'],expected_character_id=cid)
-                                        label=store.db.execute('SELECT label FROM characters WHERE id=?',(cid,)).fetchone()[0]
-                                        lane.update(character_id=cid,session_id=sid,character=label)
-                                        header=open_run(lane,uuid.uuid4().hex)
-                                        diagnostic.begin(lane['run_id'],lane['channel'],header)
-                                    lane_options(lane);httpd.active_run_ids.add(lane['run_id'])
-                                def close_dynamic(lane,reason):
-                                    try:
-                                        if not lane.get('persistence_failed'):
-                                            emit(lane,dict(type='summary',trusted=False,attempts=lane['run_attempts'],interrupted=False,completion_reason=reason))
-                                    finally:
-                                        httpd.active_run_ids.discard(lane['run_id']);lane['log'].close()
-                                reconciler=Reconciler(store,lanes,lambda row:make_lane(dict(row,source='twitch',count=60)),
-                                    start_dynamic,close_dynamic,httpd.coordinator_status,httpd.active_run_ids)
-                                scheduler_options['reconcile']=reconciler
-                            def perform(lane,n,seek):
-                                return shadow.capture_attempt(lane['args'],lane['source'],lane['requirements'],n,seek=seek,**lane['options'])
-                            interrupted = schedule(lanes,perform,emit,workers=args.workers,stagger=args.stagger_capture,
-                                activity=httpd.coordinator_status,active_runs=httpd.active_run_ids,**scheduler_options)
-                            for lane in lanes:
-                                try:
-                                    emit(lane,dict(type='summary',trusted=False,attempts=lane['run_attempts'],interrupted=lane['interrupted'],skipped_deadlines=lane['skipped'],
-                                        scheduling=dict(requested_interval_seconds=lane['args'].interval,
-                                            actual_mean_interval_seconds=lane['elapsed_total']/lane['elapsed_count'] if lane['elapsed_count'] else None,
-                                            mean_attempt_seconds=lane['duration_total']/lane['attempts'] if lane['attempts'] else None,
-                                            max_delay_seconds=lane['max_delay'],total_attempts_this_process=lane['attempts'],
-                                            capture_failures=lane['capture_failures'],ocr_failures=lane['ocr_failures'],committed_attempts=lane['commits']),
-                                        completion_reason='operator_interrupted' if lane['interrupted'] else 'stop_condition' if args.continuous else 'bounded_complete'))
-                                except (OSError,ValueError,sqlite3.Error):
-                                    print(f"{lane['channel']}: final SQLite summary NOT committed; inspect private logs",flush=True)
-                                httpd.active_run_ids.discard(lane['run_id'])
-                                httpd.coordinator_status[lane['channel']]=dict(state='stopped',run_id=lane['run_id'],updated_at=utc())
-                            if db_mode:
-                                with store._transaction():store.db.execute("UPDATE streamer_runtime SET state='stopped',heartbeat_at=? WHERE state NOT IN ('paused','error','waiting_for_character')",(utc(),))
-                            print('Capture stopped. UNVERIFIED diagnostics only. Resources: '+json.dumps(monitor.snapshot()),flush=True)
-                            for lane in lanes:
-                                print(f"{lane['channel']}: {lane['frames']}/{lane['attempts']} frames, {lane['commits']} SQLite attempt commits; skipped deadlines={lane['skipped']}; capture failures={lane['capture_failures']}, OCR failures={lane['ocr_failures']}",flush=True)
-                                if lane['elapsed_count']: print(f"{lane['channel']}: requested {lane['args'].interval:.3f}s / actual mean start-to-start {lane['elapsed_total']/lane['elapsed_count']:.3f}s; mean work {lane['duration_total']/lane['attempts']:.3f}s",flush=True)
-                                if lane['skipped']: print(f"{lane['channel']}: requested {lane['args'].interval}s cadence NOT sustained; inspect actual_interval_seconds and stage durations",flush=True)
+                                    httpd.active_run_ids.discard(lane['run_id']);lane['log'].close()
+                            reconciler=Reconciler(store,lanes,lambda row:make_lane(dict(row,source='twitch',count=60)),
+                                start_dynamic,close_dynamic,httpd.coordinator_status,httpd.active_run_ids)
+                            scheduler_options['reconcile']=reconciler
+                        def perform(lane,n,seek):
+                            return shadow.capture_attempt(lane['args'],lane['source'],lane['requirements'],n,seek=seek,**lane['options'])
+                        interrupted = schedule(lanes,perform,writer.emit,workers=args.workers,stagger=args.stagger_capture,
+                            activity=httpd.coordinator_status,active_runs=httpd.active_run_ids,**scheduler_options)
+                        for lane in lanes:
+                            try:
+                                writer.emit(lane,dict(type='summary',trusted=False,attempts=lane['run_attempts'],interrupted=lane['interrupted'],skipped_deadlines=lane['skipped'],
+                                    scheduling=dict(requested_interval_seconds=lane['args'].interval,
+                                        actual_mean_interval_seconds=lane['elapsed_total']/lane['elapsed_count'] if lane['elapsed_count'] else None,
+                                        mean_attempt_seconds=lane['duration_total']/lane['attempts'] if lane['attempts'] else None,
+                                        max_delay_seconds=lane['max_delay'],total_attempts_this_process=lane['attempts'],
+                                        capture_failures=lane['capture_failures'],ocr_failures=lane['ocr_failures'],committed_attempts=lane['commits']),
+                                    completion_reason='operator_interrupted' if lane['interrupted'] else 'stop_condition' if args.continuous else 'bounded_complete'))
+                            except (OSError,ValueError,sqlite3.Error):
+                                print(f"{lane['channel']}: final SQLite summary NOT committed; inspect private logs",flush=True)
+                            httpd.active_run_ids.discard(lane['run_id'])
+                            httpd.coordinator_status[lane['channel']]=dict(state='stopped',run_id=lane['run_id'],updated_at=utc())
+                        if db_mode:
+                            with store._transaction():store.db.execute("UPDATE streamer_runtime SET state='stopped',heartbeat_at=? WHERE state NOT IN ('paused','error','waiting_for_character')",(utc(),))
+                        print('Capture stopped. UNVERIFIED diagnostics only. Resources: '+json.dumps(monitor.snapshot()),flush=True)
+                        for lane in lanes:
+                            print(f"{lane['channel']}: {lane['frames']}/{lane['attempts']} frames, {lane['commits']} SQLite attempt commits; skipped deadlines={lane['skipped']}; capture failures={lane['capture_failures']}, OCR failures={lane['ocr_failures']}",flush=True)
+                            if lane['elapsed_count']: print(f"{lane['channel']}: requested {lane['args'].interval:.3f}s / actual mean start-to-start {lane['elapsed_total']/lane['elapsed_count']:.3f}s; mean work {lane['duration_total']/lane['attempts']:.3f}s",flush=True)
+                            if lane['skipped']: print(f"{lane['channel']}: requested {lane['args'].interval}s cadence NOT sustained; inspect actual_interval_seconds and stage durations",flush=True)
                     finally:
                         httpd.active_run_ids.clear()
                         httpd.coordinator_status.clear()
-                        for handle in handles.values(): handle.close()
+                        writer.close()
                         if resident: resident.close()
                         if tesseract:
                             tesseract.close()

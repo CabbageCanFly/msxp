@@ -1279,3 +1279,27 @@ def test_a_failing_job_record_never_blocks_the_capture(auto, monkeypatch, capsys
         run = policy.append(run, with_job(record(i, level=30, at=AT + timedelta(seconds=i * 15)), 'Cleric'), f'next{i}', config(f'next{i}'))['run_id']
     assert store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts').fetchone()[0] == 2
     assert 'job not recorded' in capsys.readouterr().err
+
+
+def test_run_writer_metadata_matches_committed_runs_without_per_attempt_reload(coordinator,monkeypatch):
+    from capture_run_writer import RunWriter
+    module,path=coordinator[:2]
+    seen=[]
+    automatic=RunWriter.automatic
+    def check(writer,lane,record):
+        queries=[]
+        writer.store.db.set_trace_callback(queries.append)
+        try:
+            automatic(writer,lane,record)
+        finally:
+            writer.store.db.set_trace_callback(None)
+        assert not any(sql.startswith('SELECT configuration_json FROM diagnostic_runs') for sql in queries)
+        saved=writer.store.db.execute('SELECT configuration_json FROM diagnostic_runs WHERE run_id=?',(lane['run_id'],)).fetchone()[0]
+        assert lane['configuration']==json.loads(saved)
+        seen.append(lane['run_id'])
+    monkeypatch.setattr(RunWriter,'automatic',check)
+    assert module.main(['--config',str(path),'--automatic-characters','--continuous',
+                        '--max-attempts','64','--exit-after-capture'])==0
+    assert len(seen)==128 and len(set(seen))>2
+
+
