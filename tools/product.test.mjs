@@ -28,6 +28,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
     navigator:{},addEventListener:(name,fn)=>{events[name]=fn;},document:{documentElement:{dataset:api==null?{}:{api}},body:Object.assign(new Element('body'),{dataset:view==='overlay'?{view}:{view,loading:''}}),hidden:false,addEventListener:(name,fn)=>{events[name]=fn;},getElementById:id=>elements[id]??=new Element(),
       querySelectorAll:selector=>selector==='[data-color]'?colorInputs:selector==='[data-option] button'?themeButtons:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
     fetch:fetcher,setInterval:()=>{},setTimeout:(fn,delay)=>{timers.push(delay);return timers.length;},clearTimeout:()=>{}});
+  vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-style.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-stats.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/exp-bars.js',import.meta.url),'utf8'),context);
   vm.runInContext(source,context);
@@ -2379,4 +2380,18 @@ test('selecting ETA starts at five minutes while saved and explicitly chosen win
     assert.equal(p.elements['saved-eta-editor'].children[1].children[0].children[2].value,'30');
     metric.value='rate';metric.listeners.change();assert.equal(row.dataset.metric,'rate');assert.equal(window.children[0].textContent,'5m');
   }
+});
+
+test('public and local overlays share palette and URL validation while keeping their own defaults', async () => {
+  const local = await import('../src/exp_tracker/web/local/view.js');
+  const p = page();
+  for (const search of ['', '?theme=blue&background=ABCDEF&interval=1800&range=60', '?theme=unknown&text=not-a-color&interval=60&range=1440']) {
+    const publicOptions = JSON.parse(p.run(`JSON.stringify(overlayOptions(${JSON.stringify(search)}))`));
+    const localOptions = local.overlayOptions(search);
+    for (const key of ['theme', 'interval', 'range', ...local.OVERLAY_COLORS]) assert.equal(publicOptions[key], localOptions[key]);
+    assert.equal(publicOptions.name, 'both');
+    assert.equal(localOptions.name, 'none');
+  }
+  assert.deepEqual(JSON.parse(p.run('JSON.stringify(THEME_COLORS)')), local.THEME_COLORS);
+  assert.equal(local.randomOverlayColors, globalThis.OverlayStyle.randomOverlayColors);
 });
