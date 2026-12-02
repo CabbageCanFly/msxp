@@ -41,7 +41,7 @@ def mask(row, event):
         raw_text='',candidate=None,percentage_only_candidate=None,visual_level=None,
         neural_level={'source_complete':False} if (row.get('neural_level') or {}).get('source_complete') is False else None,
         fresh_at_capture=False,capture_acquired=False,manual_point=None,grammar_recovery=None)
-    from .shadow_grammar import interpret_exp
+    from .exp_grammar import interpret_exp
     row['interpretations']=interpret_exp('')
     if row['status']!='stale_local_frame':row['status']='capture_failed'
 
@@ -153,7 +153,7 @@ class Invalidations:
         return rows,digest
 
     def original(self, row):
-        from .shadow_view import observation
+        from .diagnostic_log import observation
         result=dict(row,identity=row['target_event_id'],timestamp=row['original_at'])
         if row['kind']=='diagnostic':
             raw=self.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE id=?',(row['source_id'],)).fetchone()

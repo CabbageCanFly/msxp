@@ -11,8 +11,8 @@ from exp_tracker.diagnostic_evidence import project
 from exp_tracker.diagnostic_progress import percentage_point
 from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.product import player,recent_windows,refresh,history,window_comparisons
-from exp_tracker.shadow_grammar import interpret_exp
-from exp_tracker.shadow_types import parse_percentage_only
+from exp_tracker.exp_grammar import interpret_exp
+from exp_tracker.diagnostic_types import parse_percentage_only
 from exp_tracker.store import Store
 from tests.test_endpoint_pace import point,missing,snapshot
 from tests.test_product import tracking,NOW

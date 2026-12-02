@@ -10,9 +10,9 @@ import sys
 import time
 
 # The isolated OCR environment does not install the tracker package.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from shadow_neural import MAX_BYTES, MAX_REQUEST, EXP_SIZE, LEVEL_SIZE, load_crop, unpack, empty_level, level_result
+from exp_tracker.ocr_protocol import MAX_BYTES, MAX_REQUEST, EXP_SIZE, LEVEL_SIZE, load_crop, unpack, empty_level, level_result
 
 
 def recognize(engine,image):
@@ -27,8 +27,8 @@ def recognize(engine,image):
 
 def recognize_fields(engine,image,level_payload=None,*,experimental=False):
     from PIL import Image, ImageOps, ImageChops
-    from exp_tracker.shadow_grammar import interpret_exp, propose_full_exp
-    from exp_tracker.shadow_types import parse_percentage_only
+    from exp_tracker.exp_grammar import interpret_exp, propose_full_exp
+    from exp_tracker.diagnostic_types import parse_percentage_only
     from exp_tracker.diagnostic_evidence import NEURAL_SEED_SCORE
     source=image
     image=image.resize((image.width*2,image.height*2),Image.Resampling.BICUBIC)

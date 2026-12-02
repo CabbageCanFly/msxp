@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from exp_tracker import product,shadow_grammar
+from exp_tracker import product, exp_grammar as shadow_grammar
 from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.product import refresh
 from exp_tracker.store import Store

@@ -7,11 +7,11 @@ from PIL import Image,ImageDraw,ImageFont
 import pytest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-import layout_first_hud as layout
+from exp_tracker import hud_layout as layout
 from exp_tracker.models import Region
 from exp_tracker.video import Frame
 from exp_tracker.video import CaptureError
-from shadow_capture import analyze
+from exp_tracker.capture import analyze
 
 
 def candidate(level=True):
@@ -91,7 +91,7 @@ def test_other_repairs_and_incomplete_or_ambiguous_fields_keep_full_fallback(res
     '4,059125.17%1','3,862[32.97%','1.234,567[12.34%1',
     '1.,234[12.34%]','P4,059[25.17%1','P[65.30%]','65.30%1','[65,30%]'])
 def test_existing_unique_grammar_families_share_the_fast_path_without_new_substitution_rules(text):
-    from exp_tracker.shadow_grammar import interpret_exp
+    from exp_tracker.exp_grammar import interpret_exp
     parsed=interpret_exp(text)
     assert any(parsed[field]['classification']=='unique_proposal' for field in ('full_exp','percentage'))
     assert layout.confirmed_field(dict(text=text)) is True
@@ -119,7 +119,7 @@ def test_repair_never_bypasses_competing_hud_or_missing_level_fallback(setup,mon
     ('5[1.34%]','5[1.34%1',6),
     ('76,257[35.21%]','76.257135.21%1',37)])
 def test_strict_to_existing_grammar_keeps_normal_numeric_and_percentage_eligibility(clean,repaired,level):
-    from exp_tracker.shadow_grammar import interpret_exp
+    from exp_tracker.exp_grammar import interpret_exp
     from exp_tracker.diagnostic_evidence import project,full_reading
     from exp_tracker.diagnostic_progress import percentage_point
     from tests.test_diagnostic_progress import row
@@ -342,7 +342,7 @@ def test_full_label_retry_preserves_existing_partial_or_competing_geometry(setup
 def test_real_native_layout_then_recognition_matches_direct_tokens_and_resets():
     import pytesseract
     from exp_tracker.recognition import configure_tesseract,_tokens
-    from resident_tesseract import installation,as_data
+    from exp_tracker.tesseract_worker import installation,as_data
     try:configure_tesseract();info=installation(pytesseract.pytesseract.tesseract_cmd)
     except (OSError,RuntimeError):pytest.skip('Installed native Tesseract unavailable')
     engine=layout.LayoutEngine(info)
@@ -367,7 +367,7 @@ def test_benchmark_refuses_public_output_and_existing_results(tmp_path,monkeypat
 
 
 def test_selective_only_pages_skip_full_ocr_when_probes_find_no_hud_label(monkeypatch):
-    import layout_first_hud as L
+    from exp_tracker import hud_layout as L
     from PIL import Image
     finished=[]
     class Engine:

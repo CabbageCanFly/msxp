@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from exp_tracker.parsing import parse_exp
-from exp_tracker.shadow_types import parse_percentage_only, partial_percentage
-from exp_tracker.shadow_view import observation
+from exp_tracker.diagnostic_types import parse_percentage_only, partial_percentage
+from exp_tracker.diagnostic_log import observation
 
 
 @pytest.mark.parametrize('text,bp', [('[70.51%]',7051),('[0.00%]',0),('[99.99%]',9999),
@@ -59,7 +59,7 @@ def test_malformed_full_field_partial_evidence_never_becomes_observation():
 
 def test_shadow_capture_distinct_type_and_no_absolute_arithmetic(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/'tools'))
-    shadow=importlib.import_module('shadow_capture')
+    shadow=importlib.import_module('exp_tracker.capture')
     from exp_tracker.models import Region
     from exp_tracker.video import Frame
     from io import BytesIO

@@ -12,7 +12,7 @@ import threading
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from .store import STALE_AFTER_SECONDS, Store, utc
-from .shadow_view import ShadowLog
+from .diagnostic_log import DiagnosticLog
 from .diagnostics import Diagnostics, operation
 from .product import reading,PACE_TREND_SECONDS
 from .publisher import Publisher, public_character
@@ -329,7 +329,7 @@ def create_server(database, *, port=8765, shadow_log=None, diagnostic_dashboard=
         raise ValueError('publication cache and runtime state must be separate files')
     with Store(database, read_only=True) as store:
         schema=store.schema_version  # Validate without creating, migrating or changing journal mode.
-    diagnostics = ShadowLog(shadow_log) if shadow_log is not None else None
+    diagnostics = DiagnosticLog(shadow_log) if shadow_log is not None else None
     server = TrackerHTTPServer(("127.0.0.1", port), Handler)
     server.database = database
     server.shadow_log = diagnostics

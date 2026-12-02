@@ -1,4 +1,4 @@
-from exp_tracker.capture import _guard_unverified_exp
+from exp_tracker.trust import guard_unverified_exp as _guard_unverified_exp
 from exp_tracker.models import Reading, Recognition
 import json
 import pytest
@@ -53,7 +53,7 @@ def test_missing_malformed_or_disagreeing_pixel_evidence_is_rejected(pixel_text)
 def test_capture_failures_preserve_trusted_state_without_gain_cap(tmp_path, monkeypatch, capsys):
     from types import SimpleNamespace
     from PIL import Image
-    from exp_tracker import capture
+    from exp_tracker import profile_capture as capture
     from exp_tracker.video import CaptureError
     metrics = pytest.importorskip('exp_tracker.metrics')
 

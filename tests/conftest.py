@@ -1,5 +1,9 @@
 """Shared pytest setup."""
 import subprocess
+import os
+from pathlib import Path
+
+import pytest
 
 from exp_tracker.msxp import tesseract
 
@@ -12,3 +16,10 @@ def pytest_report_header():
     try:version = subprocess.run([executable, '--version'], capture_output=True, text=True, timeout=10).stdout.splitlines()[0]
     except (OSError, subprocess.SubprocessError, IndexError):version = 'version unreadable'
     return f'tesseract (Python tracker): {version}; /local replays use the vendored tesseract.js-core 7.0.0'
+
+
+@pytest.fixture(autouse=True)
+def checkout_pythonpath(monkeypatch):
+    """Subprocesses must exercise this checkout, including when a worktree borrows its venv."""
+    source=str(Path(__file__).resolve().parents[1]/'src')
+    monkeypatch.setenv('PYTHONPATH',source+os.pathsep+os.environ.get('PYTHONPATH',''))

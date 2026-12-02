@@ -9,9 +9,9 @@ from PIL import Image
 import pytest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-import layout_first_hud as layout
-import resident_tesseract as native
-import shadow_capture as shadow
+from exp_tracker import hud_layout as layout
+from exp_tracker import tesseract_worker as native
+from exp_tracker import capture as shadow
 from exp_tracker.video import CaptureError,Frame,Source
 from exp_tracker.recognition import ocr_engine
 from tests.test_resident_tesseract import FAKE,hud_frame
@@ -178,7 +178,7 @@ def test_cached_hud_search_combines_with_layout_first_full_scans(multi,monkeypat
 
 
 def test_cache_doubt_and_identity_events_force_full_frame_scans():
-    import adaptive_hud
+    from exp_tracker import hud_locator as adaptive_hud
     seed=dict(anchor_step=100,anchors=dict(hp=dict(x=500,y=900)),regions=dict(exp=None,level=None))
     calls=[]
     def scan(image,box=None):calls.append('region' if box else 'scan');return [seed]
@@ -195,7 +195,7 @@ def test_cache_doubt_and_identity_events_force_full_frame_scans():
 
 @pytest.mark.ocr
 def test_cached_capture_confirms_the_seeded_region_with_a_short_layout_lease(real_pool,tmp_path,monkeypatch):
-    import adaptive_hud
+    from exp_tracker import hud_locator as adaptive_hud
     image=hud_frame([60]);buffer=BytesIO();image.save(buffer,'PNG')
     class Session:
         source_bytes=0
@@ -223,7 +223,7 @@ def test_cached_capture_confirms_the_seeded_region_with_a_short_layout_lease(rea
 
 
 def test_region_layout_is_tried_first_then_tokens_then_the_full_frame():
-    import adaptive_hud
+    from exp_tracker import hud_locator as adaptive_hud
     seed=dict(anchor_step=100,anchors=dict(hp=dict(x=500,y=900)),regions=dict(exp=None,level=None))
     calls=[];answers={'layout':[[seed],[],[]],'tokens':[[seed],[]]}
     def region(image,box):calls.append('layout');return answers['layout'].pop(0)

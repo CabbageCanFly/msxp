@@ -39,7 +39,7 @@ def build(name, s=None, **args):
 def test_each_command_runs_the_documented_tool():
     db = str(msxp.ROOT / 'private/msxp/tracker.sqlite3')
     command, url = build('tracker')
-    assert command[1:] == ['tools/multi_alpha.py', '--db-roster', db, '--port', '8765', '--continuous', '--workers', '2', '--ocr-python', str(msxp.OCR)]
+    assert command[1:] == ['-m', 'exp_tracker.coordinator', '--db-roster', db, '--port', '8765', '--continuous', '--workers', '2', '--ocr-python', str(msxp.OCR)]
     assert url == 'http://127.0.0.1:8765/'
     assert build('admin')[0][1:] == ['-m', 'exp_tracker.admin_server', '--db', db, '--port', '8766']
     assert build('demo')[0][1:] == ['tools/preview_pages.py', '--demo', '--live', '--port', '8890']

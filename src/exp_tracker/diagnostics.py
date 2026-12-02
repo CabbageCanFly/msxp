@@ -13,9 +13,9 @@ import sqlite3
 import sys
 import threading
 
-from .shadow_view import MAX_LINE, MAX_ROWS, ShadowLog, observation, timestamp
+from .diagnostic_log import MAX_LINE, MAX_ROWS, DiagnosticLog, observation, timestamp
 from .store import Store, utc
-from .shadow_grammar import interpret_exp, propose_full_exp
+from .exp_grammar import interpret_exp, propose_full_exp
 from .exp_requirements import community_table, requirement
 from .diagnostic_progress import progress
 from .product import player,refresh,history,card_rows,PRODUCT_ROWS
@@ -341,7 +341,7 @@ class Diagnostics:
             return self._append(run_id, record)
 
     def replay(self, channel, path):
-        path = ShadowLog(path).validate_path()
+        path = DiagnosticLog(path).validate_path()
         with path.open('rb') as handle:
             data = handle.read(MAX_REPLAY_BYTES + 1)
         if len(data) > MAX_REPLAY_BYTES or not data.endswith(b'\n'):

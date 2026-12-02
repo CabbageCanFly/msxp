@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from PIL import Image
 import pytest
 
-from exp_tracker import capture
+from exp_tracker import profile_capture as capture
 from exp_tracker.glyphs import GlyphProfile, SYMBOLS
 from exp_tracker.models import Reading, Recognition
 from exp_tracker.store import Store

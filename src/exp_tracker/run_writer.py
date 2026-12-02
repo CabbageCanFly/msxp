@@ -9,8 +9,8 @@ from pathlib import Path
 import sqlite3
 import uuid
 
-import shadow_capture as shadow
-from local_alpha import report_attempt
+from exp_tracker import capture as shadow
+from exp_tracker.capture_report import report_attempt
 from exp_tracker.character_automation import AutonomousCharacters, original
 from exp_tracker.automatic_adoption import APP
 from exp_tracker.diagnostics import Diagnostics, identity_held

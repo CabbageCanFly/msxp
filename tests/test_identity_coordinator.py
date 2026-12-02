@@ -17,8 +17,8 @@ from exp_tracker.diagnostics import Diagnostics, HELD_ENVELOPE, identity_held
 from exp_tracker.store import Store
 from exp_tracker.video import CaptureError, Frame
 
-SCHEDULE = importlib.import_module('multi_alpha').schedule
-REAL_CAPTURE = importlib.import_module('shadow_capture').capture_attempt  # Before fixtures patch it.
+SCHEDULE = importlib.import_module('exp_tracker.coordinator').schedule
+REAL_CAPTURE = importlib.import_module('exp_tracker.capture').capture_attempt  # Before fixtures patch it.
 # Scripted receipts follow the real attempted_at clock, as real receipts follow their attempt.
 BASE = (datetime.now(timezone.utc) + timedelta(minutes=5)).replace(microsecond=0)
 A, B = 'Alpha', 'Beta'
@@ -67,7 +67,7 @@ def coordinator(multi, monkeypatch):  # noqa: F811
                 text = f'{exp}[{pct:.2f}%]'
                 response=dict(text=text, raw=dict(txts=[text], scores=[.99]))
                 if '--experimental-neural-level' in command:
-                    from shadow_neural import level_result
+                    from exp_tracker.ocr_protocol import level_result
                     response['neural_level']=level_result(dict(txts=[str(step['level'])],scores=[.99]),0,0)
                 return json.dumps(response).encode()
             if step['stale']: time.sleep(1.05)

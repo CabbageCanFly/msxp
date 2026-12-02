@@ -19,7 +19,7 @@ from exp_tracker.video import CaptureError, Frame, Source
 @pytest.fixture
 def shadow(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / 'tools'))
-    return importlib.import_module('shadow_capture')
+    return importlib.import_module('exp_tracker.capture')
 
 
 @pytest.fixture
@@ -116,7 +116,7 @@ def test_stale_frame_never_runs_locator(shadow, frame):
     (OSError('private path'),None),
 ])
 def test_localization_failure_retains_only_allowlisted_worker_reason(shadow,frame,failure,safe_reason):
-    from exp_tracker.shadow_view import observation
+    from exp_tracker.diagnostic_log import observation
     def broken(image):raise failure
     result=analyze(shadow,frame,locator=broken)
     assert result['status']=='unavailable' and not result['current']
@@ -317,7 +317,7 @@ def test_interrupt_during_partial_capture_startup_also_closes(shadow, monkeypatc
     monkeypatch.setattr(shadow.VideoSession, '__init__', interrupted)
     monkeypatch.setattr(shadow.VideoSession, 'close', lambda self: closed.append(True))
     with pytest.raises(KeyboardInterrupt):
-        shadow.ShadowSession(Source('file', 'unused'))
+        shadow.CaptureSession(Source('file', 'unused'))
     assert closed == [True]
 
 
@@ -379,7 +379,7 @@ def test_one_picture_capture_returns_before_next_keyframe_with_identical_pixels(
     expected = subprocess.run([ffmpeg, '-hide_banner', '-loglevel', 'error', '-i', str(clip),
                                '-frames:v', '1', '-pix_fmt', 'rgb24', '-threads', '1',
                                '-f', 'rawvideo', '-'], check=True, capture_output=True, timeout=10).stdout
-    session = shadow.ShadowSession(Source('file', str(clip)), ffmpeg=ffmpeg)
+    session = shadow.CaptureSession(Source('file', str(clip)), ffmpeg=ffmpeg)
     try:
         # Keyframe-only decoding stalls for several seconds on this encoding.
         frame = session.frame(timeout=2)

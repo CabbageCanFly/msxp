@@ -104,7 +104,7 @@ def test_frame_size_change_rescans_without_region_search():
 @pytest.fixture
 def schedule(monkeypatch):
     monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    return importlib.import_module('multi_alpha').schedule
+    return importlib.import_module('exp_tracker.coordinator').schedule
 
 
 def lanes(*channels, count=3, interval=.25):
@@ -234,7 +234,7 @@ while header := sys.stdin.buffer.read(4):
 
 def test_resident_worker_is_reused_and_replaced_after_timeout_or_crash(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    shadow = importlib.import_module('shadow_capture')
+    shadow = importlib.import_module('exp_tracker.capture')
     script = tmp_path/'worker.py'; script.write_text(WORKER)
     command = [sys.executable, str(script)]
     resident = shadow.ResidentNeural()
@@ -395,7 +395,7 @@ DEAF = 'import time\ntime.sleep(30)\n'  # Never reads stdin: a large request fil
 
 def test_resident_worker_processes_are_killed_on_timeout_and_close(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    shadow = importlib.import_module('shadow_capture')
+    shadow = importlib.import_module('exp_tracker.capture')
     (tmp_path/'deaf.py').write_text(DEAF); (tmp_path/'worker.py').write_text(WORKER)
     deaf, live = [sys.executable, str(tmp_path/'deaf.py')], [sys.executable, str(tmp_path/'worker.py')]
     resident = shadow.ResidentNeural()
@@ -517,7 +517,7 @@ def test_gated_lane_starts_no_capture_and_resumes_on_time(schedule):
 @pytest.mark.parametrize('any_category',[False,True])
 def test_broadcast_gate_refreshes_in_background_and_never_holds_expired_status(schedule,monkeypatch,any_category):
     from datetime import datetime,timedelta,timezone
-    multi=importlib.import_module('multi_alpha');callbacks=[];waits=[];calls=[];now=[datetime(2026,1,1,tzinfo=timezone.utc)]
+    multi=importlib.import_module('exp_tracker.coordinator');callbacks=[];waits=[];calls=[];now=[datetime(2026,1,1,tzinfo=timezone.utc)]
     class Clock:
         @staticmethod
         def now(_):return now[0]
@@ -555,7 +555,7 @@ def test_broadcast_gate_refreshes_in_background_and_never_holds_expired_status(s
 
 def test_startup_gate_checks_a_large_roster_in_batches_before_capture(schedule,monkeypatch):
     from exp_tracker.twitch_probe import StreamAvailability
-    multi=importlib.import_module('multi_alpha');batches=[]
+    multi=importlib.import_module('exp_tracker.coordinator');batches=[]
     def fetch(endpoint,params,*args,**kwargs):
         batches.append(params['user_login'])
         return dict(data=[],pagination={})
@@ -579,7 +579,7 @@ def test_startup_gate_checks_a_large_roster_in_batches_before_capture(schedule,m
 @pytest.mark.parametrize('failure',[None,OSError('unavailable'),ValueError('invalid response')])
 def test_startup_gate_has_one_bounded_wait_and_accepts_late_results(schedule,monkeypatch,failure):
     from datetime import datetime,timedelta,timezone
-    multi=importlib.import_module('multi_alpha');callbacks=[];waits=[];completed=[]
+    multi=importlib.import_module('exp_tracker.coordinator');callbacks=[];waits=[];completed=[]
     monkeypatch.setattr(multi.threading,'Thread',lambda **kwargs:SimpleNamespace(start=lambda:callbacks.append(kwargs['target'])))
     monkeypatch.setattr(multi.threading,'Event',lambda:SimpleNamespace(set=lambda:completed.append(True),wait=lambda timeout:waits.append(timeout)))
     def sleep(_):raise InterruptedError('end refresh')
@@ -598,7 +598,7 @@ def test_startup_gate_has_one_bounded_wait_and_accepts_late_results(schedule,mon
 
 def test_startup_gate_primes_a_database_roster_whose_lanes_come_later(schedule,monkeypatch):
     from datetime import datetime,timedelta,timezone
-    multi=importlib.import_module('multi_alpha');calls=[]
+    multi=importlib.import_module('exp_tracker.coordinator');calls=[]
     def sleep(_):raise InterruptedError('end refresh')
     def start(target):
         with pytest.raises(InterruptedError):target()

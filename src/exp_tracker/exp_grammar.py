@@ -4,7 +4,7 @@ from functools import lru_cache
 import re
 
 from .parsing import parse_exp
-from .shadow_types import parse_percentage_only
+from .diagnostic_types import parse_percentage_only
 
 MAX_TEXT = 160
 MAX_EDITS = 3

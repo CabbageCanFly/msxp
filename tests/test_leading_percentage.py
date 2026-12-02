@@ -11,8 +11,8 @@ from exp_tracker.diagnostic_evidence import project
 from exp_tracker.diagnostic_percentage import review
 from exp_tracker.diagnostic_progress import percentage_point
 from exp_tracker.product import reading,history
-from exp_tracker.shadow_grammar import interpret_exp,propose_full_exp
-from exp_tracker.shadow_types import parse_percentage_only
+from exp_tracker.exp_grammar import interpret_exp,propose_full_exp
+from exp_tracker.diagnostic_types import parse_percentage_only
 from exp_tracker.store import Store
 from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.retention import dumps,loads
@@ -152,7 +152,7 @@ def test_bracket_recovery_does_not_bypass_decrease_or_large_jump_quarantine(raw)
 
 
 def test_saved_interrupted_run_preserves_raw_evidence_and_causal_results():
-    from exp_tracker.shadow_view import observation
+    from exp_tracker.diagnostic_log import observation
     path=recorded('private/test-fixtures/runs/20261020T214039Z-1781b4bb/streamer_a/01f9f3a2328e42128e182408ffae84ff/capture.jsonl')
     if not path.exists():pytest.skip('Private saved source unavailable')
     digest=hashlib.sha256(path.read_bytes()).hexdigest()
@@ -237,7 +237,7 @@ def test_remembered_readings_follow_a_later_review_and_hand_out_copies():
 
 @pytest.mark.parametrize('raw,pct',[('[43.25%】','43.25'),('[43.30%】','43.30')])
 def test_unicode_closer_preserves_digits_and_reaches_public_reading(raw,pct):
-    from exp_tracker.shadow_view import raw_text
+    from exp_tracker.diagnostic_log import raw_text
     assert raw_text(raw)==raw
     parsed=interpret_exp(raw)
     assert parsed['strict_percentage_only'] is None

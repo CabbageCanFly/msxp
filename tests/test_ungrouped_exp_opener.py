@@ -2,7 +2,7 @@
 import pytest
 from exp_tracker.character_automation import level_evidence
 from exp_tracker.product import reading
-from exp_tracker.shadow_grammar import interpret_exp
+from exp_tracker.exp_grammar import interpret_exp
 from tests.test_autonomous_characters import record
 from tests.test_endpoint_pace import point, snapshot
 

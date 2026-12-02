@@ -862,7 +862,7 @@ def test_persisted_level_context_never_upgrades_weak_invalid_or_clipped_current_
 
 
 def test_untrusted_payload_cannot_supply_its_own_validated_level_context(auto):
-    from exp_tracker.shadow_view import observation
+    from exp_tracker.diagnostic_log import observation
     _,store,policy=auto
     sequence(auto,['Alpha','Alpha'],levels=[56,56],bps=[9900,9985])
     value=stationary_levelup_record(3)
@@ -881,8 +881,8 @@ def test_wider_crop_retry_does_not_count_as_a_second_levelup_frame(auto,monkeypa
     from types import SimpleNamespace
     from PIL import Image
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/'tools'))
-    protocol=importlib.import_module('shadow_neural')
-    worker=importlib.import_module('shadow_rapidocr')
+    protocol=importlib.import_module('exp_tracker.ocr_protocol')
+    worker=importlib.import_module('exp_tracker.neural_worker')
     crop=Image.new('RGB',(37,24),(80,80,80))
     crop.paste(Image.new('RGB',(23,13),(240,120,20)),(2,5))
     outputs=iter([('1,437[0.14%]',.99),('57',.84),('57',.99)])
@@ -1282,7 +1282,7 @@ def test_a_failing_job_record_never_blocks_the_capture(auto, monkeypatch, capsys
 
 
 def test_run_writer_metadata_matches_committed_runs_without_per_attempt_reload(coordinator,monkeypatch):
-    from capture_run_writer import RunWriter
+    from exp_tracker.run_writer import RunWriter
     module,path=coordinator[:2]
     seen=[]
     automatic=RunWriter.automatic

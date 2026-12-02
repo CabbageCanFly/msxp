@@ -9,7 +9,7 @@ import statistics
 import time
 import uuid
 
-from shadow_capture import private_path
+from exp_tracker.capture import private_path
 from exp_tracker.store import Store,utc
 from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.metrics import ResourceMonitor

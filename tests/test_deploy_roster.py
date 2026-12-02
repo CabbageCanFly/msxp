@@ -18,7 +18,7 @@ DEPLOY=Path(__file__).resolve().parents[1]/'deploy'
 
 def commands():
     text=(DEPLOY/'msxp-tracker-roster.conf').read_text().replace('\\\n','')
-    return [shlex.split(line.split('=',1)[1])[2:] for line in text.splitlines()
+    return [shlex.split(line.split('=',1)[1])[3:] for line in text.splitlines()
         if line.startswith(('ExecStartPre=','ExecStart=')) and line.split('=',1)[1]]
 
 
@@ -42,7 +42,7 @@ def preflight(managed,monkeypatch):
     def pool(command,workers):
         pools.append(workers)
         return SimpleNamespace(check=lambda **kwargs:dict(version='test',model_sha256='a'*64),close=lambda:None)
-    monkeypatch.setattr(importlib.import_module('resident_tesseract'),'TesseractPool',pool)
+    monkeypatch.setattr(importlib.import_module('exp_tracker.tesseract_worker'),'TesseractPool',pool)
     monkeypatch.setattr(module,'available_port',lambda port,**kwargs:None)
     def forbidden(*args,**kwargs):raise AssertionError('Preflight must not connect or capture')
     monkeypatch.setattr(module.shadow,'capture_attempt',forbidden)

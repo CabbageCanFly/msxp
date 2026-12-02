@@ -6,7 +6,7 @@ from fractions import Fraction
 import re
 
 from analyze_temporal_ocr import complete_pair
-from exp_tracker.shadow_types import parse_percentage_only
+from exp_tracker.diagnostic_types import parse_percentage_only
 from exp_tracker.diagnostic_progress import rational, quantization_pace
 
 

@@ -16,7 +16,7 @@ import time
 
 from PIL import Image
 
-from adaptive_hud import layouts, merge_layouts, scan
+from exp_tracker.hud_locator import layouts, merge_layouts, scan
 
 
 def load(spec):

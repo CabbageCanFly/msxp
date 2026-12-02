@@ -11,9 +11,7 @@ import pytest
 
 from exp_tracker.models import Region
 
-SPEC=importlib.util.spec_from_file_location('adaptive_hud',Path(__file__).parents[1]/'tools/adaptive_hud.py')
-hud=importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(hud)
+from exp_tracker import hud_locator as hud
 
 
 def anchors(x=100,y=40,step=20):

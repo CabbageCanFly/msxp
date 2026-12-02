@@ -8,11 +8,11 @@ import re
 
 from PIL import Image
 
-from adaptive_hud import label,locate_from_tokens
+from exp_tracker.hud_locator import label,locate_from_tokens
 from exp_tracker.diagnostic_geometry import context_box
 from exp_tracker.recognition import _tokens
-from exp_tracker.shadow_grammar import interpret_exp
-from resident_tesseract import NativeTesseract,MAX_PIXELS,as_data
+from exp_tracker.exp_grammar import interpret_exp
+from exp_tracker.tesseract_worker import NativeTesseract,MAX_PIXELS,as_data
 
 
 class LayoutEngine(NativeTesseract):

@@ -35,7 +35,7 @@ import threading
 import time
 
 if __name__ == '__main__':  # The worker runs as a script, possibly from a venv without this checkout.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from exp_tracker.video import CaptureError  # noqa: E402
 
 HEADER = 'level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n'
@@ -185,7 +185,7 @@ def serve(command):
         if psm in (LAYOUT_START, LAYOUT_FULL, LAYOUT_CLEAR, LAYOUT_START_SELECTIVE):
             if whitelist:raise ValueError('Layout does not accept a whitelist')
             if layout is None:
-                from layout_first_hud import LayoutEngine,LayoutPages
+                from exp_tracker.hud_layout import LayoutEngine,LayoutPages
                 layout=LayoutPages([LayoutEngine(info),LayoutEngine(info)],engine)
             if psm in (LAYOUT_START,LAYOUT_START_SELECTIVE):
                 from PIL import Image

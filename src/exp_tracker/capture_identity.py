@@ -14,7 +14,7 @@ from exp_tracker.jobs import match, next_level, tier
 from exp_tracker.models import Reading, same_character_name, split_w
 from exp_tracker.name_glyphs import refine, validated
 from exp_tracker.validation import Observation, validate_transition
-from character_name_ocr import clean_name_crop, job_region, name_region, name_text, second_look
+from exp_tracker.name_ocr import clean_name_crop, job_region, name_region, name_text, second_look
 
 
 # Numeric changes another character could explain; the rest stay ordinary EXP-validity questions.

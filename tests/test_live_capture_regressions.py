@@ -35,8 +35,8 @@ def cases():
 def readers():
     if not OCR.is_file():pytest.skip('Private OCR environment absent (msxp install)')
     sys.path.insert(0,str(ROOT/'tools'))
-    from resident_tesseract import TesseractPool,worker_command
-    from shadow_capture import ResidentNeural
+    from exp_tracker.tesseract_worker import TesseractPool,worker_command
+    from exp_tracker.capture import ResidentNeural
     pool=TesseractPool(worker_command(),1);resident=ResidentNeural()
     try:
         pool.check(layout=True)
@@ -48,12 +48,12 @@ def readers():
 
 @pytest.mark.parametrize('case',cases())
 def test_saved_stream_recognition_and_rejection(readers,case):
-    from character_identity import IdentityCapture
+    from exp_tracker.capture_identity import IdentityCapture
     from exp_tracker.character_automation import name_evidence
-    from exp_tracker.shadow_grammar import interpret_exp
+    from exp_tracker.exp_grammar import interpret_exp
     from exp_tracker.video import Frame,Source
     from restore_test_data import inside
-    from shadow_capture import capture_attempt
+    from exp_tracker.capture import capture_attempt
     path=inside(ROOT,case['path'])
     if not path.is_file():pytest.skip('Private frame absent (msxp test-data)')
     with Image.open(path) as image:
@@ -81,7 +81,7 @@ def test_saved_stream_recognition_and_rejection(readers,case):
         parsed=interpret_exp(neural.get('text'),source_complete=neural.get('source_complete'))
         kind='full_exp' if expected.get('exp') is not None else 'percentage'
         if expected.get('public_eligible'):
-            from exp_tracker.shadow_view import observation
+            from exp_tracker.diagnostic_log import observation
             from exp_tracker.diagnostic_evidence import project
             from exp_tracker.diagnostic_progress import percentage_point
             from exp_tracker.diagnostic_percentage import review

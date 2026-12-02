@@ -9,8 +9,8 @@ from exp_tracker.diagnostic_geometry import overlapping_hud_gap
 from exp_tracker.exp_requirements import requirement
 from exp_tracker.pace_intervals import collect,exp_interval
 from exp_tracker.product import reading,player,tracked_statistics
-from exp_tracker.shadow_grammar import interpret_exp
-from exp_tracker.shadow_view import observation
+from exp_tracker.exp_grammar import interpret_exp
+from exp_tracker.diagnostic_log import observation
 from exp_tracker.publisher import board as listed
 from tests.test_endpoint_pace import point,missing,snapshot
 from tests.test_exp_level_inference import display

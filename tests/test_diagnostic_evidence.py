@@ -10,7 +10,7 @@ from tests.test_diagnostic_progress import row,NOW
 
 
 def neural(index, text='713,015[45.13%]', level=65, score=.96, visual=63, **changes):
-    from exp_tracker.shadow_grammar import interpret_exp
+    from exp_tracker.exp_grammar import interpret_exp
     parsed=interpret_exp(text)
     full=parsed['strict_full']
     return row(index, raw_text=text, candidate={k:full[k] for k in ('exp','percentage')} if full else None,

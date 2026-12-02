@@ -7,7 +7,7 @@ import pytest
 from exp_tracker.diagnostic_evidence import project
 from exp_tracker.diagnostic_progress import percentage_point,progress
 from exp_tracker.product import refresh,window_comparisons
-from exp_tracker.shadow_grammar import interpret_exp
+from exp_tracker.exp_grammar import interpret_exp
 from tests.test_diagnostic_evidence import neural
 from tests.test_diagnostic_progress import NOW
 from tests.test_hud_resilience import at,present

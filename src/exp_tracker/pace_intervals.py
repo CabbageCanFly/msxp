@@ -10,7 +10,7 @@ from .diagnostic_evidence import consistency,full_reading,supported_exp,CONTEXT_
 from .diagnostic_percentage import boundary,LARGE_CHANGE_BP
 from .diagnostic_progress import percentage_point,rational,elapsed_seconds
 from .exp_requirements import requirement
-from .shadow_grammar import interpret_exp
+from .exp_grammar import interpret_exp
 
 POLICY='endpoint_pace_v3'
 RECOVERY_POLICY='conditional_percent_v1'

@@ -59,7 +59,7 @@ def test_arithmetically_valid_large_gain_is_not_capped_as_a_bad_rate():
 
 
 def test_real_percentage_only_hud_above_one_million_survives_unreadable_gaps():
-    from exp_tracker.shadow_types import parse_percentage_only
+    from exp_tracker.diagnostic_types import parse_percentage_only
     rows=[point(1,0,1486988,'38.00',level=82),missing(2,20),missing(3,40),
         point(4,60,1494814,'38.20',level=82),missing(5,80),point(6,100,1498728,'38.30',level=82)]
     for r in rows:

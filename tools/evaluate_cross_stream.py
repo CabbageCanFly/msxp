@@ -139,7 +139,7 @@ def provisional_metrics(result, expected, levels):
 
 
 def evaluate(args):
-    from adaptive_hud import locate, level_reading
+    from exp_tracker.hud_locator import locate, level_reading
     from exp_digits import load_bank, recognize, bank_source
     import grayscale_digits
     from level_digits import load_profile, read_level

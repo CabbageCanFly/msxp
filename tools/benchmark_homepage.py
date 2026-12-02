@@ -22,7 +22,7 @@ from urllib.request import urlopen
 
 import psutil
 
-from shadow_capture import private_path
+from exp_tracker.capture import private_path
 from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.exp_requirements import requirement
 from exp_tracker.server import create_server

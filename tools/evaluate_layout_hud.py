@@ -23,9 +23,9 @@ def initialize(python):
     from PIL import Image
     import pytesseract
     from exp_tracker.recognition import configure_tesseract,ocr_engine
-    from layout_first_hud import LayoutEngine
-    from resident_tesseract import NativeTesseract,installation,as_data
-    from shadow_capture import ResidentNeural,neural_line
+    from exp_tracker.hud_layout import LayoutEngine
+    from exp_tracker.tesseract_worker import NativeTesseract,installation,as_data
+    from exp_tracker.capture import ResidentNeural,neural_line
     configure_tesseract();info=installation(pytesseract.pytesseract.tesseract_cmd)
     native_identity=dict(version=info['cli_version'],model_sha256=info['model_sha256'])
     engines=[LayoutEngine(info),LayoutEngine(info)];crop_engine=NativeTesseract(info)
@@ -44,8 +44,8 @@ def cpu_time():
 def measure(task):
     from PIL import Image
     from exp_tracker.video import Frame
-    from layout_first_hud import LayoutLocator
-    from shadow_capture import analyze,neural_line
+    from exp_tracker.hud_layout import LayoutLocator
+    from exp_tracker.capture import analyze,neural_line
     index,path=task
     with Image.open(path) as source:
         if source.width*source.height>4096*2160:raise ValueError('Frame exceeds pixel limit')

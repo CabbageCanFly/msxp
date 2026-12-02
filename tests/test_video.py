@@ -244,6 +244,6 @@ def test_snapshot_decoder_is_killed_without_waiting_for_graceful_output(monkeypa
 @pytest.mark.parametrize("enabled", [True, False])
 def test_roster_1440p_setting_reaches_the_capture_arguments(tmp_path, enabled):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-    multi = importlib.import_module("multi_alpha")
+    multi = importlib.import_module("exp_tracker.coordinator")
     row = dict(channel="example", source="twitch", capture_1440p=enabled)
     assert multi.options(row, tmp_path / "db", tmp_path / "capture.jsonl").capture_1440p is enabled

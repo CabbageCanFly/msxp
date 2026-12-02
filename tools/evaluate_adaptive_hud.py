@@ -17,7 +17,7 @@ import subprocess
 
 from PIL import Image, ImageChops
 
-from adaptive_hud import inspect, load_bank
+from exp_tracker.hud_locator import inspect, load_bank
 from exp_tracker.models import Region
 from exp_tracker.parsing import parse_exp, parse_level
 
@@ -91,7 +91,7 @@ def main(argv=None):
     data=json.loads(args.manifest.read_text(encoding='utf-8'))
     video=args.manifest.parent/data['video']
     bank=load_bank(args.bank)
-    inputs=[Path(__file__).with_name('adaptive_hud.py'),args.manifest,args.bank]
+    inputs=[Path(__file__).with_name('hud_locator.py'),args.manifest,args.bank]
     inputs.extend(args.bank.parent/row['path'] for row in json.loads(args.bank.read_text())['profiles'])
     hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
     records=[]

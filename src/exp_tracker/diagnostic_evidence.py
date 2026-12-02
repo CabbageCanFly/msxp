@@ -9,7 +9,7 @@ import math
 
 from .exp_consistency import MODES, assess, infer_indexed, requirement_index
 from .exp_requirements import community_table, requirement
-from .shadow_grammar import interpret_exp
+from .exp_grammar import interpret_exp
 
 POLICY = 'experimental_level_v8'
 EXP_DERIVED_POLICY = 'exp_derived_level_v4'

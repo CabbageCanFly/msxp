@@ -8,7 +8,7 @@ import re
 import threading
 
 from .exp_requirements import requirement
-from .shadow_grammar import interpret_exp,GROUPED
+from .exp_grammar import interpret_exp,GROUPED
 from .diagnostic_evidence import project,consistency,full_reading
 from .diagnostic_percentage import review,boundary,CONFIRM_SECONDS
 

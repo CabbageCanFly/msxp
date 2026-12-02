@@ -7,7 +7,7 @@ import pytest
 from tests.test_recent_windows import history,windows
 from tests.test_product import tracking,append,get,NOW
 from exp_tracker.product import refresh
-from exp_tracker.shadow_types import parse_percentage_only
+from exp_tracker.diagnostic_types import parse_percentage_only
 
 
 def observed(rows,minutes='5',now=None):

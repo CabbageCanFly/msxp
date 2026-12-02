@@ -50,7 +50,7 @@ def test_realistic_replay_restart_idempotence_and_trust_separation(configured, t
     only.update(candidate=None, neural=dict(text='[70.51%]'), diagnostic_type='percentage_only',
                 percentage_only_candidate=dict(percentage_bp=7051, percentage='70.51', trusted=False))
     # Use the parser's actual representation, not a competing percentage model.
-    from exp_tracker.shadow_types import parse_percentage_only
+    from exp_tracker.diagnostic_types import parse_percentage_only
     only['percentage_only_candidate'] = parse_percentage_only('[70.51%]')
     log = write_log(tmp_path, monkeypatch, [CONFIG, attempt(), failed, only, SUMMARY])
     original = log.read_bytes()
@@ -223,7 +223,7 @@ def test_snapshot_concurrent_with_writer_and_private_fields_are_not_exposed(conf
 
 def test_capture_cli_persists_same_jsonl_and_refuses_reassignment(configured, tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(__import__('pathlib').Path('tools').resolve()))
-    shadow = importlib.import_module('shadow_capture')
+    shadow = importlib.import_module('exp_tracker.capture')
     monkeypatch.setattr(shadow, 'ROOT', tmp_path)
     monkeypatch.setattr(shadow.shutil, 'which', lambda _: 'ffmpeg')
     table = tmp_path / 'table.json'
@@ -260,7 +260,7 @@ def test_replay_cli_and_incomplete_input_do_not_modify_evidence(configured, tmp_
 
 def test_capture_binding_change_stops_persistence_but_keeps_jsonl_evidence(configured, tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(__import__('pathlib').Path('tools').resolve()))
-    shadow = importlib.import_module('shadow_capture')
+    shadow = importlib.import_module('exp_tracker.capture')
     monkeypatch.setattr(shadow, 'ROOT', tmp_path)
     monkeypatch.setattr(shadow.shutil, 'which', lambda _: 'ffmpeg')
     table = tmp_path / 'requirements.json'
@@ -373,7 +373,7 @@ def test_directory_cache_keeps_newer_values_and_recomputes_age_without_loading_h
 
 def test_decoded_attempts_match_a_fresh_decode_and_are_never_shared(monkeypatch):
     import exp_tracker.diagnostics as module
-    from exp_tracker.shadow_view import observation
+    from exp_tracker.diagnostic_log import observation
     monkeypatch.setattr(module,'DECODED',module.OrderedDict());monkeypatch.setattr(module,'DECODED_STATE',dict(bytes=0))
     payload=json.dumps(dict(attempted_at='2026-11-16T12:00:00+00:00',received_at='2026-11-16T12:00:01+00:00',status='diagnostic_full_exp',
         candidate=[123456,'45.67'],reasons=['ok'],visual_level=54,neural=dict(text='EXP 123456 [45.67%]'),

@@ -15,7 +15,7 @@ import threading
 import time
 import uuid
 
-import shadow_capture as shadow
+from exp_tracker import capture as shadow
 from exp_tracker.diagnostic_evidence import CONFIRM_GAP_SECONDS
 from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.metrics import ResourceMonitor
@@ -436,7 +436,7 @@ def main(argv=None):
                     print('Streamlink preloading unavailable; using ordinary CLI startup.',file=sys.stderr,flush=True)
                 else:print('Preloaded Streamlink: fresh CLI children via Linux forkserver.',flush=True)
             if args.resident_tesseract:
-                from resident_tesseract import TesseractPool, worker_command
+                from exp_tracker.tesseract_worker import TesseractPool, worker_command
                 preflight=TesseractPool(worker_command(),1)
                 try:engine=preflight.check(layout=args.layout_first_hud)
                 finally:preflight.close()
@@ -490,7 +490,7 @@ def main(argv=None):
                 with closing(ResourceMonitor(sample_interval=1, scope=f'multi-alpha coordinator, HTTP and {args.workers}-worker capture/OCR children')) as monitor, Store(database,allow_migration=trial is None and not existing_mode and not db_mode) as store:
                     resident = shadow.ResidentNeural() if args.resident_neural or args.character_names or existing or db_mode else None
                     tesseract = TesseractPool(worker_command(),native['workers']) if native else None
-                    from capture_run_writer import RunWriter
+                    from exp_tracker.run_writer import RunWriter
                     writer=RunWriter(store,database,directory,monitor,httpd.active_run_ids,args,native=native,streamlink=streamlink)
                     try:
                         for lane, binding in zip(lanes, streams):
@@ -516,12 +516,12 @@ def main(argv=None):
                             if args.hud_cache_seconds:  # Per channel; survives rotation, not restarts.
                                 lane['options']['hud_cache']=shadow.CachedLocator(args.hud_cache_seconds)
                             if lane['args'].character_names:  # Per channel; survives rotation, not restarts.
-                                from character_identity import IdentityCapture
+                                from exp_tracker.capture_identity import IdentityCapture
                                 lane['options']['identity']=IdentityCapture(lane['channel'],confirmed=lane['character'],
                                     **({'confirmation_source':'persisted_selection','known':writer.saved_names(lane['channel'])} if lane['args'].automatic_characters else {}))
                         for lane in lanes:lane_options(lane)
                         if db_mode:
-                            from db_roster_runtime import Reconciler
+                            from exp_tracker.roster_runtime import Reconciler
                             def start_dynamic(lane):
                                 with store._transaction():
                                     s=store._channel(lane['channel']);cid=s['selected_character_id']

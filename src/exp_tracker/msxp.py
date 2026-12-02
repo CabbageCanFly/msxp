@@ -160,7 +160,7 @@ def ocr_works():
     """Runs the live tracker's RapidOCR worker once: a damaged environment can still have its python.exe."""
     if not OCR.is_file():return False
     try:
-        output = subprocess.run([str(OCR), str(ROOT / 'tools/shadow_rapidocr.py')], input=BLANK_PNG, capture_output=True, timeout=120)
+        output = subprocess.run([str(OCR), str(ROOT / 'src/exp_tracker/neural_worker.py')], input=BLANK_PNG, capture_output=True, timeout=120)
         return output.returncode == 0 and 'text' in json.loads(output.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):return False
 
@@ -184,7 +184,7 @@ def build(name, args, s, extra=()):
     command, opens = {
         'demo': ([py, 'tools/preview_pages.py', '--demo', '--live', '--port', port], True),
         'admin': ([py, '-m', 'exp_tracker.admin_server', '--db', db, '--port', port], True),
-        'tracker': ([py, 'tools/multi_alpha.py', '--db-roster', db, '--port', port, '--continuous',
+        'tracker': ([py, '-m', 'exp_tracker.coordinator', '--db-roster', db, '--port', port, '--continuous',
                      '--workers', str(getattr(args, 'workers', None) or s['MSXP_WORKERS']), '--ocr-python', str(OCR),
                      *({'1':['--preload-streamlink'],'0':['--no-preload-streamlink']}.get(s['MSXP_PRELOAD_STREAMLINK'],[])), *twitch], True),
         'api': ([py, '-m', 'exp_tracker.server', '--db', db, '--port', port, '--public-only', *twitch], True),

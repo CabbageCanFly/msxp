@@ -37,7 +37,7 @@ def coverage(rows, available, interval=15):
 
 def localize(manifest, output):
     from PIL import Image
-    from adaptive_hud import locate, level_reading
+    from exp_tracker.hud_locator import locate, level_reading
     from evaluate_cross_stream import target_category
     from exp_tracker.metrics import ResourceMonitor
     data=json.loads(manifest.read_text(encoding='utf-8'))

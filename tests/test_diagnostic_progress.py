@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from exp_tracker.diagnostic_progress import progress
-from exp_tracker.shadow_types import parse_percentage_only
+from exp_tracker.diagnostic_types import parse_percentage_only
 
 NOW = datetime(2026,1,1,tzinfo=timezone.utc)
 

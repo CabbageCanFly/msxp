@@ -2,7 +2,7 @@
 independently read level must accept the pair, as for an ungrouped opener."""
 import pytest
 from exp_tracker.product import reading
-from exp_tracker.shadow_grammar import interpret_exp
+from exp_tracker.exp_grammar import interpret_exp
 from tests.test_endpoint_pace import point, snapshot
 
 

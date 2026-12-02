@@ -67,7 +67,7 @@ def test_mixed_window_subtracts_level_exp_coordinates():
 
 
 def test_percentage_endpoints_use_rounded_level_coordinates():
-    from exp_tracker.shadow_types import parse_percentage_only
+    from exp_tracker.diagnostic_types import parse_percentage_only
     rows=levels()
     for r in rows:
         text=f'[{r["candidate"]["percentage"]}%]'
@@ -99,7 +99,7 @@ def test_level_up_rate_and_eta_include_known_transition_gain():
 
 
 def test_mixed_numeric_percentage_window_uses_one_endpoint_pair():
-    from exp_tracker.shadow_types import parse_percentage_only
+    from exp_tracker.diagnostic_types import parse_percentage_only
     rows=levels();last=rows[-1];last.update(candidate=None,raw_text='[0.05%]',percentage_only_candidate=parse_percentage_only('[0.05%]'))
     snap=snapshot(rows,80);w=recent_windows(snap,None,now=NOW+timedelta(seconds=80))['5']
     expected=requirement(67)['to_next']-1757100+(5*requirement(68)['to_next']+5000)//10000
@@ -255,7 +255,7 @@ def test_same_level_rotation_stays_connected_but_level_reset_never_becomes_negat
 
 
 def test_percentage_only_window_crosses_89_to_90_with_updated_requirement():
-    from exp_tracker.shadow_types import parse_percentage_only
+    from exp_tracker.diagnostic_types import parse_percentage_only
     rows = [point(1, 0, 0, '99.90', level=89),
             point(2, 20, 0, '99.95', level=89),
             point(3, 40, 0, '0.10', level=90),

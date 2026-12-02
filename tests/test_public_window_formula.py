@@ -29,7 +29,7 @@ def test_numeric_endpoints_ignore_acquisition_and_process_metadata(change):
 
 
 def percentage(index,seconds,bp,level=69,**change):
-    from exp_tracker.shadow_types import parse_percentage_only
+    from exp_tracker.diagnostic_types import parse_percentage_only
     r=point(index,seconds,0,f'{bp//100}.{bp%100:02}',level=level,**change)
     r.update(candidate=None,raw_text=f'[{bp//100}.{bp%100:02}%]',status='diagnostic_percentage_only')
     r['percentage_only_candidate']=parse_percentage_only(r['raw_text'])

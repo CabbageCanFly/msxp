@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from exp_tracker.shadow_grammar import MAX_EDITS, propose_full_exp
+from exp_tracker.exp_grammar import MAX_EDITS, propose_full_exp
 
 
 @pytest.mark.parametrize('raw,expected,edits', [

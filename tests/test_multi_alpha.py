@@ -23,7 +23,7 @@ def multi(tmp_path,monkeypatch):
     monkeypatch.setattr(twitch_auth,'AppTokens',lambda **kwargs:tokens(
         **{**kwargs,'environ':{},'env_file':tmp_path/'no-twitch.env'}))
     monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    module=importlib.import_module('multi_alpha')
+    module=importlib.import_module('exp_tracker.coordinator')
     monkeypatch.setattr(module.shadow,'ROOT',tmp_path)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(module,'configure_tesseract',lambda:None)
@@ -122,7 +122,7 @@ def test_capture_failures_do_not_starve_other_lane_and_no_overlap(multi,monkeypa
 
 def test_due_time_skips_backlog_and_never_replays_old_frames(multi):
     module,_,_,_,_=multi
-    original=importlib.import_module('multi_alpha').schedule
+    original=importlib.import_module('exp_tracker.coordinator').schedule
     # Fixture scheduler wraps the original with a virtual clock.
     lanes=[dict(channel=c,args=SimpleNamespace(count=2,interval=15,start=100),source=Source('file','unused')) for c in ('alpha','beta')]
     seeks=[]

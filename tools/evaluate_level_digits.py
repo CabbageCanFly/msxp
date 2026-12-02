@@ -44,10 +44,10 @@ def main(argv=None):
     profile=load_profile(args.profile) if args.profile else None
     if args.profile:files.append(args.profile)
     if args.engine=='tesseract':
-        from adaptive_hud import level_reading
+        from exp_tracker.hud_locator import level_reading
         from exp_tracker.recognition import configure_tesseract
         configure_tesseract()
-        files.append(Path(__file__).with_name('adaptive_hud.py'))
+        files.append(Path(__file__).with_name('hud_locator.py'))
     prepared=[]
     if args.adaptive_results:
         from evaluate_adaptive_hud import frame_at

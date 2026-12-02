@@ -18,7 +18,7 @@ from tests.test_product import tracking, NOW, get  # noqa: F401 (pytest fixture)
 @pytest.fixture
 def modules(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/'tools'))
-    return importlib.import_module('adaptive_hud'),importlib.import_module('shadow_capture')
+    return importlib.import_module('exp_tracker.hud_locator'),importlib.import_module('exp_tracker.capture')
 
 
 def frame(index=1):

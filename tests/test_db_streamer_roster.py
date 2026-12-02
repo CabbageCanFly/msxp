@@ -463,7 +463,7 @@ def test_database_mode_uses_real_frame_identity_pipeline_without_a_known_name(co
 
 def test_reconcile_drains_inflight_settings_and_coalesces_pause_resume(managed):
     from types import SimpleNamespace
-    from db_roster_runtime import Reconciler
+    from exp_tracker.roster_runtime import Reconciler
     path=managed[3];lanes=[];opened=[];closed=[]
     def build(row):return dict(channel=row['channel'],args=SimpleNamespace(interval=row['interval']))
     def start(lane):lane['run_id']=f"{lane['channel']}:{lane['roster_revision']}";opened.append(lane['run_id'])

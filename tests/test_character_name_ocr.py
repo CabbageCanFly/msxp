@@ -10,9 +10,7 @@ import pytest
 
 TOOLS = Path(__file__).parents[1] / 'tools'
 sys.path.insert(0, str(TOOLS))
-SPEC = importlib.util.spec_from_file_location('character_name_ocr', TOOLS / 'character_name_ocr.py')
-names = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(names)
+import evaluate_character_names as names
 
 
 def attempt(text, score=.95):

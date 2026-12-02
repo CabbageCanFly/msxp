@@ -15,7 +15,7 @@ from .manual import active
 from .models import PLACEHOLDER_CHARACTER, same_character_name, split_w
 from .name_glyphs import validated as glyph_name, MIN_SCORE as GLYPH_MIN_SCORE
 from .parsing import parse_level
-from .shadow_view import observation
+from .diagnostic_log import observation
 from .store import utc
 
 MAX_AUTOMATIC_CHARACTERS = 16

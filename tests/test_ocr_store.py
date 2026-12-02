@@ -122,7 +122,7 @@ def test_real_capture_cli_profile_ocr_sqlite_on_lossless_saved_video(saved, tmp_
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         pytest.skip("Optional real FFmpeg integration")
-    from exp_tracker.capture import main
+    from exp_tracker.profile_capture import main
     records, crops, profile_path = saved
     frame, _ = restore_frame(records[0], crops)
     image_path, video_path = tmp_path / "private-hud.png", tmp_path / "private-hud.mkv"

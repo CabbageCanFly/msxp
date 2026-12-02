@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import stat
 
-from .shadow_types import parse_percentage_only, partial_percentage
+from .diagnostic_types import parse_percentage_only, partial_percentage
 from .diagnostic_geometry import suspect_crop,overlapping_hud_gap
 
 MAX_BYTES = 512 * 1024
@@ -146,7 +146,7 @@ def observation(row):
                 fresh_at_capture=row.get('current') is True, trusted=False)
 
 
-class ShadowLog:
+class DiagnosticLog:
     def __init__(self, path):
         self.root = Path.cwd().resolve()
         self.path = Path(path).absolute()

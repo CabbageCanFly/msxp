@@ -12,15 +12,15 @@ from PIL import Image
 import pytest
 
 from exp_tracker.models import Region
-from exp_tracker.shadow_view import observation
+from exp_tracker.diagnostic_log import observation
 from exp_tracker.video import CaptureError, Frame
 
 
 @pytest.fixture
 def modules(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/'tools'))
-    return (importlib.import_module('shadow_neural'),importlib.import_module('shadow_rapidocr'),
-            importlib.import_module('shadow_capture'))
+    return (importlib.import_module('exp_tracker.ocr_protocol'),importlib.import_module('exp_tracker.neural_worker'),
+            importlib.import_module('exp_tracker.capture'))
 
 
 def level(protocol,text='51'):
@@ -44,9 +44,11 @@ def test_pair_transport_exact_source_pixels_and_missing_level(modules):
 
 def test_worker_imports_checkout_code_without_an_installed_tracker():
     tools=Path(__file__).resolve().parents[1]/'tools'
-    code="import sys;sys.path.insert(0,sys.argv[1]);import shadow_rapidocr;from exp_tracker import shadow_grammar;print(shadow_grammar.__file__)"
-    result=subprocess.run([sys.executable,'-I','-c',code,str(tools)],capture_output=True,text=True,check=True)
-    assert str(tools.parent/'src'/'exp_tracker'/'shadow_grammar.py') in result.stdout
+    worker=tools.parent/'src/exp_tracker/neural_worker.py'
+    code="import runpy,sys;runpy.run_path(sys.argv[1]);from exp_tracker import exp_grammar;print(exp_grammar.__file__)"
+    result=subprocess.run([sys.executable,'-I','-c',code,str(worker)],capture_output=True,text=True,check=True)
+    assert str(tools.parent/'src'/'exp_tracker'/'exp_grammar.py') in result.stdout
+
 
 
 @pytest.mark.parametrize('retry,score,accepted',[

@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-from exp_tracker.capture import main
-from exp_tracker import capture
+from exp_tracker.profile_capture import main
+from exp_tracker import profile_capture as capture
 from exp_tracker.video import CaptureError
 from exp_tracker.video import Source, VideoSession
 
@@ -60,7 +60,7 @@ def test_missing_video_does_not_hang():
 @pytest.mark.ocr
 def test_video_to_ocr_reports_missing_hud(generated_video):
     pytest.importorskip("psutil")
-    result = subprocess.run([sys.executable, "-m", "exp_tracker.capture", "--file", str(generated_video),
+    result = subprocess.run([sys.executable, "-m", "exp_tracker.profile_capture", "--file", str(generated_video),
                              "--count", "1", "--timeout", "5"], capture_output=True, text=True, timeout=15)
     records = [json.loads(line) for line in result.stdout.splitlines()]
     assert result.returncode == 0

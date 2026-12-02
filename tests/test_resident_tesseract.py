@@ -11,7 +11,7 @@ import pytest
 import pytesseract
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-import resident_tesseract as native  # noqa: E402
+from exp_tracker import tesseract_worker as native  # noqa: E402
 from exp_tracker import recognition  # noqa: E402
 from exp_tracker.video import CaptureError  # noqa: E402
 
@@ -185,7 +185,7 @@ def test_missing_native_library_fails_clearly_at_preflight(fake, monkeypatch):
 
 def test_engine_is_scoped_to_one_capture_attempt_and_its_thread(monkeypatch):
     monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    import shadow_capture as shadow
+    from exp_tracker import capture as shadow
     from types import SimpleNamespace
 
     class Pool:
@@ -271,7 +271,7 @@ def test_worker_tsv_matches_pytesseract_and_settings_do_not_leak(real):
 @pytest.mark.parametrize('rows', [[60], [60, 470]], ids=['one_hud', 'two_huds'])
 def test_hud_localization_and_level_reading_are_identical_through_the_pool(real, rows, monkeypatch):
     monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    import adaptive_hud as hud
+    from exp_tracker import hud_locator as hud
     pool, _ = real
     image = hud_frame(rows)
     def read():

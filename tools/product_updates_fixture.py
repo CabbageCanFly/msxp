@@ -17,9 +17,9 @@ from exp_tracker.server import create_server
 
 def log_trial(database,port,path,*,commands=None):
     """Step forward through one saved log; future rows never enter the preview DB."""
-    from exp_tracker.shadow_view import ShadowLog,MAX_LINE
+    from exp_tracker.diagnostic_log import DiagnosticLog,MAX_LINE
     from exp_tracker.diagnostics import MAX_REPLAY_BYTES
-    path=ShadowLog(path).validate_path()
+    path=DiagnosticLog(path).validate_path()
     with path.open('rb') as handle:payload=handle.read(MAX_REPLAY_BYTES+1)
     lines=payload.splitlines()
     if len(payload)>MAX_REPLAY_BYTES or not payload.endswith(b'\n') or not 3<=len(lines)<=62 or any(len(s)>MAX_LINE for s in lines):

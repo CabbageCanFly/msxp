@@ -8,7 +8,7 @@ from exp_tracker.diagnostic_evidence import full_reading,project
 from exp_tracker.exp_requirements import requirement
 from exp_tracker.parsing import parse_exp
 from exp_tracker.product import history,responsive_pace
-from exp_tracker.shadow_grammar import interpret_exp
+from exp_tracker.exp_grammar import interpret_exp
 from tests.test_endpoint_pace import point,snapshot
 from tests.test_exp_level_inference import display
 from tests.test_exp_level_product import attempt

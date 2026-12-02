@@ -8,7 +8,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 
-import multi_alpha as multi
+from exp_tracker import coordinator as multi
 from exp_tracker.store import Store
 
 

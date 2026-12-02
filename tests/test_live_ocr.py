@@ -74,7 +74,7 @@ def test_real_glyphs_with_padding_and_integer_resampling(dataset, scale):
 @pytest.mark.parametrize("index", range(17))
 def test_saved_green_trial_preserves_recorded_outcomes(index):
     from PIL import Image
-    from exp_tracker.capture import _guard_unverified_exp
+    from exp_tracker.trust import guard_unverified_exp as _guard_unverified_exp
     from exp_tracker.models import Region
     require_live_crops()
     trial = "green-test-20261015-215403"

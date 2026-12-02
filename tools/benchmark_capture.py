@@ -136,7 +136,7 @@ def main():
             for mode in modes:
                 label = f"{mode}-{interval:g}" + ("-full" if args.full_decode else "")
                 output = args.directory / f"{label}.jsonl"
-                command = [sys.executable, "-m", "exp_tracker.capture",
+                command = [sys.executable, "-m", "exp_tracker.profile_capture",
                            *(["--channel", args.channel, "--quality", args.quality] if args.channel else ["--hls", source.url]),
                            "--mode", mode, "--interval", str(interval), "--count", str(args.count),
                            "--config", str(args.config if args.channel else args.directory / "config.json"),

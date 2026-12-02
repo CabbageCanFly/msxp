@@ -36,7 +36,7 @@ def frames():
 def live():
     if not OCR.is_file():pytest.skip('Private OCR environment absent (msxp install)')
     sys.path.insert(0, str(ROOT / 'tools'))
-    import shadow_capture
+    from exp_tracker import capture as shadow_capture
     table = json.loads((ROOT / 'src/exp_tracker/data/community-exp-v2.json').read_text(encoding='utf-8'))
     return shadow_capture, {int(level): value for level, value in table['to_next'].items()}
 
