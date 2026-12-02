@@ -90,7 +90,7 @@ def name_evidence(record):
             or value.get('received_at') != record.get('received_at')
             or record.get('character_name', {}).get('suggestion', {}).get('latest_status') in ('duplicate_frame','out_of_order')
             or not isinstance(name, str) or same_character_name(name, PLACEHOLDER_CHARACTER) or not name.isascii() or not name.isalnum()
-            or not name[0:1].isalpha() or not 2 <= len(name) <= 12
+            or not 2 <= len(name) <= 12
             or type(score) not in (int, float) or not math.isfinite(score)
             or not (GLYPH_MIN_SCORE if refined else NEURAL_SEED_SCORE) <= score <= 1
             or provenance.get('layout_count') != 1 or provenance.get('search') != 'full_frame'

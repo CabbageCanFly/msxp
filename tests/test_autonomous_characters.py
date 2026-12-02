@@ -170,6 +170,11 @@ def test_level_up_unreadability_and_same_level_death_loss(auto):
     assert auto[1].db.execute('SELECT level FROM character_level_guard').fetchone()[0]==31
 
 
+def test_name_starting_with_a_digit_switches(auto):
+    rows=sequence(auto,['Alpha','Alpha','420Rogue','420Rogue'])
+    assert [r['switched'] for r in rows]==[False,False,False,True] and rows[3]['name']=='420Rogue'
+
+
 def test_rollback_and_idempotent_switch_receipt(auto):
     _,store,policy=auto
     sequence(auto,['Alpha','Alpha','Beta'])

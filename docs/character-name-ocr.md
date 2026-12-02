@@ -306,8 +306,8 @@ There were no new network captures. No wider footage scan or OCR scale sweep.
 Manually reviewed own-name readability is **15/15**. Automatic localization yields
 the correct own-name region on **12/15**, no region on three positives, and none on
 the four negatives. Recognition compares case-sensitive whole strings, ignoring
-outer whitespace only. Candidate syntax is conservatively 2–12 Latin letters/digits,
-starting with a letter, and engine score at least .5. Scores are uncalibrated.
+outer whitespace only. Candidate syntax is 2–12 Latin letters/digits (a leading
+digit is allowed), and engine score at least .5. Scores are uncalibrated.
 
 | Input / engine | Exact raw name / 15 | Exact candidate / 15 | Wrong candidate | Positive abstentions |
 | --- | ---: | ---: | ---: | ---: |
@@ -863,7 +863,7 @@ remain separate characters. There is no global character registry or name-based 
   name, different canonical full-frame pixel hashes, increasing receipt timestamps
   and at most 120 seconds between them. Each needs one full-scan HUD, a current
   frame, a single raw name line matching the parsed ASCII name (2–12 alphanumeric
-  characters, first a letter) and finite RapidOCR score **at least .90**. Stale,
+  characters, a leading digit allowed) and finite RapidOCR score **at least .90**. Stale,
   duplicate, out-of-order, low-confidence and multiple-HUD evidence cannot confirm.
 - The first different name is held under the old immutable run. The second selects
   an existing matching character or creates one, ends the old session, starts a new

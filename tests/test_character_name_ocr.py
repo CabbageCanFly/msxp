@@ -24,13 +24,14 @@ def frame(text='PlayerOne', digest='one', ownership='status_panel_candidate', la
                 candidates=[names.candidate(dict(box=[0, 0, 80, 15], ownership=ownership), [attempt(text)])])
 
 
-@pytest.mark.parametrize('text', ['A', 'Some Name', 'Player!', 'Player |', '123456', 'a' * 13, '玩家', None])
+@pytest.mark.parametrize('text', ['A', 'Some Name', 'Player!', 'Player |', 'a' * 13, '玩家', None])
 def test_rejects_uncertain_or_unsupported_name_strings(text):
     assert names.name_text(text) is None
 
 
 def test_preserves_case_digits_and_conflicts_without_spelling_repair():
     assert names.name_text('  Player1  ') == 'Player1'
+    assert names.name_text('420Player') == '420Player' and names.name_text('123456') == '123456'
     item = names.candidate(dict(box=[0, 0, 80, 15], ownership='unverified_region'),
                            [attempt('Player1'), attempt('PIayer1')])
     assert item['status'] == 'ambiguous'
