@@ -41,17 +41,24 @@ def create(path):
 
 def entry(store, channel):
     if store.schema_version<11:return None
-    r=store.db.execute('''SELECT c.*,s.login AS channel,s.selected_character_id FROM streamer_capture c
-        JOIN streamers s ON s.id=c.streamer_id WHERE s.login=?''',(channel,)).fetchone()
-    if not r:return None
-    return dict(channel=r['channel'],streamer_id=r['streamer_id'],origin=r['origin'],revision=r['revision'],
-        selected_character_id=r['selected_character_id'],
-        **{k:bool(r[k]) for k in FLAGS}, **{**DEFAULTS, **json.loads(r['settings_json'])})
+    row=store.db.execute(_ENTRY_QUERY+' WHERE s.login=?',(channel,)).fetchone()
+    return _entry(row) if row else None
+
+
+_ENTRY_QUERY = """SELECT c.*,s.login AS channel,s.selected_character_id FROM streamer_capture c
+    JOIN streamers s ON s.id=c.streamer_id"""
+
+
+def _entry(row):
+    return dict(channel=row['channel'],streamer_id=row['streamer_id'],origin=row['origin'],revision=row['revision'],
+        selected_character_id=row['selected_character_id'],
+        **{k:bool(row[k]) for k in FLAGS}, **{**DEFAULTS, **json.loads(row['settings_json'])})
 
 
 def entries(store):
     if not ready(store):raise ValueError('database roster is not initialized; preview and apply JSON bootstrap first')
-    return [entry(store,r[0]) for r in store.db.execute('SELECT s.login FROM streamer_capture c JOIN streamers s ON s.id=c.streamer_id ORDER BY s.login')]
+    return [_entry(row) for row in store.db.execute(_ENTRY_QUERY+' ORDER BY s.login')]
+
 
 
 def discovery_state(store, streamer):

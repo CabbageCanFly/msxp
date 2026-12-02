@@ -1211,3 +1211,18 @@ def test_pending_character_rejects_nonautomatic_ingest_manual_assertions_and_ren
         code,_,body=public_request((server,None),'/api/streams/newcaster/state')
         assert code==200 and b'PendingOCR' not in body
         assert json.loads(body)['selected_character']['label']=='\u2014'
+
+
+def test_roster_list_matches_individual_entries_with_one_join(tmp_path):
+    path=roster.create(tmp_path/'roster.sqlite3')
+    for channel in ('zulu','alpha','middle'):
+        change(path,channel,tracking_enabled=channel!='middle',interval=30)
+    with Store(path) as store:
+        expected=[roster.entry(store,channel) for channel in ('alpha','middle','zulu')]
+        queries=[]
+        store.db.set_trace_callback(queries.append)
+        try:
+            assert roster.entries(store)==expected
+        finally:
+            store.db.set_trace_callback(None)
+        assert len([sql for sql in queries if 'JOIN streamers' in sql])==1
