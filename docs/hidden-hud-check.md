@@ -2,8 +2,9 @@
 
 A cheap per-stream check that lets the tracker skip the expensive HUD search while a stream's
 screen clearly shows no Classic HUD (a browser, a "be right back" screen, a black frame).
-**Status: watch-only.** The check runs and is logged on every capture; skipping is off until
-the live log shows no misses.
+**Status: removed (2026-12-02).** The watch-only trial passed its own test, but skipping would
+have delayed some real HUDs for a saving of about 0.12 core, which the VPS does not need. The code
+was removed; this page keeps the measurements in case CPU gets tight. See [Live result](#live-result-2026-12-02).
 
 ## Why
 
@@ -27,7 +28,7 @@ back in the same place 836 of 838 times (the two moves were on one channel).
 
 ## How it works
 
-`exp_tracker/hud_presence.py`, Pillow only:
+`exp_tracker/hud_presence.py` (removed; see commit history), Pillow only:
 
 1. After a search finds exactly one HUD, save the grayscale pixels of its HP, MP, EXP and LV label
    tokens (4 px margin) and the frame size. The labels never change on screen; numbers, gauges and
@@ -82,14 +83,26 @@ scores and `present` on every capture of the playing channel, at 4–6 ms per ch
 Limits: these are mostly gameplay frames collected for other investigations, with few real
 covered screens, and no 720p or 1440p sources. The watch-only live log is the real test.
 
-## Rollout
+## Live result (2026-12-02)
 
-1. Watch-only (this change): deploy, then after about 24 hours count absent verdicts on
-   captures where the search found a HUD (`hud_presence.verdict = absent` with `found = 1`, not
-   counting the first capture after a move), the share of no-HUD captures that were absent, and
-   the check's time.
-2. If there are no misses, add `--skip-hidden-hud` to the tracker service and compare searches
-   skipped and tracker CPU with the day before.
+Watch-only on the VPS, all stored captures (about 35 hours, 2026-12-01 04:02 to 2026-12-02 15:35
+Toronto time, 67 streams, 82,736 captures):
 
-Rollback: remove `--skip-hidden-hud`. The watch-only check has no switch; it costs a few
-milliseconds per capture.
+| Verdict | Search found a HUD | Search found none |
+| --- | ---: | ---: |
+| present | 71,685 | 978 |
+| absent | **37** | 3,282 |
+| unsure | 10 | 264 |
+| no_snapshot | 77 | 6,128 |
+
+- All 37 absent verdicts with a found HUD came right after the HUD moved. Several streams switch
+  between two scene layouts, and the snapshot keeps only one spot.
+- With skipping, 10 of those 37 would have been skipped (the HUD moved while hidden) and found up
+  to four captures later. No EXP would be lost, but those readings would arrive late.
+- Only 31% of no-HUD captures were absent; most of the rest had no snapshot yet (after a restart, or
+  a stream that started covered).
+- Skipping would have saved 2,289 searches, 5.6% of worker time (about 0.12 core on average).
+  The check took 8.9 ms median, 31 ms p99.
+
+Decision: not worth the delays for that saving, so the check was removed. If it comes back,
+keep two snapshots per stream (for layout switchers) and persist them across restarts.
