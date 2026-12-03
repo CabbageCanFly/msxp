@@ -117,7 +117,7 @@ def apply(store, data):
         previous = store._manual_revision(channel, replaces)
         kind = data.get('kind', previous['kind'])
     session = data.get('session_id', 'auto')
-    if kind == 'point' and (not data.get('target_event_id') or data.get('target_kind') not in ('diagnostic', 'observation')):
+    if kind == 'point' and (not data.get('target_event_id') or data.get('target_kind') != 'diagnostic'):
         raise ValueError('a historical correction needs its original reading identity and type')
     return store.correct_manual(channel, data['event_id'], selected['id'],
         level=integer(data['level'], 'level') if 'level' in data else None,
@@ -144,14 +144,6 @@ def details(store, channel, cid, session=None):
             row.update(invalidation=event,original_level=original['level'],original=original,
                 presentation=dict(level=dict(value=original['level']),exp=original['current_exp'],
                     percentage=original['percentage'],evidence='invalidated_reading',timestamp=row['timestamp']))
-    for row in result['readings']:
-        if row['kind'] == 'observation' and row['presentation'] is None:
-            original = row['original']; bp = original['percentage_bp']
-            row['presentation'] = dict(level=dict(value=original['level']),
-                exp=str(original['current_exp']) if original['current_exp'] is not None else None,
-                percentage=f'{bp//100}.{bp%100:02}' if bp is not None else None,
-                evidence='trusted_sqlite_ocr' if original['outcome'] in ('accepted','baseline') else 'rejected_sqlite_ocr',
-                timestamp=row['timestamp'])
     result['corrections'] = store.manual_history(channel, character_id=selected['id'])
     result['renames'] = [dict(r) for r in store.db.execute(
         'SELECT * FROM character_renames WHERE character_id=? ORDER BY id DESC', (selected['id'],))] if store.schema_version >= 6 else []

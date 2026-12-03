@@ -39,7 +39,7 @@ def get(diagnostic,seconds=30):
 
 def test_percentage_only_drives_estimated_rates_and_eta_without_absolute_exp(tracking):
     _,store,d=tracking
-    before=store.state('alpha',as_of=NOW)
+    before=store.state('alpha')
     for i,pct in enumerate(('33.00','33.05','33.10'),1):append(d,i,f'[{pct}%]')
     result=get(d)
     assert result['reading']['exp'] is None and result['reading']['percentage']=='33.10'
@@ -50,7 +50,7 @@ def test_percentage_only_drives_estimated_rates_and_eta_without_absolute_exp(tra
     assert rates['eta']['seconds']['approximate']==pytest.approx(20070)
     assert rates['eta']['hypotheses']['nearest_half_up']['lower_seconds']['approximate']<20070
     assert rates['eta']['hypotheses']['truncation']['upper_seconds']['approximate']>20070
-    assert store.state('alpha',as_of=NOW)==before
+    assert store.state('alpha')==before
     assert not store.db.execute('SELECT 1 FROM observations').fetchone()
 
 
@@ -199,7 +199,7 @@ def test_quantization_ambiguity_prevents_eta_even_with_small_positive_change(tra
     assert result['estimates']['eta'] is None
 
 
-def test_product_http_reuses_sqlite_and_keeps_trusted_and_advanced_routes(tracking):
+def test_product_http_reuses_sqlite_and_keeps_advanced_routes(tracking):
     path,store,d=tracking
     append(d,1,'[33.00%]')
     with create_server(path,port=0,diagnostic_dashboard=True) as server:
@@ -212,8 +212,7 @@ def test_product_http_reuses_sqlite_and_keeps_trusted_and_advanced_routes(tracki
         assert request((server,None),'/api/players/alpha','POST')[0]==405
         assert request((server,None),'/api/players/missing')[0]==404
         assert request((server,None),'/api/players/bad!')[0]==400
-        assert request((server,None),'/api/streams/alpha/state')[0]==200
-        assert request((server,None),'/overlay/alpha')[0]==200
+        assert request((server,None),'/api/streams/alpha/state')[0]==request((server,None),'/overlay/alpha')[0]==404
         assert not store.db.execute('SELECT 1 FROM observations').fetchone()
 
 
@@ -251,7 +250,6 @@ def test_percentage_exp_estimate_is_separate_exact_bounded_and_does_not_replace_
         for x in (b['min'],b['max']):assert assess(65,x,'67.72',{65:1579913},mode)['status']=='consistent'
     assert e['hypotheses']['nearest_half_up']!=e['hypotheses']['truncate']
     assert store.db.execute('select payload_json from diagnostic_attempts').fetchone()[0]==before
-    assert store.state('alpha')['last_trusted'] is None
     assert not store.db.execute('select 1 from observations').fetchone()
     # Contradictory integer withheld; percentage estimate remains distinct.
     append(d,2,'2,458[67.72%]',candidate=[2458,67.72],status='diagnostic_pair',visual_level=65,

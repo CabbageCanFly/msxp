@@ -17,7 +17,6 @@ from exp_tracker.store import Store
 from tests.test_identity_coordinator import coordinator  # noqa: F401
 from tests.test_coordinator import multi  # noqa: F401
 from tests.test_identity_coordinator import SCHEDULE
-from tests.test_store import profile, reading  # noqa: F401
 
 AT = datetime.now(timezone.utc) - timedelta(hours=1)
 
@@ -389,9 +388,9 @@ def test_manual_correction_cannot_lower_current_floor_but_history_remains_editab
     assert store.db.execute('SELECT level FROM character_level_guard').fetchone()[0]==68
 
 
-def test_persisted_floor_also_guards_nonautomatic_writers(auto,profile):
+def test_persisted_floor_also_guards_nonautomatic_writers(auto):
     _,store,_=auto
-    rows=sequence(auto,['Alpha','Alpha'],levels=[67,67])
+    sequence(auto,['Alpha','Alpha'],levels=[67,67])
     d=Diagnostics(store)
     d.append('first',dict(type='summary',trusted=False,attempts=2,interrupted=False))
     plain=config('plain');plain.pop('automatic_characters')
@@ -399,10 +398,6 @@ def test_persisted_floor_also_guards_nonautomatic_writers(auto,profile):
     d.append('plain',record(1,level=53,at=AT+timedelta(minutes=1)))
     payload=json.loads(store.db.execute("SELECT payload_json FROM diagnostic_attempts WHERE run_id='plain'").fetchone()[0])
     assert payload['level_hold']['reason']=='level_regression'
-    for level,reason in ((53,'validated_character_level_regression'),(80,'validated_character_level_confirmation_required')):
-        outcome=store.ingest('alpha',f'trusted-{level}',AT+timedelta(minutes=level),reading(level=level),
-                             profile=profile,session_id=rows[-1]['session_id'])
-        assert outcome['reason']==reason
     with pytest.raises(sqlite3.IntegrityError,match='cannot regress'):
         store.db.execute('UPDATE character_level_guard SET level=53')
 

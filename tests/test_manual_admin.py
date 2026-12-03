@@ -17,7 +17,6 @@ from tests.test_product import tracking,NOW
 from tests.test_diagnostic_history import config
 from tests.test_tracked_exp_totals import save
 from tests.test_server import request
-from tests.test_store import profile,reading
 
 
 def at(seconds):return NOW+timedelta(seconds=seconds)
@@ -66,11 +65,11 @@ def test_additive_migration_and_restart(tmp_path,version):
 def test_persistence_supplied_fields_and_no_ocr_changes(tracking):
     path,store,d=tracking;save(d,'run',1,0,3300)
     raw=list(store.db.execute('SELECT payload_json FROM diagnostic_attempts'))
-    state=store.state('alpha',as_of=NOW)
+    state=store.state('alpha')
     event=correct(store,level=65,percentage_bp=0,reason='Selected HUD level and percentage')
     assert event['provenance']=='manual_admin' and event['current_exp'] is None and event['percentage_bp']==0
     assert datetime.fromisoformat(event['recorded_at']).utcoffset()==timedelta(0)
-    assert store.state('alpha',as_of=NOW)==state
+    assert store.state('alpha')==state
     assert list(store.db.execute('SELECT payload_json FROM diagnostic_attempts'))==raw
     assert not store.db.execute('SELECT 1 FROM observations').fetchone()
     with Store(path,read_only=True) as reopened:
@@ -275,17 +274,6 @@ def test_manual_boundaries_exclude_resets_and_losses_from_earned_gain():
             exp=str(exp),bp=100,evidence='strict_full',accounting_scope='1:1',manual_epoch=None if index<2 else 1))
     _,gain,_=window_endpoints(points,start=NOW,end=at(60))
     assert gain['value']['approximate']==300 and gain['coverage_seconds']['approximate']==20
-
-
-def test_trusted_accounting_resumes_with_ocr_baseline_not_manual_gain(tracking,profile):
-    _,store,d=tracking;sid=store.state('alpha')['session']['id']
-    ingest=lambda event,seconds,exp:store.ingest('alpha',event,at(seconds),reading(exp,10,64),profile=profile,session_id=sid)
-    ingest('before',0,1000);ingest('earned',20,1100)
-    correct(store,level=65,current_exp=500000)
-    after=ingest('after',40,500000)
-    assert after['outcome']=='baseline' and after['gained_exp'] is None
-    assert ingest('new-earned',60,500100)['gained_exp']==100
-    assert store.state('alpha')['observed_session_exp']==200
 
 
 def test_publication_and_directory_invalidation_without_new_capture(tracking):

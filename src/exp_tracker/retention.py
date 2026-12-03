@@ -111,12 +111,11 @@ def _fingerprint(store, cid, streamer, runs):
         if store.schema_version>=v)
     head=store.db.execute(f'''SELECT (SELECT revision FROM retention_meta WHERE id=1),
         (SELECT checkpoint_json FROM retention_state WHERE character_id=?),
-        (SELECT id FROM sessions WHERE streamer_id=? AND ended_at IS NULL),(SELECT MAX(id) FROM observations){audit}''',
+        (SELECT id FROM sessions WHERE streamer_id=? AND ended_at IS NULL){audit}''',
         (cid,streamer)).fetchone()
-    state=store.db.execute('SELECT * FROM tracking_state WHERE character_id=?',(cid,)).fetchone()
     rows=[tuple(store.db.execute('''SELECT r.rowid,r.summary_json,COUNT(a.id),MAX(a.id) FROM diagnostic_runs r
         LEFT JOIN diagnostic_attempts a ON a.run_id=r.run_id WHERE r.run_id=?''',(run['run_id'],)).fetchone()) for run in runs]
-    return tuple(head),tuple(state) if state else None,rows
+    return tuple(head),rows
 
 
 def plan(store, now, active_runs=None, limit=None):
@@ -204,7 +203,6 @@ def _apply(store, cid, runs, cutoff, value, daily):
     for snapshot in daily:save(store,*snapshot)
     store.db.execute('''UPDATE retention_meta SET
         attempt_id=MAX(attempt_id,COALESCE((SELECT MAX(id) FROM diagnostic_attempts),0)),
-        observation_id=MAX(observation_id,COALESCE((SELECT MAX(id) FROM observations),0)),
         run_id=MAX(run_id,COALESCE((SELECT MAX(rowid) FROM diagnostic_runs),0)) WHERE id=1''')
     store.db.execute('INSERT OR REPLACE INTO retention_state VALUES(?,?,?)',(cid,utc(cutoff),dumps(value)))
     for run in runs:
@@ -226,7 +224,7 @@ def prune(store, *, now=None, dry_run=True, active_runs=None, batch_runs=None, b
     """
     now=datetime.fromisoformat(utc(now));cutoff=now-timedelta(hours=24,minutes=5)
     limit=PRUNE_RUNS if batch_runs is None else batch_runs
-    report=dict(dry_run=dry_run,cutoff=utc(cutoff),runs=0,attempts=0,observation_candidates=0,batch_limit_reached=False,
+    report=dict(dry_run=dry_run,cutoff=utc(cutoff),runs=0,attempts=0,batch_limit_reached=False,
         stale_snapshots=0,changed=False,compute_seconds=0.0,lock_seconds=0.0,max_lock_seconds=0.0)
     def held(tick):
         seconds=time.perf_counter()-tick
@@ -234,8 +232,7 @@ def prune(store, *, now=None, dry_run=True, active_runs=None, batch_runs=None, b
     tick=time.perf_counter()
     with _snapshot(store):
         prefixes=plan(store,now,active_runs(store) if callable(active_runs) else active_runs,limit)
-        report.update(runs=sum(map(len,prefixes.values())),attempts=sum(r['attempts'] for runs in prefixes.values() for r in runs),
-            observation_candidates=store.db.execute('SELECT COUNT(*) FROM observations WHERE observed_at<?',(utc(cutoff),)).fetchone()[0])
+        report.update(runs=sum(map(len,prefixes.values())),attempts=sum(r['attempts'] for runs in prefixes.values() for r in runs))
         report['batch_limit_reached']=report['runs']==limit
         if dry_run:return report
         if store.schema_version<9:raise ValueError('writer migration to schema 9 required')
@@ -263,50 +260,13 @@ def prune(store, *, now=None, dry_run=True, active_runs=None, batch_runs=None, b
             report['stale_snapshots']+=1;break
         report['runs']+=len(runs);report['attempts']+=sum(r['attempts'] for r in runs);report['changed']=True
         remaining-=len(runs)
-    tick=time.perf_counter()
-    with store._transaction():
-        before=store.db.total_changes
-        _trusted(store,cutoff)
-        report['changed']|=store.db.total_changes!=before
-        if bump and report['changed']:store.db.execute('UPDATE retention_meta SET revision=revision+1 WHERE id=1')
-    held(tick)
+    if bump and report['changed']:
+        tick=time.perf_counter()
+        with store._transaction():store.db.execute('UPDATE retention_meta SET revision=revision+1 WHERE id=1')
+        held(tick)
     # More may remain when this call filled its batch or found its snapshot outdated.
     report['batch_limit_reached']=report['runs']>=limit or report['stale_snapshots']>0
     return report
-
-
-def _trusted(store,cutoff):
-    from .trusted_replay import replay
-    for session,through in store.db.execute('SELECT session_id,MAX(id) FROM observations WHERE session_id IS NOT NULL AND observed_at<? GROUP BY session_id',(utc(cutoff),)).fetchall():
-        # Only a chronological prefix can be folded into an anchor.
-        earlier=store.db.execute('SELECT MIN(id) FROM observations WHERE session_id=? AND observed_at>=?',(session,utc(cutoff))).fetchone()[0]
-        if earlier is not None:through=min(through,earlier-1)
-        old=store.db.execute('SELECT * FROM trusted_checkpoints WHERE session_id=?',(session,)).fetchone()
-        if old and through<=old['through_id']:continue
-        value=replay(store,session,_force=True,_until_id=through)
-        if value['unavailable']:raise ValueError('cannot checkpoint incomplete trusted replay')
-        from .daily_snapshots import trusted as archive_daily
-        archive_daily(store,session,through,old['through_id'] if old else 0,value['rows'])
-        keep={r[0] for r in store.db.execute('SELECT last_trusted_observation_id FROM tracking_state WHERE last_trusted_observation_id IS NOT NULL')}
-        keep.update(r[0] for r in store.db.execute('SELECT interval_start_observation_id FROM observations WHERE id>? AND interval_start_observation_id IS NOT NULL',(through,)))
-        if value['last']:keep.add(value['last']['id'])
-        candidates=[r[0] for r in store.db.execute('SELECT id FROM observations WHERE session_id=? AND id<=?',(session,through)) if r[0] not in keep]
-        gain=old['original_gain'] if old else 0;bridged=old['original_bridged'] if old else 0
-        for identity in candidates:
-            row=store.db.execute('SELECT gained_exp,missing_observations FROM observations WHERE id=?',(identity,)).fetchone()
-            gain+=row['gained_exp'] or 0
-            if row['missing_observations']:bridged+=row['gained_exp'] or 0
-        bridged+=store.db.execute('SELECT COALESCE(SUM(gained_exp),0) FROM observations WHERE session_id=? AND id<=? AND missing_observations>0'+
-            (' AND id NOT IN ('+','.join('?'*len(candidates))+')' if candidates else ''),(session,through,*candidates)).fetchone()[0]
-        # Expired anchors retain scalar evidence, not an entire foreign-key-linked chain.
-        store.db.execute('UPDATE observations SET interval_start_observation_id=NULL,missing_observations=0 WHERE session_id=? AND id<=?',(session,through))
-        for identity in candidates:store.db.execute('DELETE FROM observations WHERE id=?',(identity,))
-        value['rows']=[]
-        store.db.execute('INSERT OR REPLACE INTO trusted_checkpoints VALUES(?,?,?,?,?)',(session,through,dumps(value),gain,bridged))
-        cid=store.db.execute('SELECT character_id FROM sessions WHERE id=?',(session,)).fetchone()[0]
-        frozen=checkpoint(store,cid)
-        store.db.execute('INSERT OR REPLACE INTO retention_state VALUES(?,?,?)',(cid,utc(cutoff),dumps(frozen)))
-    store.db.execute('DELETE FROM observations WHERE session_id IS NULL AND observed_at<?',(utc(cutoff),))
 
 
 def status(store, database, now=None):

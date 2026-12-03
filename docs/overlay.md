@@ -1,5 +1,9 @@
 # Local read-only API and OBS overlay
 
+> **Retired.** This describes the trusted calibrated-profile path (`Store.ingest`, `/overlay/CHANNEL`,
+> `/api/streams/CHANNEL/state`), removed in the Claude simplification pass. The current overlay is
+> `/live/overlay/CHANNEL`. The original code remains in Git history.
+
 `python -m exp_tracker.server --db PATH` serves a static overlay and current state
 using the standard library's `ThreadingHTTPServer`. It always binds **127.0.0.1**;
 there is no host/public-bind option, write API, authentication or deployment.

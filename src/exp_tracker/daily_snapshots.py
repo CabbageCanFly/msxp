@@ -35,8 +35,7 @@ def save(store, character_id, observed_at, level, exp, bp, source, level_basis, 
             exp_basis=excluded.exp_basis,percentage_basis=excluded.percentage_basis
         WHERE excluded.observed_at>daily_character_exp.observed_at OR
             (excluded.observed_at=daily_character_exp.observed_at AND
-                (excluded.source='manual_correction' AND daily_character_exp.source!='manual_correction'
-                 OR excluded.source='trusted_ocr' AND daily_character_exp.source='diagnostic'))''',
+                excluded.source='manual_correction' AND daily_character_exp.source!='manual_correction')''',
         (character_id,stamp[:10],stamp,level,exp,bp,
          source,level_basis,exp_basis,percentage_basis))
 
@@ -61,20 +60,3 @@ def diagnostics(store, rows, recoveries):
         if not manual and not value['fresh_at_capture']:continue
         _reading(store,row['character_id'],value,manual=manual)
 
-
-def trusted(store, session_id, through_id, after_id, revised_rows):
-    from .manual import corrected_reading
-    session=store.db.execute('SELECT s.*,st.login FROM sessions s JOIN streamers st ON st.id=s.streamer_id WHERE s.id=?',
-        (session_id,)).fetchone()
-    points={e['target_event_id']:e for e in store.manual_history(session['login'],character_id=session['character_id'],active_only=True)
-        if e['kind']=='point' and e['target_kind']=='observation' and e['session_id']==session_id}
-    accepted={r['id']:r for r in revised_rows if r['outcome'] in ('accepted','baseline')}
-    for row in store.db.execute('SELECT id,observed_at FROM observations WHERE session_id=? AND id>? AND id<=? ORDER BY id',
-            (session_id,after_id,through_id)):
-        point=points.get(str(row['id']))
-        if point:
-            _reading(store,session['character_id'],corrected_reading(point,timestamp=row['observed_at']),manual=True)
-        elif row['id'] in accepted:
-            value=accepted[row['id']]
-            save(store,session['character_id'],row['observed_at'],value['level'],value['current_exp'],value['percentage_bp'],
-                'trusted_ocr','trusted_ocr','observed_integer','displayed')

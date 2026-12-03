@@ -55,10 +55,10 @@ def test_realistic_replay_restart_idempotence_and_trust_separation(configured, t
     log = write_log(tmp_path, monkeypatch, [CONFIG, attempt(), failed, only, SUMMARY])
     original = log.read_bytes()
     with Store(configured) as store:
-        before = store.state('alpha', as_of=NOW)
+        before = store.state('alpha')
         receipt = Diagnostics(store).replay('alpha', log)
         assert receipt['inserted_records'] == 4
-        assert store.state('alpha', as_of=NOW) == before
+        assert store.state('alpha') == before
         assert store.db.execute('SELECT COUNT(*) FROM observations').fetchone()[0] == 0
     with Store(configured) as store:
         assert Diagnostics(store).replay('alpha', log)['inserted_records'] == 0
@@ -68,7 +68,6 @@ def test_realistic_replay_restart_idempotence_and_trust_separation(configured, t
         assert snap['latest_reading']['observation']['percentage_only_candidate']['percentage'] == '70.51'
         assert snap['latest_reading']['observation']['candidate'] is None
         assert snap['observations'][0]['neural_level']['level'] == 51
-        assert snap['trusted_state']['last_trusted'] is None
         assert snap['session']['id'] == receipt['session_id']
         assert snap['selected_character']['id'] == receipt['character_id']
         assert len({r['event_id'] for r in snap['observations']}) == 3
@@ -247,7 +246,6 @@ def test_capture_cli_persists_same_jsonl_and_refuses_reassignment(configured, tm
         saved = store.db.execute('SELECT payload_json FROM diagnostic_attempts').fetchone()[0]
         assert json.loads(saved) == rows[1]
         assert Diagnostics(store).replay('alpha', output)['inserted_records'] == 0
-        assert store.state('alpha')['last_trusted'] is None
 
 
 def test_replay_cli_and_incomplete_input_do_not_modify_evidence(configured, tmp_path, monkeypatch):
@@ -292,7 +290,6 @@ def test_grammar_is_derived_read_only_without_changing_candidates_or_trusted_sta
         diagnostic.begin('grammar', 'alpha', CONFIG)
         diagnostic.append('grammar', row)
         payload=store.db.execute('SELECT payload_json FROM diagnostic_attempts').fetchone()[0]
-        trusted=store.state('alpha', as_of=NOW)
     before=configured.read_bytes()
     with Store(configured,read_only=True) as store:
         snapshot=Diagnostics(store).snapshot('alpha',now=NOW)
@@ -301,7 +298,7 @@ def test_grammar_is_derived_read_only_without_changing_candidates_or_trusted_sta
         assert value['grammar_recovery']['proposals'][0]['reading']['exp']=='123456'
         assert value['candidate'] is None and value['percentage_only_candidate'] is None
         assert value['raw_text']=='123,456112.34%1'
-        assert snapshot['latest_reading'] is None and snapshot['trusted_state']==trusted
+        assert snapshot['latest_reading'] is None
         assert store.db.execute('SELECT payload_json FROM diagnostic_attempts').fetchone()[0]==payload
         assert store.db.execute('SELECT COUNT(*) FROM observations').fetchone()[0]==0
     assert configured.read_bytes()==before
@@ -323,7 +320,6 @@ def test_v2_queryable_after_restart_without_payload_changes_or_trusted_promotion
                 row.update(status='capture_failed', current=False)
             diagnostic.append('v2', row)
         before = list(store.db.execute('SELECT payload_json FROM diagnostic_attempts'))
-        trusted = store.state('alpha', as_of=NOW)
     db_bytes = configured.read_bytes()
     for _ in range(2):
         with Store(configured, read_only=True) as store:
@@ -343,7 +339,6 @@ def test_v2_queryable_after_restart_without_payload_changes_or_trusted_promotion
             assert rows[1]['requirements']['neural']['level'] == 54
             assert rows[2]['event_id'] == 'v2:3' and rows[2]['attempted_at'] == attempt(3)['attempted_at']
             assert snap['latest_reading']['observation']['index'] == 4
-            assert snap['trusted_state'] == trusted
             assert [r[0] for r in store.db.execute('SELECT payload_json FROM diagnostic_attempts')] == [r[0] for r in before]
             assert store.db.execute('SELECT COUNT(*) FROM observations').fetchone()[0] == 0
     assert configured.read_bytes() == db_bytes

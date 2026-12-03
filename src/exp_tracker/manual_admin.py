@@ -47,7 +47,6 @@ def writable_store(path, preview):
 def inspect(store, channel, character=None, session_id=None):
     from .diagnostics import Diagnostics
     from .product import player,reading
-    from .manual import active,corrected_reading
     state=store.state(channel);d=Diagnostics(store)
     cid=character['id'] if character else state['selected_character_id']
     sessions=[dict(r) for r in store.db.execute('SELECT * FROM sessions WHERE streamer_id=? ORDER BY id DESC',
@@ -61,14 +60,6 @@ def inspect(store, channel, character=None, session_id=None):
     records=[dict(identity=r['event_id'],kind='diagnostic',session_id=r['session_id'],
         timestamp=r.get('received_at') or r['attempted_at'],original_level=r['visual_level'],
         original_candidate=r['candidate'],presentation=reading(r)) for r in snap['observations']] if snap else []
-    points=active(store.manual_history(channel,character_id=cid))
-    for row in store.db.execute('SELECT * FROM observations WHERE character_id=?'+(' AND session_id=?' if session_id else '')+
-                               ' ORDER BY id DESC LIMIT 60',(cid,session_id) if session_id else (cid,)):
-        event=next((e for e in points if e['kind']=='point' and e['target_kind']=='observation' and e['target_event_id']==str(row['id'])),None)
-        records.append(dict(identity=row['id'],kind='observation',session_id=row['session_id'],timestamp=row['observed_at'],
-            original=dict(level=row['level'],current_exp=row['current_exp'],percentage_bp=row['percentage_bp'],
-                          outcome=row['outcome'],reason=row['reason']),
-            presentation=corrected_reading(event,event_id='observation:'+str(row['id'])) if event else None))
     return dict(channel=state['channel'],characters=state['characters'],selected_character_id=state['selected_character_id'],
         session=snap['session'] if snap else None,sessions=choices,reading=value.get('reading'),display_level=value.get('display_level'),
         manual_correction=value.get('manual_correction'),readings=records,schema_version=store.schema_version)
@@ -101,9 +92,7 @@ def main(argv=None):
             command.add_argument('--exp',type=int)
             command.add_argument('--percentage',type=percentage)
         if name in ('correct','amend'):
-            target=command.add_mutually_exclusive_group()
-            target.add_argument('--reading',help='Diagnostic event identity RUN_ID:ATTEMPT_INDEX')
-            target.add_argument('--observation-id',type=int,help='Trusted SQLite observation ID; original OCR stays intact')
+            command.add_argument('--reading',help='Diagnostic event identity RUN_ID:ATTEMPT_INDEX')
         if name=='amend':
             command.add_argument('--correction-id',type=int,required=True)
             command.add_argument('--kind',choices=('baseline','point'),help='Defaults to the previous revision kind')
@@ -152,8 +141,8 @@ def main(argv=None):
                     previous=next((e for e in store.manual_history(args.channel) if e['id']==args.correction_id),None)
                     if previous is None:raise ValueError('correction does not belong to channel')
                     kind=args.kind or previous['kind']
-                target_kind='diagnostic' if getattr(args,'reading',None) is not None else 'observation' if getattr(args,'observation_id',None) is not None else None
-                target_id=getattr(args,'reading',None) or getattr(args,'observation_id',None)
+                target_id=getattr(args,'reading',None)
+                target_kind='diagnostic' if target_id is not None else None
                 result=store.correct_manual(args.channel,args.event_id or uuid.uuid4().hex,character['id'],
                     level=getattr(args,'level',None),current_exp=getattr(args,'exp',None),
                     percentage_bp=getattr(args,'percentage',None),effective_at=args.effective_at,now=args.now,reason=args.reason,

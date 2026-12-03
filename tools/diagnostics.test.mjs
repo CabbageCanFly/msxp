@@ -38,17 +38,16 @@ test('conditional integer veto removes EXP chart points but preserves raw eviden
   assert.equal(p.elements['player-link'].href,'/stream/synthetic');
 });
 
-test("SQLite dashboard keeps candidate values and trusted accounting separate", async () => {
+test("SQLite dashboard keeps candidate values unverified", async () => {
   const p = page('/dashboard/synthetic');
   const data = state({storage:'sqlite_diagnostics', selected_character:{id:1,label:'Assigned <character>'},
-    session:{id:3,started_at:'2026-01-01T00:00:00Z'}, trusted_state:{last_trusted:null},
+    session:{id:3,started_at:'2026-01-01T00:00:00Z'},
     latest_reading:{observation:observation(1),age_seconds:60,stale:true}});
   p.render(data);
   assert.equal(p.elements.persisted.hidden, false);
   assert.equal(p.elements.assignment.textContent, 'Assigned <character>');
   assert.match(p.elements['latest-candidate'].textContent, /UNVERIFIED candidate: 100 EXP/);
   assert.match(p.elements['candidate-age'].textContent, /STALE/);
-  assert.match(p.elements['trusted-summary'].textContent, /no trusted session observations/);
   const requests = [];
   p.context.fetch = async url => {requests.push(url); return {ok:true,json:async()=>data};};
   await vm.runInContext('poll()',p.context);
@@ -106,7 +105,7 @@ test("grammar proposals render separately and never become timeline or latest st
     edits:[{index:7,old:'1',new:'[',category:'opening_bracket'}]}]};
   const row=observation(1,{candidate:null,raw_text:recovery.raw,grammar_recovery:recovery});
   p.render(state({storage:'sqlite_diagnostics',session:{id:1,started_at:'2026-01-01'},
-    selected_character:{label:'Explicit'},latest_reading:null,trusted_state:{last_trusted:null},observations:[row]}));
+    selected_character:{label:'Explicit'},latest_reading:null,observations:[row]}));
   const card=p.elements.readings.children[0].children[2].children.at(-1);
   assert.equal(card.className,'grammar-proposal');
   assert.equal(card.children[0].textContent,'GRAMMAR-RECOVERED / EXPERIMENTAL / UNVERIFIED');

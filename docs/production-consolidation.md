@@ -10,7 +10,6 @@ fixture, benchmark, evaluation and browser-test utilities. Production imports do
 | --- | --- |
 | `python tools/multi_alpha.py ...` | `python -m exp_tracker.coordinator ...` (normally `msxp tracker`) |
 | `python tools/shadow_capture.py ...` | `python -m exp_tracker.capture ...` (bounded capture evidence) |
-| `python -m exp_tracker.capture ...` with glyph profiles | `python -m exp_tracker.profile_capture ...` |
 | `python tools/character_name_ocr.py ...` | `python tools/evaluate_character_names.py ...` |
 | `python tools/adaptive_hud.py ... --bank ...` | `python tools/evaluate_profile_hud.py ... --bank ...` |
 | `python tools/local_alpha.py ...` | `msxp setup`, add one streamer, then `msxp tracker`; JSON assignments also remain supported |
@@ -32,9 +31,6 @@ documents; original source is available in Git at `bf0ac51`. No executable archi
 - `run_writer`: logs, committed identity switches and rotation rollback; `capture_report`: console output.
 - `diagnostic_log`, `diagnostic_types`, `exp_grammar`: sanitized evidence decoding and grammar.
 - `web/diagnostics.*`: private operator viewer. It remains excluded from public-only serving and Pages.
-
-The calibrated-profile reader remains separate: its trusted-ingestion contract differs from the
-capture-evidence path. Naming cleanup does not promote uncertain OCR into verified data.
 
 ## Existing VPS installations
 

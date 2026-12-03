@@ -106,12 +106,6 @@ def validate(store, plan):
             raise ValueError('review period omits earlier conflicting diagnostic evidence')
         if any(v is not None and v > level for v in claims) and stamp >= since and ('diagnostic',row['identity']) not in corrected:
             sources.append(['diagnostic',row['identity']])
-    for row in store.db.execute('SELECT id,level,observed_at FROM observations WHERE character_id=?', (cid,)):
-        stamp = datetime.fromisoformat(row['observed_at']); latest = max(latest, stamp)
-        if row['level'] is not None and row['level'] > level and stamp < since:
-            raise ValueError('review period omits earlier conflicting observation evidence')
-        if row['level'] is not None and row['level'] > level and stamp >= since and ('observation',str(row['id'])) not in corrected:
-            sources.append(['observation',str(row['id'])])
     if proof.get('event_id'):
         if not any(e['event_id'] == proof['event_id'] and e['level'] == floor['level'] and
                    datetime.fromisoformat(e['effective_at']) == datetime.fromisoformat(proof['received_at']) for e in history):

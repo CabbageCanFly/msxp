@@ -1,5 +1,3 @@
-from datetime import datetime, timezone
-from dataclasses import asdict
 import json
 
 from PIL import Image
@@ -46,47 +44,3 @@ def test_missing_profile_is_clear_error(tmp_path, capsys):
     assert json.loads(capsys.readouterr().err)["status"] == "error"
 
 
-def test_historical_session_start_cli(tmp_path, capsys):
-    from exp_tracker.tracking import main
-    from exp_tracker.store import Store
-    path = tmp_path / "historical.sqlite3"
-    args = ["--db", str(path), "--channel", "replay"]
-    for command in (["init"], ["character", "Explicit replay character"], ["select", "1"],
-                    ["start", "--at", "2026-01-01T00:00:00Z"]):
-        assert main([*args, *command]) == 0
-        capsys.readouterr()
-    with Store(path) as store:
-        start = store.state("replay")["session"]["started_at"]
-        assert datetime.fromisoformat(start) == datetime(2026, 1, 1, tzinfo=timezone.utc)
-
-
-def test_replay_cli_persists_idempotently(tmp_path, monkeypatch, capsys):
-    from exp_tracker.glyphs import GlyphProfile, SYMBOLS
-    from exp_tracker.models import Reading
-    from exp_tracker.store import Store
-    profile = GlyphProfile(9, {c: 6 for c in SYMBOLS}, {c: (1 << i,) for i, c in enumerate(SYMBOLS)},
-                           punctuation_threshold=11, bracket_mode="green_excess")
-    profile_path = tmp_path / "synthetic.json"
-    profile_path.write_text(json.dumps({"version": 2, **asdict(profile)}))
-    records = tmp_path / "records.jsonl"
-    records.write_text('\n'.join(json.dumps(dict(type="observation", index=i, status="accepted",
-        received_at=f"2026-01-01T00:00:0{i+1}+00:00")) for i in range(2)))
-    path = tmp_path / "replay.sqlite3"
-    with Store(path) as store:
-        store.add_channel("replay")
-        char = store.add_character("replay", "Synthetic character")
-        store.select_character("replay", char)
-        store.start_session("replay", at=datetime(2026, 1, 1, tzinfo=timezone.utc))
-    def synthetic(record, *_args):
-        exp = 1000 + record["index"] * 100
-        return Recognition("accepted", Reading(60, exp, exp / 100), .99,
-                           raw={"exp": [dict(variant="pixel", text=f"{exp:,}[{exp/100:.2f}%]", confidence=.99)]})
-    monkeypatch.setattr(replay, "recognize_saved", synthetic)
-    args = [str(records), str(tmp_path), "--glyph-profile", str(profile_path),
-            "--database", str(path), "--tracking-channel", "replay"]
-    for duplicate in (False, True):
-        assert replay.main(args) == 0
-        assert all(json.loads(line)["tracking"]["duplicate"] == duplicate for line in capsys.readouterr().out.splitlines())
-    with Store(path) as store:
-        assert store.db.execute("SELECT COUNT(*) FROM observations").fetchone()[0] == 2
-        assert store.state("replay")["observed_session_exp"] == 100

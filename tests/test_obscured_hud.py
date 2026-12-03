@@ -66,7 +66,7 @@ def persist(d,result,index):
 
 def test_exp_only_capture_can_establish_and_retain_public_inferred_level(modules,tracking):
     _,store,d=tracking
-    before=store.state('alpha',as_of=NOW)
+    before=store.state('alpha')
     for index,exp in enumerate((278125,278525,278925),1):
         result=analyze(modules,f'{exp:,}[{display(exp)}%]',index)
         persist(d,result,index)
@@ -81,7 +81,7 @@ def test_exp_only_capture_can_establish_and_retain_public_inferred_level(modules
     p=get(d,45)
     assert p['display_level']['value']==42 and p['reading']['percentage']=='78.20'
     assert p['display_level']['evidence']['status']=='retained_level'
-    assert store.state('alpha',as_of=NOW)==before
+    assert store.state('alpha')==before
     assert not store.db.execute('SELECT 1 FROM observations').fetchone()
     rows=d.snapshot('alpha',now=NOW+timedelta(seconds=45))['observations']
     assert all(r['visual_level'] is None and r['neural_level']['level'] is None for r in rows)

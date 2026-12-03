@@ -16,7 +16,6 @@ from exp_tracker.server import create_server
 from tests.test_admin_server import request,preview,commit
 from tests.test_product import tracking,NOW
 from tests.test_manual_admin import at,current
-from tests.test_store import profile,reading
 from tests.test_tracked_exp_totals import save,fill
 from tests.test_server import request as public_request
 
@@ -193,30 +192,6 @@ def test_incremental_and_cold_replay_and_publisher_refresh(tracking):
         assert d.rolling_history('alpha',now=end,checkpoints=cache)==before
 
 
-def test_trusted_accounting_last_state_and_future_ingest_use_retained_inputs(tracking,profile):
-    _,store,_=tracking;sid=store.state('alpha')['session']['id']
-    first=store.ingest('alpha','first',at(1),reading(1000,10),profile=profile,session_id=sid)
-    middle=store.ingest('alpha','middle',at(2),reading(1500,11),profile=profile,session_id=sid)
-    last=store.ingest('alpha','last',at(3),reading(2000,12),profile=profile,session_id=sid)
-    originals=[tuple(r) for r in store.db.execute('SELECT * FROM observations')]
-    apply(store,single(store,middle['id'],kind='observation'))
-    state=store.state('alpha',as_of=at(4))
-    assert state['observed_session_exp']==1000 and state['accounting_source']=='retained_trusted_ocr_replay'
-    assert state['original_accounting']['observed_session_exp']==1000
-    apply(store,single(store,last['id'],kind='observation'))
-    state=store.state('alpha',as_of=at(4))
-    assert state['last_trusted']['id']==first['id'] and state['observed_session_exp']==0
-    next_row=store.ingest('alpha','next',at(5),reading(1800,11.5),profile=profile,session_id=sid)
-    assert next_row['outcome']=='accepted' and next_row['gained_exp']==800
-    assert next_row['interval_start_observation_id']==first['id']
-    assert [tuple(r) for r in store.db.execute('SELECT * FROM observations WHERE id<=?',(last['id'],))]==originals
-    apply(store,single(store,last['id'],'restore',kind='observation'))
-    assert store.state('alpha',as_of=at(6))['last_trusted']['id']==last['id']
-    apply(store,single(store,middle['id'],'restore',kind='observation'))
-    # All restored: a capture accepted against the temporarily older anchor is rechecked, too.
-    assert store.state('alpha',as_of=at(6))['last_trusted']['id']==last['id']
-
-
 def test_admin_preview_pages_and_save_protection(tracking):
     path,store,d=tracking;fill(d,121)
     cid=store.state('alpha')['selected_character_id']
@@ -272,18 +247,17 @@ def test_removing_multiple_huds_preserves_a_barrier(tracking):
     assert result['tracked_exp'] is None or result['tracked_exp']['approximate']==0
 
 
-def test_mixed_source_range_preserves_exact_fractional_and_offset_boundaries(tracking,profile):
-    _,store,d=tracking;sid=store.state('alpha')['session']['id'];cid=store.state('alpha')['selected_character_id']
+def test_range_preserves_exact_fractional_and_offset_boundaries(tracking):
+    _,store,d=tracking;cid=store.state('alpha')['selected_character_id']
     for i,microsecond in enumerate((123455,123456,123457),1):
         stamp=at(20).replace(microsecond=microsecond)
         save(d,'run',i,20+i,3300+i,attempted_at=stamp.isoformat(),received_at=stamp.isoformat())
-        store.ingest('alpha',f'trusted-{i}',stamp,reading(1000+i,10),profile=profile,session_id=sid)
-    # Same UTC instant, expressed in a different offset. Both namespaces are included.
+    # Same UTC instant, expressed in a different offset.
     from datetime import timezone
     spec=dict(action='invalidate',start=at(20).replace(microsecond=123456).astimezone(timezone(timedelta(hours=1))).isoformat(),
               end=at(20).replace(microsecond=123457).isoformat())
     value=Invalidations(store).preview('alpha',cid,spec)
-    assert value['total']==2 and {r['kind'] for r in value['readings']}=={'diagnostic','observation'}
+    assert value['total']==1 and {r['kind'] for r in value['readings']}=={'diagnostic'}
     assert all(r['timestamp'].endswith('20.123456+00:00') for r in value['readings'])
 
 
@@ -350,19 +324,6 @@ def test_range_limit_is_an_error_never_a_silent_partial_selection(tracking,monke
     assert revision(store,'alpha')==0
 
 
-def test_explicit_trusted_pause_and_original_accounting_remain_visible(tracking,profile):
-    from exp_tracker.models import Recognition
-    _,store,_=tracking;sid=store.state('alpha')['session']['id']
-    store.ingest('alpha','first',at(1),reading(1000,10),profile=profile,session_id=sid)
-    pause=store.ingest('alpha','pause',at(2),Recognition('paused'),profile=profile,session_id=sid)
-    last=store.ingest('alpha','last',at(3),reading(2000,11),profile=profile,session_id=sid)
-    apply(store,single(store,pause['id'],kind='observation'))
-    result=store.state('alpha',as_of=at(4))
-    assert result['last_trusted']['id']==last['id'] and result['observed_session_exp']==0
-    assert result['original_accounting']['observed_session_exp']==0
-    assert result['statistics']['last_5_min']['exp'] is None
-
-
 @pytest.mark.parametrize('fields',[{'start':'2026-01-01T00:00'}, {'reason':'bad\nreason'}, {'character_id':'9223372036854775808'},
     {'end':'2025-01-01T00:00:00Z'}, {'unexpected':'x'}, {'kind':'other','identity':'run:1','timestamp':'2026-01-01T00:00:00Z'}])
 def test_invalid_admin_requests_cannot_write(tracking,fields):
@@ -373,50 +334,3 @@ def test_invalid_admin_requests_cannot_write(tracking,fields):
         assert revision(store,'alpha')==0
 
 
-def test_revised_trusted_rates_and_eta_exclude_latest_and_recover_after_restore(tracking,profile):
-    _,store,_=tracking;sid=store.state('alpha')['session']['id'];rows=[]
-    for i in range(91):rows.append(store.ingest('alpha',f'trusted-{i}',at(i*20),reading(1000+i*100,10+i/100),profile=profile,session_id=sid))
-    before=store.state('alpha',as_of=at(1800))
-    apply(store,single(store,rows[45]['id'],kind='observation'))
-    result=store.state('alpha',as_of=at(1800))
-    assert result['statistics']['exp_per_hour_30m']['exp_per_hour']==before['statistics']['exp_per_hour_30m']['exp_per_hour']
-    assert result['statistics']['to_next_level']['seconds']==before['statistics']['to_next_level']['seconds']
-    apply(store,single(store,rows[-1]['id'],kind='observation'))
-    result=store.state('alpha',as_of=at(1800))
-    assert result['last_trusted']['id']==rows[-2]['id'] and result['observed_session_exp']==8900
-    assert result['original_accounting']['observed_session_exp']==9000
-    assert result['statistics']['exp_per_hour_30m']['exp_per_hour']==18000
-    apply(store,single(store,rows[-1]['id'],'restore',kind='observation'))
-    result=store.state('alpha',as_of=at(1800))
-    assert result['statistics']['exp_per_hour_30m']['missing_observations']==1
-    assert result['statistics']['exp_per_hour_30m']['exp_per_hour']==before['statistics']['exp_per_hour_30m']['exp_per_hour']
-    apply(store,single(store,rows[45]['id'],'restore',kind='observation'))
-    assert store.state('alpha',as_of=at(1800))['statistics']==before['statistics']
-
-
-def test_trusted_history_limit_never_falls_back_to_original_accounting(tracking,profile,monkeypatch):
-    import exp_tracker.trusted_replay as module
-    _,store,_=tracking;sid=store.state('alpha')['session']['id'];rows=[]
-    for i in range(3):rows.append(store.ingest('alpha',str(i),at(i+1),reading(1000+i*100,10+i),profile=profile,session_id=sid))
-    apply(store,single(store,rows[1]['id'],kind='observation'))
-    monkeypatch.setattr(module,'MAX_ROWS',2)
-    result=store.state('alpha',as_of=at(4))
-    assert result['accounting_status']=='history_limit' and result['last_trusted'] is None
-    assert result['observed_session_exp'] is None and result['original_accounting']['observed_session_exp']==200
-    with pytest.raises(ValueError,match='history limit'):
-        store.ingest('alpha','next',at(5),reading(1400,14),profile=profile,session_id=sid)
-
-
-def test_new_recording_does_not_redisplay_an_invalidated_previous_trusted_anchor(tracking,profile):
-    _,store,_=tracking;sid=store.state('alpha')['session']['id']
-    first=store.ingest('alpha','first',at(1),reading(1000,10),profile=profile,session_id=sid)
-    last=store.ingest('alpha','last',at(2),reading(2000,11),profile=profile,session_id=sid)
-    apply(store,single(store,last['id'],kind='observation'))
-    store.end_session('alpha',at=at(3));new_session=store.start_session('alpha',at=at(4))
-    result=store.state('alpha',as_of=at(5))
-    assert result['status']=='waiting' and result['last_trusted']['id']==first['id']
-    assert result['observed_session_exp']==0 and result['continuity_broken']
-    assert result['statistics']['last_5_min']['exp'] is None
-    new=store.ingest('alpha','new',at(6),reading(3000,12),profile=profile,session_id=new_session)
-    assert new['outcome']=='baseline' and new['gained_exp'] is None
-    assert store.state('alpha',as_of=at(7))['last_trusted']['id']==new['id']

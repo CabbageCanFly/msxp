@@ -1,4 +1,4 @@
-"""Local read-only state API and OBS overlay: python -m exp_tracker.server --db PATH."""
+"""Read-only leaderboard, player API, OBS overlay and developer views: python -m exp_tracker.server --db PATH."""
 
 import argparse
 from datetime import datetime, timezone
@@ -12,11 +12,11 @@ import threading
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from .legacy import DIAGNOSTIC_ROUTE_ALIASES
-from .store import STALE_AFTER_SECONDS, Store, utc
+from .store import Store
 from .diagnostic_log import DiagnosticLog
 from .diagnostics import Diagnostics, operation
 from .product import reading,PACE_TREND_SECONDS
-from .publisher import Publisher, public_character
+from .publisher import Publisher
 from .pace_intervals import collect
 from .twitch_probe import StreamAvailability
 from .twitch_auth import AppTokens
@@ -31,7 +31,6 @@ ASSETS = {
     **{path: (path.removeprefix("/static/"), f"image/{path.rsplit('.', 1)[1]}") for path in MOB_ASSETS | JOB_ASSETS},
     "/static/overlay.css": ("overlay.css", "text/css"),
     "/static/live-overlay.css": ("live-overlay.css", "text/css"),
-    "/static/overlay.js": ("overlay.js", "text/javascript"),
     "/static/leaderboard.css": ("leaderboard.css", "text/css"),
     "/static/leaderboard.svg": ("leaderboard.svg", "image/svg+xml"),
     "/static/steely.png": ("steely.png", "image/png"),
@@ -113,8 +112,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
         path = DIAGNOSTIC_ROUTE_ALIASES.get(path,path)
-        api = re.fullmatch(r"/api/streams/([^/]*)/state", path)
-        overlay = re.fullmatch(r"/overlay/([^/]*)", path)
         dashboard = re.fullmatch(r"/dashboard/([^/]*)", path)
         diagnostic_api = re.fullmatch(r"/dev/api/streams/([^/]*)/diagnostics", path)
         history_api = re.fullmatch(r'/dev/api/streams/([^/]*)/(sessions|runs)',path)
@@ -272,27 +269,6 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 name, content_type = DIAGNOSTIC_ASSETS.get(path, ("diagnostics.html", "text/html"))
                 self.reply(200, (WEB / name).read_bytes(), content_type)
-        elif api or overlay:
-            channel = (api or overlay)[1]
-            if not CHANNEL.fullmatch(channel):
-                self.reply(400, {"error": "invalid_channel"})
-                return
-            if overlay:
-                self.reply(200, (WEB / "overlay.html").read_bytes(), "text/html")
-                return
-            try:
-                now = datetime.now(timezone.utc)
-                with Store(self.server.database, read_only=True) as store:
-                    state = store.state(channel, as_of=now)
-                state['characters']=[public_character(c) for c in state['characters']]
-                state["selected_character"] = next((c for c in state["characters"] if c["id"] == state["selected_character_id"]), None)
-                state.update(served_at=utc(now), stale_after_seconds=STALE_AFTER_SECONDS)
-                self.reply(200, state)
-            except ValueError as error:
-                unknown = str(error) == "unknown channel"
-                self.reply(404 if unknown else 503, {"error": "unknown_channel" if unknown else "database_unavailable"})
-            except sqlite3.Error:
-                self.reply(503, {"error": "database_unavailable"})
         elif path in ASSETS:
             name, content_type = ASSETS[path]
             self.reply(200, (WEB / name).read_bytes(), content_type, cache="public, max-age=86400" if path in CACHED_ASSETS else "no-store")
@@ -383,8 +359,6 @@ def main(argv=None):
             if args.publication_cache:
                 print(f"Publication cache: {args.publication_cache}; restored {server.publisher.stats['restored']} channel(s); "
                     +('cold rebuild (cache unavailable)' if server.publication_cache_error else 'enabled'),flush=True)
-            if not server.public_only:
-                print(f"Local read-only server: http://127.0.0.1:{server.server_port}/overlay/CHANNEL", flush=True)
             if server.diagnostic_log:
                 print(f"Capture diagnostics viewer: http://127.0.0.1:{server.server_port}/dev/log", flush=True)
             if server.diagnostic_dashboard or server.public_only:

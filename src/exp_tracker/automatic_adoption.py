@@ -119,9 +119,8 @@ def preview(path, mappings, reason):
             cid = m['character_id']
             floor = source.db.execute('SELECT * FROM character_level_guard WHERE character_id=?', (cid,)).fetchone() if source.schema_version >= 10 else None
             plan['preserved'].append(dict(character_id=cid, validated_floor=dict(floor) if floor else None,
-                tracking_state=dict(source.db.execute('SELECT * FROM tracking_state WHERE character_id=?', (cid,)).fetchone()),
                 counts={table: source.db.execute(f'SELECT COUNT(*) FROM {table} WHERE character_id=?', (cid,)).fetchone()[0]
-                    for table in ('sessions','observations','diagnostic_runs','manual_corrections','retention_state','daily_character_exp')}))
+                    for table in ('sessions','diagnostic_runs','manual_corrections','retention_state','daily_character_exp')}))
         plan['fingerprint'] = digest(plan)
         # Rehearse migration/renames against this exact snapshot, without touching the source.
         with tempfile.TemporaryDirectory(prefix='exp-adoption-') as directory:

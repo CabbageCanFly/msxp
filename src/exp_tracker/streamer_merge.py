@@ -44,7 +44,6 @@ def preview(store, source, destination, mapping):
             # Archived duplicates have no recoverable minute-by-minute evidence to move. Preserve their original audit.
             raw=store.db.execute('''SELECT COUNT(*) FROM diagnostic_attempts a JOIN diagnostic_runs r ON r.run_id=a.run_id
                 WHERE r.character_id=?''',(cid,)).fetchone()[0]
-            raw+=store.db.execute('SELECT COUNT(*) FROM observations o JOIN sessions s ON s.id=o.session_id WHERE s.character_id=?',(cid,)).fetchone()[0]
             checkpoint=store.db.execute('SELECT cutoff FROM retention_state WHERE character_id=?',(cid,)).fetchone()
             if raw or not checkpoint:raise ValueError('duplicate character still has raw evidence; this merge supports archived duplicates only')
             latest=store.db.execute('SELECT MAX(observed_at) FROM daily_character_exp WHERE character_id=?',(cid,)).fetchone()[0]

@@ -28,7 +28,6 @@ def test_supported_display_level_survives_conflict_failure_and_quarantine(tracki
     append(d,6,'[32.00%]',visual_level=None,neural_level=None)
     assert get(d,75)['display_level']['value']==64
     assert not get(d,75)['percentage_state']['public_eligible']
-    assert store.state('alpha')['last_trusted'] is None
 
 
 def test_new_supported_level_replaces_badge_but_new_session_does_not_inherit_it(tracking):

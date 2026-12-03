@@ -39,7 +39,7 @@ def test_unreadable_gaps_age_only_presentation_and_recover_without_fake_gain(tra
     assert shown['estimates']['eta'] is None
     # No new measurement or elapsed interval exists until a new endpoint arrives.
     assert pace['coverage_seconds']['approximate']==(200 if gap<=60 or gap>=300 else 140)
-    before=store.state('alpha',as_of=NOW+timedelta(seconds=end))
+    before=store.state('alpha')
     index=11+gap//20
     at(d,index+1,end+20,'[34.00%]');at(d,index+2,end+40,'[34.02%]')
     p=present(d,end+40);pace=p['responsive_pace']
@@ -51,7 +51,7 @@ def test_unreadable_gaps_age_only_presentation_and_recover_without_fake_gain(tra
     rows=history(d.snapshot('alpha',now=NOW+timedelta(seconds=end+40)))
     assert not rows[-2]['connect_previous'] and rows[-1]['connect_previous']
     assert not p['windows']['5']['eligible']
-    assert store.state('alpha',as_of=NOW+timedelta(seconds=end))==before
+    assert store.state('alpha')==before
     assert not store.db.execute('SELECT 1 FROM observations').fetchone()
 
 

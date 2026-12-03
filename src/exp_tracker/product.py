@@ -545,8 +545,6 @@ def observed_display(snapshot, *, now):
             if when<=now:
                 if latest is None or when>datetime.fromisoformat(latest['timestamp']):latest=value
                 if value['exp'] is not None and (full is None or when>datetime.fromisoformat(full['timestamp'])):full=value
-    for point in snapshot.get('manual_observations',[]):
-        if datetime.fromisoformat(point['timestamp'])<=now and (latest is None or point['timestamp']>=latest['timestamp']):latest=point
     # Display context never enters reading(), numerical checks or progress inputs.
     display_level=None
     for row in rows:
@@ -738,8 +736,4 @@ def history(snapshot):
             interval_seconds=row['interval_seconds'],level=level_evidence(row),
             break_reason=comparison['reason'] if comparison else None))
         previous=value;previous_row=row;previous_point=point if eligible else None
-    for reading_value in snapshot.get('manual_observations',[]):
-        points.append(dict(event_id=reading_value['event_id'],timestamp=reading_value['timestamp'],percentage_review=None,
-            connect_previous=False,gain=None,reading=reading_value,status='manual_correction',fresh_at_capture=False,
-            interval_seconds=snapshot.get('interval_seconds') or 15,level=reading_value['level'],break_reason='manual_historical_correction'))
     return sorted(points,key=lambda p:p['timestamp'])

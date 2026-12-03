@@ -16,7 +16,6 @@ from exp_tracker.retention import prune
 from exp_tracker.store import Store, utc
 from exp_tracker.writer_lock import writer_lease
 from tests.test_autonomous_characters import AT, auto, config, record, sequence, named_low_exp_record  # noqa: F401
-from tests.test_store import profile, reading  # noqa: F401
 
 SINCE = AT + timedelta(seconds=45)
 BASELINE = AT + timedelta(minutes=2)
@@ -274,22 +273,6 @@ def test_manual_only_floor_repair_keeps_earlier_legitimate_assertion(auto):
     assert {e['id'] for e in store.manual_history('alpha', active_only=True)} == {legitimate['id'], result['baseline_id']}
     with Store(path, read_only=True) as cold:
         assert cold.db.execute('SELECT level FROM character_level_guard').fetchone()[0] == 67
-
-
-def test_trusted_observation_is_excluded_and_new_session_resumes(poisoned, profile):
-    _, store, _ = poisoned
-    sid = store._open_session(store._channel('alpha')['id'])['id']
-    bad = store.ingest('alpha', 'wrong-trusted', AT+timedelta(seconds=65), reading(1000, 1, level=87),
-                       profile=profile, session_id=sid)
-    assert bad['outcome'] == 'baseline'
-    plan = preview(poisoned)
-    assert any(r['kind'] == 'observation' and r['identity'] == str(bad['id']) for r in plan['affected_readings'])
-    result = apply(poisoned, plan)
-    assert store.state('alpha', as_of=BASELINE)['last_trusted'] is None
-    valid = store.ingest('alpha', 'correct-trusted', BASELINE+timedelta(seconds=15), reading(1000, 1, level=67),
-                         profile=profile, session_id=result['session_id'])
-    assert valid['outcome'] == 'baseline' and valid['gained_exp'] is None
-    assert store.db.execute('SELECT level FROM observations WHERE id=?', (bad['id'],)).fetchone()[0] == 87
 
 
 @pytest.mark.parametrize('case', ['wrong-id', 'wrong-name', 'unselected', 'missing-proof', 'null-proof', 'invalid-proof', 'changed-trigger', 'old-schema'])

@@ -21,7 +21,6 @@ from tests.test_identity_coordinator import coordinator  # noqa: F401
 from tests.test_admin_server import request
 from tests.test_character_profiles import get
 from tests.test_server import request as public_request
-from tests.test_store import profile  # noqa: F401
 
 REASON='Reviewed explicit database roster migration'
 NEW_TABLES=('streamer_runtime','streamer_roster_events','streamer_capture','streamer_roster_bootstrap')
@@ -156,15 +155,12 @@ def test_schema10_protected_admin_preview_and_save_do_not_install_roster(legacy1
     with Store(path,read_only=True) as store:assert len(store.manual_history('channel0'))==2
 
 
-@pytest.mark.parametrize('operation',['manual','tracking','retention'])
+@pytest.mark.parametrize('operation',['manual','retention'])
 def test_unrelated_schema10_cli_writers_preserve_schema(legacy10,operation):
     path=legacy10[3]
     if operation=='manual':
         from exp_tracker.manual_admin import main
         argv=['--db',str(path),'--channel','channel0','set','--character','Main 0','--level','30','--exp','125','--now']
-    elif operation=='tracking':
-        from exp_tracker.tracking import main
-        argv=['--db',str(path),'--channel','channel0','character','AnotherSaved']
     else:
         from exp_tracker.retention import main
         argv=['--db',str(path),'--apply']
@@ -1174,24 +1170,20 @@ def test_reserved_name_never_confirms_or_archives_pending_identity(managed):
         assert not store.db.execute('PRAGMA foreign_key_check').fetchall()
 
 
-def test_pending_character_rejects_nonautomatic_ingest_manual_assertions_and_renames(managed,profile):
+def test_pending_character_rejects_nonautomatic_manual_assertions_and_renames(managed):
     from exp_tracker.daily_snapshots import save as archive
     from exp_tracker.retention import prune
     from tests.test_autonomous_characters import config as header,AT
-    from tests.test_store import reading
     path=managed[3];change(path,'newcaster')
     with Store(path) as store:
         cid=store.add_character('newcaster','PendingOCR');store.select_character('newcaster',cid,at=AT)
-        sid=store.start_session('newcaster',at=AT);d=Diagnostics(store)
+        store.start_session('newcaster',at=AT);d=Diagnostics(store)
         h=header('nonauto');h.pop('automatic_characters');d.begin('nonauto','newcaster',h)
         for i in (1,2):
             r=record(i,None,at=AT+timedelta(seconds=20*i));r.pop('character_name')
             assert d.append('nonauto',r) and not d.append('nonauto',r)  # Stable held replay.
             stored=json.loads(store.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE run_id=? AND attempt_index=?',('nonauto',i)).fetchone()[0])
             assert not stored['current'] and 'identity_hold' in stored
-        trusted=store.ingest('newcaster','no-trusted',AT+timedelta(seconds=60),reading(),profile=profile,session_id=sid)
-        assert trusted['outcome']=='rejected' and trusted['reason']=='character_discovery_pending'
-        assert trusted['current_exp'] is None and trusted['gained_exp'] is None
         with pytest.raises(ValueError,match='PendingOCR'):
             store.correct_manual('newcaster','no-manual',cid,level=67,current_exp=1000,effective_at=AT)
         with pytest.raises(ValueError,match='reserved'):store.rename_character('newcaster',cid,'Alpha')
@@ -1208,9 +1200,8 @@ def test_pending_character_rejects_nonautomatic_ingest_manual_assertions_and_ren
         assert store.db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
     from exp_tracker.server import create_server
     with create_server(path,port=0,diagnostic_dashboard=True) as server:
-        code,_,body=public_request((server,None),'/api/streams/newcaster/state')
+        code,_,body=public_request((server,None),'/api/players/newcaster')
         assert code==200 and b'PendingOCR' not in body
-        assert json.loads(body)['selected_character']['label']=='\u2014'
 
 
 def test_roster_list_matches_individual_entries_with_one_join(tmp_path):

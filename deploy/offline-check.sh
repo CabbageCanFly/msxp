@@ -14,7 +14,8 @@ tracker=; proxy=
 trap 'kill $tracker $proxy 2>/dev/null || true; rm -rf "$tmp"' EXIT
 failed=0
 
-PYTHONPATH=src "$PY" tools/demo_tracking.py "$tmp/demo.sqlite3" >/dev/null
+PYTHONPATH=src "$PY" -c 'import sys; from exp_tracker.store import Store
+with Store(sys.argv[1]) as s: s.add_channel("demo"); s.select_character("demo", s.add_character("demo", "Synthetic")); s.start_session("demo")' "$tmp/demo.sqlite3"
 PYTHONPATH=src "$PY" -m exp_tracker.server --db "$tmp/demo.sqlite3" --port 18765 --public-only \
     --cors-origin "$ORIGIN" >"$tmp/tracker.log" 2>&1 &
 tracker=$!

@@ -11,7 +11,6 @@ from tests.test_product import tracking,NOW
 from tests.test_tracked_exp_totals import save
 from tests.test_diagnostic_history import config
 from tests.test_invalidations import apply,single
-from tests.test_store import profile,reading as recognition
 from tests.test_retention import metrics
 
 
@@ -114,25 +113,6 @@ def test_manual_point_is_archived_but_standalone_baseline_and_bad_capture_are_no
     assert row['exp_basis']=='derived_from_percentage'
 
 
-def test_trusted_replay_excludes_invalidated_latest_and_keeps_manual_fix_of_rejected_source(tracking,profile):
-    _,store,d=tracking
-    from exp_tracker.models import Recognition
-    session=store.state('alpha')['session']['id']
-    for i in (1,2):
-        store.ingest('alpha',f'ocr{i}',NOW+timedelta(hours=i),recognition(1000*i),profile=profile,session_id=session)
-    rejected=store.ingest('alpha','missing',NOW+timedelta(hours=3),Recognition('unreadable'),profile=profile,session_id=session)
-    store.correct_manual('alpha','fix',1,level=60,current_exp=34567,effective_at=NOW+timedelta(hours=3),
-        kind='point',target_kind='observation',target_event_id=str(rejected['id']))
-    last=store.ingest('alpha','invalid',NOW+timedelta(hours=4),recognition(5000),profile=profile,session_id=session)
-    apply(store,single(store,last['id'],kind='observation'))
-    # At the same actual time, the explicit operator fix wins over diagnostic OCR.
-    observed(d,'run',1,NOW+timedelta(hours=3));close(d,'run',1)
-    prune(store,now=NOW+timedelta(days=3),dry_run=False)
-    row,=daily(store)
-    assert row['observed_at']==utc(NOW+timedelta(hours=3)) and row['current_exp']==34567
-    assert row['source']=='manual_correction' and row['percentage_basis']=='derived_from_manual_exp'
-
-
 def test_snapshots_are_atomic_with_deletion(tracking,monkeypatch):
     _,store,d=tracking
     observed(d,'run',1,NOW);close(d,'run',1)
@@ -157,9 +137,9 @@ def test_snapshots_never_supply_public_or_trusted_metrics(tracking):
     d.begin('live','alpha',config('live'))
     observed(d,'live',1,now,bp=3400);observed(d,'live',2,now+timedelta(seconds=20),bp=3405)
     now+=timedelta(seconds=20)
-    public=d.directory({},now=now);rolling=metrics(d,now);trusted=store.state('alpha',as_of=now)
+    public=d.directory({},now=now);rolling=metrics(d,now);trusted=store.state('alpha')
     store.db.execute('UPDATE daily_character_exp SET level=199,current_exp=9223372036854775807,percentage_bp=9999')
-    assert d.directory({},now=now)==public and metrics(d,now)==rolling and store.state('alpha',as_of=now)==trusted
+    assert d.directory({},now=now)==public and metrics(d,now)==rolling and store.state('alpha')==trusted
 
 
 def test_schema_eight_upgrade_is_additive_and_readers_do_not_migrate(tmp_path):

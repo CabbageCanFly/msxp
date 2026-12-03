@@ -16,7 +16,6 @@ from tests.test_product import tracking,NOW
 from tests.test_tracked_exp_totals import save
 from tests.test_server import request
 from tests.test_exp_level_product import attempt,T43
-from tests.test_store import profile,reading
 from tests.test_publisher import clock
 
 
@@ -206,17 +205,6 @@ def test_duplicate_and_timestamp_scoped_point_resolution(tracking):
     with pytest.raises(ValueError,match='already corrected'):edit(store,20,kind='point',event_id='different-id')
     with pytest.raises(ValueError,match='no reading'):edit(store,21,kind='point')
     with pytest.raises(ValueError,match='exact effective'):edit(store,22,kind='point',target_kind='diagnostic',target_event_id='run:1')
-
-
-def test_trusted_observation_point_is_presented_without_mutating_trusted_evidence(tracking,profile):
-    _,store,d=tracking;cid=store.state('alpha')['selected_character_id'];sid=store.state('alpha')['session']['id']
-    row=store.ingest('alpha','trusted',at(10),reading(),profile=profile,session_id=sid)
-    original=tuple(store.db.execute('SELECT * FROM observations').fetchone())
-    event=edit(store,10,level=49,current_exp=1000,kind='point',target_kind='observation',target_event_id=row['id'])
-    assert get(d)['display_level']['value']==49 and get(d)['reading']['exp']=='1000'
-    assert history(d.snapshot('alpha',now=at(60)))[0]['reading']['provenance']['id']==event['id']
-    assert tuple(store.db.execute('SELECT * FROM observations').fetchone())==original
-    assert store.state('alpha')['last_trusted']['level']==row['level']
 
 
 def test_manual_seed_permits_existing_corroborated_obscured_hud_level_up(tracking):

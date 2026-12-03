@@ -1,5 +1,9 @@
 # EXP accounting across brief OCR interruptions
 
+> **Retired.** This describes the trusted calibrated-profile path (`Store.ingest`, `/overlay/CHANNEL`,
+> `/api/streams/CHANNEL/state`), removed in the Claude simplification pass. The current overlay is
+> `/live/overlay/CHANNEL`. The original code remains in Git history.
+
 Same-character, same-session, same-level trusted endpoints may contribute their
 nondecreasing net EXP difference even when intermediate OCR attempts failed.
 The existing transition validator still checks the endpoints and the **120-second

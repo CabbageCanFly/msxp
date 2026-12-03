@@ -247,10 +247,6 @@ function render() {
       const corrected=latest.manual_presentation;
       document.getElementById('latest-candidate').textContent=`Operator correction: Lv. ${corrected.level.value} · ${corrected.exp!=null?exactExp(corrected.exp)+' EXP':'estimated EXP only'} [${corrected.percentage ?? 'unavailable'}%]. Original OCR retained in the table; correction ${corrected.provenance.id}.`;
     }
-    const trusted = snapshot.trusted_state;
-    document.getElementById("trusted-summary").textContent = snapshot.session && trusted?.last_trusted?.session_id === snapshot.session.id ?
-      `Separate trusted engine: ${exactExp(trusted.observed_session_exp)} counted session EXP. Capture candidates do not contribute.` :
-      "Trusted session totals unavailable · no trusted session observations. These diagnostic candidates do not count EXP gains.";
     const last = rows.at(-1), holder = document.getElementById("latest-grammar");
     const card = !last?.candidate && !last?.percentage_only_candidate ? grammarCards(last) : null;
     holder.hidden = !card;

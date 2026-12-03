@@ -1,4 +1,4 @@
-"""Capture evidence persistence, replay and public projections; separate from trusted ingestion."""
+"""Capture evidence persistence, replay and public projections."""
 
 import argparse
 from collections import OrderedDict
@@ -21,7 +21,7 @@ from .exp_requirements import community_table, requirement
 from .diagnostic_progress import progress
 from .product import player,refresh,history,card_rows,PRODUCT_ROWS
 from .diagnostic_evidence import project
-from .manual import annotate,active,corrected_reading
+from .manual import annotate,corrected_reading
 
 DECODED_LIMIT_BYTES = 192 * 1024 * 1024  # Packed size; every channel's 640 recent rows (~1-1.5 MB each) with room.
 DECODED = OrderedDict()  # Payload digest -> marshal bytes, least recently used first.
@@ -411,7 +411,7 @@ class Diagnostics:
         """limit=None: the card's window, sized from the run's capture interval (card_rows)."""
         card=limit is None
         if not card and (type(limit) is not int or not 1<=limit<=PRODUCT_ROWS):raise ValueError('Invalid history limit')
-        state = self.store._state(channel, as_of=now)
+        state = self.store._state(channel)
         selected = next((c for c in state['characters'] if c['id'] == state['selected_character_id']), None)
         session = state['session']
         historical=any(v is not None for v in (session_id,run_id,before,start,end))
@@ -441,8 +441,7 @@ class Diagnostics:
             channel=state['channel'], selected_character=selected, session=session,
             source_status='waiting' if session else 'unconfigured', run_status='waiting', run_id=None,
             age_seconds=None, stale=False, interval_seconds=None, stale_after_seconds=45, poll_seconds=2,
-            observations=[], truncated=False, mixed_channels=False, latest_reading=None,
-            trusted_state=state)
+            observations=[], truncated=False, mixed_channels=False, latest_reading=None)
         result['manual_corrections'] = self.store.manual_history(channel,
             character_id=selected['id'] if selected else None,as_of=now) if selected else []
         from .retention import checkpoint
@@ -468,9 +467,6 @@ class Diagnostics:
             self._validity=states(self.store,selected['id'],'diagnostic',active_only=True) if selected else {}
             self._validity_key=validity_key
         validity=self._validity
-        result['manual_observations']=[corrected_reading(e,event_id='observation:'+e['target_event_id'])
-            for e in active(result['manual_corrections']) if e['kind']=='point' and e['target_kind']=='observation'
-            and e['session_id']==(session['id'] if session else None)]
         result.update(historical=historical or bool(session and session['ended_at']),
             history=dict(session_id=session['id'] if session else None,run_id=run_id,before=before,start=start,end=end,next_before=None))
         table, sha = community_table()

@@ -291,7 +291,7 @@ def test_sqlite_api_and_restart_share_quarantine_without_mutating_raw_or_trusted
     monkeypatch.setattr(http,'datetime',Clock);monkeypatch.setattr(persistence,'datetime',Clock)
     rows=sequence(['77.00','76.50','76.60'])
     with Store(configured) as store:
-        before=store.state('alpha',as_of=NOW);d=Diagnostics(store)
+        before=store.state('alpha');d=Diagnostics(store)
         d.begin('loss','alpha',dict(type='configuration',trusted=False,interval=15))
         def append(r):
             d.append('loss',dict(type='attempt',trusted=False,current=True,index=r['index'],
@@ -311,7 +311,7 @@ def test_sqlite_api_and_restart_share_quarantine_without_mutating_raw_or_trusted
         result=player(d.snapshot('alpha',now=clock[0]),now=clock[0])
         assert result['reading']['percentage']=='76.60' and result['segment']['readings']==1
         payloads=[r[0] for r in store.db.execute('select payload_json from diagnostic_attempts')]
-        assert store.state('alpha',as_of=NOW)==before
+        assert store.state('alpha')==before
         assert not store.db.execute('select 1 from observations').fetchone()
     with Store(configured,read_only=True) as store:
         assert player(Diagnostics(store).snapshot('alpha',now=clock[0]),now=clock[0])==result

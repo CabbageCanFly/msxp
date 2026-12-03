@@ -2,7 +2,7 @@
 
 Manifest examples contain id RUN/INDEX, split development|heldout, level,
 current_exp and percentage. crop_root is relative to the manifest; folders are
-RUN-crops/INDEX:04d/{level,exp}-crop.png, as emitted by benchmark_capture.py.
+RUN-crops/INDEX:04d/{level,exp}-crop.png, as emitted by the retired profile capture benchmark (Git history).
 Use separate processes for baseline and hybrid to compare peak memory fairly.
 Outputs include private labels; save under ignored artifacts/ or private/.
 """

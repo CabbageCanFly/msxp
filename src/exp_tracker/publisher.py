@@ -433,8 +433,9 @@ class Publisher:
                 character = view[0][2] if view else None
                 # A switched selection can show its saved profile before capture opens its next session.
                 if character is None and head['session_id'] is None:
-                    state=store._state(login,as_of=now)
-                    if state['reason']=='character_switch':character=head['selected_character_id']
+                    ended=store.db.execute('SELECT end_reason FROM sessions WHERE character_id=? ORDER BY id DESC LIMIT 1',
+                        (head['selected_character_id'],)).fetchone()
+                    if ended and ended[0]=='character_switch':character=head['selected_character_id']
                 roster = diagnostics.roster(login)
                 row = next((r for r in roster if r['id'] == (character or head['selected_character_id'])), None)
                 if view:

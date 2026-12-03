@@ -89,38 +89,10 @@ def test_checkpoint_is_atomic_on_failure(tracking,monkeypatch):
     assert not checkpoint(store,1)
     assert store._channel('alpha')['selected_character_id']==1
     monkeypatch.undo()
-    # A later failure (trusted anchors) leaves committed prefixes whole: checkpoint and deletion together.
-    monkeypatch.setattr(retention,'_trusted',lambda *args:(_ for _ in ()).throw(ValueError('trusted')))
-    with pytest.raises(ValueError,match='trusted'):prune(store,now=now,dry_run=False)
+    prune(store,now=now,dry_run=False)
     pruned=before-store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts').fetchone()[0]
     assert pruned>0 and checkpoint(store,1)['through_run']
     assert not store.db.execute('PRAGMA foreign_key_check').fetchall()
-
-
-def test_trusted_checkpoint_keeps_totals_anchor_and_monotonic_ids(tmp_path):
-    from tests.test_store import reading,START
-    from exp_tracker.glyphs import GlyphProfile,SYMBOLS
-    from exp_tracker.models import Recognition
-    calibration=GlyphProfile(9,{c:6 for c in SYMBOLS},{c:(1<<i,) for i,c in enumerate(SYMBOLS)})
-    path=tmp_path/'trusted.sqlite3'
-    with Store(path) as store:
-        store.add_channel('alpha');cid=store.add_character('alpha','Mage');store.select_character('alpha',cid,at=START)
-        session=store.start_session('alpha',at=START)
-        for i in range(10):
-            if i in (5,9):
-                store.ingest('alpha',f'missing{i}',START+timedelta(seconds=i*30-15),Recognition('unreadable'),profile=calibration,session_id=session)
-            last=store.ingest('alpha',str(i),START+timedelta(seconds=i*30),reading(1000+i*100),profile=calibration,session_id=session)
-        before=store.state('alpha',as_of=START+timedelta(minutes=5))
-        prune(store,now=START+timedelta(days=2),dry_run=False)
-        after=store.state('alpha',as_of=START+timedelta(minutes=5))
-        assert after['last_trusted']==before['last_trusted']
-        assert after['observed_session_exp']==before['observed_session_exp']==900
-        assert after['bridged_session_exp']==before['bridged_session_exp']==200
-        assert after['original_accounting']['bridged_session_exp']==200
-        assert store.db.execute('SELECT COUNT(*) FROM observations').fetchone()[0]==1
-        new=store.ingest('alpha','new',START+timedelta(days=2),reading(2100),profile=calibration,session_id=session)
-        assert new['id']>last['id']
-        assert not store.db.execute('PRAGMA foreign_key_check').fetchall()
 
 
 def test_corrections_and_invalidation_audit_survive_expiry(tracking):
@@ -256,27 +228,6 @@ def test_each_character_keeps_its_own_state_across_sessions(tracking):
     assert d.rolling_history('alpha',now=later)['tracked_exp'] is None
 
 
-def test_trusted_invalidation_checkpoint_preserves_revised_and_original_totals(tmp_path):
-    from tests.test_store import reading,START
-    from tests.test_invalidations import apply,single
-    from exp_tracker.glyphs import GlyphProfile,SYMBOLS
-    calibration=GlyphProfile(9,{c:6 for c in SYMBOLS},{c:(1<<i,) for i,c in enumerate(SYMBOLS)})
-    with Store(tmp_path/'trusted-invalid.sqlite3') as store:
-        store.add_channel('alpha');cid=store.add_character('alpha','Mage');store.select_character('alpha',cid,at=START)
-        session=store.start_session('alpha',at=START)
-        for i in range(10):
-            last=store.ingest('alpha',str(i),START+timedelta(seconds=i*30),reading(1000+i*100),profile=calibration,session_id=session)
-        apply(store,single(store,last['id'],kind='observation'))
-        now=START+timedelta(days=2)
-        before=store.state('alpha',as_of=now)
-        prune(store,now=now,dry_run=False)
-        after=store.state('alpha',as_of=now)
-        assert after['last_trusted']==before['last_trusted']
-        assert after['observed_session_exp']==before['observed_session_exp']==800
-        assert after['original_accounting']['observed_session_exp']==before['original_accounting']['observed_session_exp']==900
-        assert not store.db.execute('PRAGMA foreign_key_check').fetchall()
-
-
 def test_publisher_heads_and_live_checkpoints_change_on_retention(tracking):
     _,store,d=tracking;now=chain(d)
     cache={}
@@ -369,27 +320,6 @@ def test_mixed_expired_batch_disables_whole_restore_and_keeps_individual_restore
     assert history['action']=='restore'
     original=next(r for r in service.history('alpha',1)['batches'] if r['id']==batch['id'])
     assert original['remaining']==3 and original['expired_count']==2
-
-
-def test_retained_trusted_fk_anchor_is_still_expired_for_admin(tracking):
-    from tests.test_store import reading
-    from tests.test_invalidations import apply,single
-    from exp_tracker.glyphs import GlyphProfile,SYMBOLS
-    from exp_tracker.invalidations import Invalidations
-    _,store,d=tracking
-    calibration=GlyphProfile(9,{c:6 for c in SYMBOLS},{c:(1<<i,) for i,c in enumerate(SYMBOLS)})
-    session=store.state('alpha')['session']['id']
-    first=store.ingest('alpha','old1',NOW,reading(),profile=calibration,session_id=session)
-    last=store.ingest('alpha','old2',NOW+timedelta(seconds=20),reading(1100),profile=calibration,session_id=session)
-    apply(store,single(store,last['id'],kind='observation'))
-    prune(store,now=NOW+timedelta(days=3),dry_run=False)
-    assert store.db.execute('SELECT 1 FROM observations WHERE id=?',(last['id'],)).fetchone()
-    service=Invalidations(store)
-    original=service.excluded('alpha',1)['readings'][0]
-    assert original['original'] is not None and original['expired']
-    assert service.history('alpha',1)['batches'][0]['expired_count']==1
-    from exp_tracker.admin_server import details
-    assert all(r['expired'] for r in details(store,'alpha','1')['readings'])
 
 
 def test_repeated_rotations_pruning_and_cold_writers_match_unpruned_reference(tracking,tmp_path):

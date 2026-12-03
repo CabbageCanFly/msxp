@@ -10,7 +10,7 @@ from PIL import Image
 from exp_tracker.glyphs import GlyphProfile, match_exp
 from exp_tracker.models import Reading, Recognition, reading_errors
 from exp_tracker.parsing import parse_exp
-from exp_tracker.trust import guard_unverified_exp
+from exp_tracker.glyphs import guard_unverified_exp
 from exp_tracker.hud_locator import locate, level_reading
 
 

@@ -81,11 +81,7 @@ class Invalidations:
                 FROM diagnostic_attempts a JOIN diagnostic_runs r ON r.run_id=a.run_id
                 WHERE r.streamer_id=? AND r.character_id=? AND a.run_id=? AND a.attempt_index=?''',
                 (sid,cid,run,int(index))).fetchone()
-        elif kind=='observation' and isinstance(identity,str) and re.fullmatch(r'[1-9][0-9]{0,18}',identity):
-            if int(identity)>=2**63:raise ValueError('reading identity is too large')
-            row=self.db.execute('SELECT id AS source_id,CAST(id AS TEXT) AS target_event_id,session_id,observed_at AS original_at '
-                'FROM observations WHERE streamer_id=? AND character_id=? AND id=?',(sid,cid,int(identity))).fetchone()
-        else:raise ValueError('choose a diagnostic reading or SQLite observation')
+        else:raise ValueError('choose a diagnostic reading')
         if row is None or row['session_id'] is None:raise ValueError('reading does not belong to this character and recording')
         result=dict(row,kind=kind)
         result['original_at']=utc(datetime.fromisoformat(result['original_at']))
@@ -117,15 +113,13 @@ class Invalidations:
                 SELECT 'diagnostic' AS kind,a.id AS source_id,a.run_id||':'||a.attempt_index AS target_event_id,
                     r.session_id,COALESCE(a.received_at,a.attempted_at) AS original_at
                 FROM diagnostic_attempts a JOIN diagnostic_runs r ON r.run_id=a.run_id WHERE r.streamer_id=? AND r.character_id=?
-                    AND '''+DIAGNOSTIC_TIME+'''>=? AND '''+DIAGNOSTIC_TIME+'''<?
-                UNION ALL SELECT 'observation',id,CAST(id AS TEXT),session_id,observed_at FROM observations
-                    WHERE streamer_id=? AND character_id=? AND session_id IS NOT NULL AND observed_at>=? AND observed_at<?)
-                ORDER BY kind,source_id LIMIT ?''',(sid,cid,start,end,sid,cid,start,end,MAX_SELECTION+1))]
+                    AND '''+DIAGNOSTIC_TIME+'''>=? AND '''+DIAGNOSTIC_TIME+'''<?)
+                ORDER BY kind,source_id LIMIT ?''',(sid,cid,start,end,MAX_SELECTION+1))]
         if len(rows)>MAX_SELECTION:raise ValueError(f'more than {MAX_SELECTION:,} readings match; choose a smaller range')
         if 'only' in spec:
             only=spec['only']
             if ('kind' in spec or 'batch_id' in spec or not isinstance(only,list) or len(only)>MAX_SELECTION or any(not isinstance(k,list) or len(k)!=2 or
-                    k[0] not in ('diagnostic','observation') or not isinstance(k[1],str) for k in only)):
+                    k[0]!='diagnostic' or not isinstance(k[1],str) for k in only)):
                 raise ValueError('invalid explicit reading selection')
             chosen={tuple(k) for k in only}
             rows=[r for r in rows if (r['kind'],r['target_event_id']) in chosen]
@@ -155,17 +149,10 @@ class Invalidations:
     def original(self, row):
         from .diagnostic_log import observation
         result=dict(row,identity=row['target_event_id'],timestamp=row['original_at'])
-        if row['kind']=='diagnostic':
-            raw=self.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE id=?',(row['source_id'],)).fetchone()
-            if raw is None:return dict(result,original=None,expired=True)
-            value=observation(json.loads(raw[0]));pair=value['candidate'] or value['percentage_only_candidate'] or {}
-            result['original']=dict(level=value['visual_level'],current_exp=pair.get('exp'),percentage=pair.get('percentage'))
-        else:
-            raw=self.db.execute('SELECT level,current_exp,percentage_bp,outcome FROM observations WHERE id=?',(row['source_id'],)).fetchone()
-            if raw is None:return dict(result,original=None,expired=True)
-            bp=raw['percentage_bp']
-            result['original']=dict(level=raw['level'],current_exp=str(raw['current_exp']) if raw['current_exp'] is not None else None,
-                                    percentage=f'{bp//100}.{bp%100:02}' if bp is not None else None,outcome=raw['outcome'])
+        raw=self.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE id=?',(row['source_id'],)).fetchone()
+        if raw is None:return dict(result,original=None,expired=True)
+        value=observation(json.loads(raw[0]));pair=value['candidate'] or value['percentage_only_candidate'] or {}
+        result['original']=dict(level=value['visual_level'],current_exp=pair.get('exp'),percentage=pair.get('percentage'))
         from .retention import expired
         cid=self.db.execute('SELECT character_id FROM sessions WHERE id=?',(row['session_id'],)).fetchone()[0]
         result['expired']=expired(self.store,cid,row['original_at'])
@@ -221,8 +208,7 @@ class Invalidations:
     def history(self, login, cid, before=None):
         sid=self.owner(login,cid)
         if self.store.schema_version<7:return dict(batches=[],next_before=None)
-        expired="""(e.kind='diagnostic' AND NOT EXISTS(SELECT 1 FROM diagnostic_attempts a WHERE a.id=e.source_id))
-            OR (e.kind='observation' AND NOT EXISTS(SELECT 1 FROM observations o WHERE o.id=e.source_id))"""
+        expired="""(e.kind='diagnostic' AND NOT EXISTS(SELECT 1 FROM diagnostic_attempts a WHERE a.id=e.source_id))"""
         if self.store.schema_version>=8:
             expired+=' OR EXISTS(SELECT 1 FROM retention_state t WHERE t.character_id=b.character_id AND e.original_at<=t.cutoff)'
         rows=self.db.execute('''SELECT b.*,c.id AS commit_id,c.recorded_at AS committed_at,

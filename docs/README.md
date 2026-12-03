@@ -12,7 +12,7 @@ evaluation and development commands. See [production organization and migration]
 | --- | --- | --- |
 | A stream is missing or late | `exp_tracker/msxp.py` launches `src/exp_tracker/coordinator.py`. In the split VPS installation the capture unit invokes the latter directly. `exp_tracker/capture_schedule.py` owns deadlines, worker completion and HUD backoff. `roster_runtime.Reconciler` applies database roster changes on that thread. `src/exp_tracker/run_writer.py` owns run logs, rotation rollback and committed identity-switch receipts. | Workers acquire and recognize frames. The coordinator owns the capture writer lease and commits completed attempts. Check the requested cadence, category status, missing-HUD backoff and worker timings before changing concurrency. |
 | A digit, level or name looks wrong | `src/exp_tracker/capture.py` calls the video decoder, HUD locator and OCR workers. `src/exp_tracker/tesseract_worker.py` and `src/exp_tracker/neural_worker.py` are runtime processes. `exp_tracker/diagnostic_ocr.py` interprets raw EXP text and `neural_level.py` prepares and parses the level field. | Inspect the raw line, confidence, candidate, frame age and identity hold together. A strict numeric pair can still be wrong. Character attribution uses separate name evidence. |
-| A reading appears in one view but not another | `diagnostics.py` persists diagnostic attempts and reconstructs observations. `diagnostic_evidence.py` and `diagnostic_percentage.py` govern eligibility. `store.py` also owns a distinct trusted observation and correction path. | Follow streamer, character, session, run and timestamp through the replay. Quarantine, invalidation and gaps can leave the last reading visible while pace or ETA becomes unavailable. |
+| A reading appears in one view but not another | `diagnostics.py` persists diagnostic attempts and reconstructs observations. `diagnostic_evidence.py` and `diagnostic_percentage.py` govern eligibility. `store.py` owns streamers, characters, sessions and manual corrections. | Follow streamer, character, session, run and timestamp through the replay. Quarantine, invalidation and gaps can leave the last reading visible while pace or ETA becomes unavailable. |
 | A card is stale or totals disagree | `rolling_history.py`, `pace_intervals.py` and `product.py` build the history and public values. `publisher.py` builds and projects the packets served by `server.py`. | The homepage is a compact projection. Its displayed reading has a timestamp. The detail response also includes the latest attempt, which may have produced no reading. |
 | History changes after retention or restart | `retention.py` checkpoints eligible history and prunes in transactions. The API owns a separate disposable publication cache. `publication_cache.code_revision()` fingerprints backend Python and data. | Keep the tracking database and its ownership marker together. A code update can force cold publication. Restored cards carry their original computation and reading times. See [restart recovery](restart-recovery.md) and [retention](24h-retention.md). |
 | An asset works on Pages but fails locally | `tools/export_pages.py` builds the static public site. The Python product routes in `server.py` serve shared templates with their own asset allowlists. `admin_server.py` serves the separate private administration interface. | `web/overlay-style.js` shares palette and URL validation between public and local overlays; their layout choices and defaults remain separate. Exercise both hosting paths when changing a shared page dependency. The browser overlay consumes public data and needs no admin credentials. |
@@ -28,7 +28,7 @@ The archived investigations below record the workload and revision behind each m
 
 - [Database-managed streamers](database-streamer-roster.md) · [Admin and corrections](manual-exp-admin.md)
 - [Twitch status keys](twitch-authentication.md) · [Twitch Turbo playback](twitch-turbo.md)
-- [Multi-character profiles and History](multi-character-profiles.md) · [OBS overlay and read-only API](overlay.md)
+- [Multi-character profiles and History](multi-character-profiles.md)
 - [Twitch username changes and profile merges](streamer-username-changes.md)
 - [Personal tracker in the browser (`/local`)](local-tracker.md): share your game window, no install
 - [Current demo](../README.md#try-it-in-5-minutes) · [Real-data preview](product-preview.md)
@@ -49,7 +49,6 @@ The archived investigations below record the workload and revision behind each m
 
 ## Tracking and EXP math
 
-- [Tracking engine](tracking.md) · [Accounting across gaps](accounting.md)
 - [Level evidence](mvp-level-evidence.md) · [EXP/hour from endpoints](endpoint-exp-pace.md) · [Rolling windows across gaps](rolling-window-gaps.md)
 
 ## Website and player experience
@@ -111,6 +110,7 @@ and intentional compatibility names are listed in the [migration guide](producti
 
 ### Tracking and history milestones
 
+- Retired trusted path: [tracking engine](tracking.md), [accounting across gaps](accounting.md), [old OBS overlay and state API](overlay.md)
 - Validity: [EXP validity and level policy](exp-validity-level-policy.md), [percentage quarantine](percentage-quarantine.md),
   [prompt level-ups](prompt-levelup-and-window-gaps.md), [stationary EXP after level-up](stationary-level-up.md),
   [numeric gaps and percentage recovery](numeric-gap-and-percentage-recovery.md)

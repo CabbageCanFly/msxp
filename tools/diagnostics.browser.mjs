@@ -71,7 +71,6 @@ try {
   if (dashboard) {
     assert.equal(await evaluate('document.getElementById("persisted").hidden'), false);
     assert.equal(await evaluate('document.getElementById("assignment").textContent'), expected.selected_character.label);
-    assert.match(await evaluate('document.getElementById("trusted-summary").textContent'), /no trusted session observations|Separate trusted engine/);
   }
   const displayed = await evaluate(`[...document.querySelectorAll('#readings tr')].map(row => ({
     raw:row.children[2].querySelector('code').textContent,

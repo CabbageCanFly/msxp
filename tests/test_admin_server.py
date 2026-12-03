@@ -12,7 +12,6 @@ from exp_tracker.store import Store
 from tests.test_manual_admin import at, current
 from tests.test_product import tracking
 from tests.test_server import MemorySocket, request as public_request
-from tests.test_store import profile, reading
 from tests.test_tracked_exp_totals import save
 
 
@@ -274,26 +273,6 @@ def test_old_schema_preview_migrates_only_disposable_copy(tmp_path):
         preview(server, dict(action='set', channel='alpha', character_id='1', level='42', exp='1000', use_now=True))
     assert path.read_bytes() == before
     with Store(path, read_only=True) as store:assert store.schema_version == 3
-
-
-def test_trusted_and_rejected_observations_and_historical_point(admin, profile):
-    server, store, _ = admin
-    sid = store.state('alpha')['session']['id']
-    trusted = store.ingest('alpha', 'trusted', at(1), reading(), session_id=sid, profile=profile)
-    rejected = store.ingest('alpha', 'rejected', at(2), reading(), session_id=sid)
-    rows = {r['identity']:r for r in request(server)[2]['readings']}
-    assert rows[trusted['id']]['presentation']['exp'] == '1000'
-    assert rows[trusted['id']]['presentation']['evidence'] == 'trusted_sqlite_ocr'
-    assert rows[rejected['id']]['presentation']['exp'] is None
-    assert rows[rejected['id']]['presentation']['percentage'] is None
-    assert rows[rejected['id']]['presentation']['evidence'] == 'rejected_sqlite_ocr'
-    data = baseline(store); data.update(action='correct', target_kind='observation', target_event_id=str(trusted['id']),
-                                       effective_at=trusted['observed_at'], level='49')
-    result = commit(server, data)
-    rows = {r['identity']:r for r in request(server)[2]['readings']}
-    assert rows[trusted['id']]['original']['level'] == 60
-    assert rows[trusted['id']]['presentation']['provenance']['id'] == result['event']['id']
-    assert store.state('alpha')['last_trusted']['level'] == 60
 
 
 def test_invalidated_character_leaves_public_pages_until_restored(admin):

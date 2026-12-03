@@ -1,5 +1,9 @@
 # Minimal durable tracking
 
+> **Retired.** This describes the trusted calibrated-profile path (`Store.ingest`, `/overlay/CHANNEL`,
+> `/api/streams/CHANNEL/state`), removed in the Claude simplification pass. The current overlay is
+> `/live/overlay/CHANNEL`. The original code remains in Git history.
+
 Diagnostic-only follow-up: [continuous history and backup](continuous-alpha.md).
 Schema 4 adds indexed diagnostic session lookup without changing trusted tables,
 gains or validation. Writer initialization migrates transactionally; HTTP can
