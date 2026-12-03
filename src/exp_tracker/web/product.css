@@ -761,11 +761,16 @@ html, body.product { overflow-x:clip; }
 .exp-page-foot a { color:var(--text-soft); }
 @media(max-width:860px) { .exp-planner .planner-table { height:240px; } .exp-layout { grid-template-columns:minmax(0,1fr); } .exp-layout::before { display:none; } .exp-planner { grid-area:2 / 1; position:static; } .exp-board { max-height:none; } .exp-page-scroll { flex:none; max-height:60vh; } }
 @media(max-width:650px) { .exp-page-table th, .exp-page-table td { padding:5px 12px; } .exp-page-intro { padding:10px 14px 8px; } .exp-planner .planner { padding:12px 14px 14px; } }
-/* Long lists: section labels above the first live and first offline rows, the alts note and "Show more" (product.js arrange). */
-.product .entry[data-divider] { position:relative; margin-top:30px; }
-.product .entry[data-divider]::before { content:attr(data-divider); position:absolute; left:6px; bottom:calc(100% + 7px); color:var(--text-soft); font-size:12px; font-weight:800; letter-spacing:.4px; text-transform:uppercase; text-shadow:#000 0 0 6px; pointer-events:none; }
-.product .entry .alts { display:block; color:var(--text-muted); font-size:11px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.product .entry a.alts { position:relative; z-index:1; color:var(--gold); text-decoration:none; }
+/* Long lists: each group's label above its first row, in the toolbar captions' style (SORT BY, JOB) and left edge,
+   with a rule to the right: 12px under the pills and 5px above its row, as SORT BY sits under the header and above the pills. */
+.product .entry[data-divider] { position:relative; margin-top:16px; }
+.product .entry[data-divider]:not(:first-child) { margin-top:32px; }  /* Sibling margins collapse: 12px above the label here too. */
+.product .entry[data-divider]::before { content:attr(data-divider); position:absolute; left:2px; bottom:calc(100% + 5px); padding-right:10px;
+  z-index:1; background:var(--surface); color:var(--text-muted); font-size:10px; font-weight:800; line-height:15px; letter-spacing:1px; text-transform:uppercase; pointer-events:none; }
+.product .entry[data-divider]::after { content:''; position:absolute; left:2px; right:0; bottom:calc(100% + 12px); border-top:1px solid var(--line); pointer-events:none; }
+/* The alt a search found takes the channel's line (product.js altsNote), so the row keeps its height. */
+.product .entry .alts { display:block; min-width:0; color:var(--gold); font-size:11px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-decoration:none; }
+.product .entry a.alts { position:relative; z-index:1; }
 .product .entry a.alts:hover { text-decoration:underline; }
 .product .more { display:block; margin:4px auto 10px; }
 /* A faint "/" in the search box says the key focuses it; hidden while typing, once filled, and on touch screens. */
@@ -773,9 +778,5 @@ html, body.product { overflow-x:clip; }
 .search-key { position:absolute; right:8px; top:50%; transform:translateY(-50%); min-width:9px; padding:0 4px; border:1px solid var(--line-strong); border-radius:4px; color:var(--text-muted); font:700 11px/16px var(--font-ui); text-align:center; opacity:.7; pointer-events:none; }
 #character-filter:is(:focus,:not(:placeholder-shown)) + .search-key { display:none; }
 @media(hover:none) { .search-key { display:none; } }
-/* Phones: identity is display:contents there, so only a search match shows, in the channel's place. */
-@media(max-width:650px) {
-  .product .entry .alts { display:none; }
-  .product .entry .alts[data-found] { display:block; grid-area:channel; margin:2px 0 0; }
-  .product .entry:has(.alts[data-found]) .channel { display:none; }
-}
+/* Phones: identity is display:contents there, so the alt a search found takes the channel's grid area. */
+@media(max-width:650px) { .product .entry .alts { grid-area:channel; margin:2px 0 0; } }

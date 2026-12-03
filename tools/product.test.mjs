@@ -2414,7 +2414,7 @@ test('long lists show live rows first under section labels, then grow a page at 
   p.context.fixtures=[...Array.from({length:120},(_,i)=>at(`off${i}`,90-i%80,true)),at('live1',10),at('live2',3)];
   p.run('data={players:fixtures};renderBoard()');
   const rows=()=>p.elements.entries.children;
-  assert.deepEqual(rows().slice(0,2).map(r=>[r.dataset.channel,r.dataset.divider]),[['live1','Live now · 2'],['live2',undefined]]);
+  assert.deepEqual(rows().slice(0,2).map(r=>[r.dataset.channel,r.dataset.divider]),[['live1','Online · 2'],['live2',undefined]]);
   assert.equal(rows()[2].dataset.divider,'Offline · 120');assert.equal(rows()[2].dataset.rank,1);  // Global rank.
   assert.equal(rows().length,50);assert.equal(p.elements.more.hidden,false);assert.equal(p.elements.more.textContent,'Show 50 more · 72 not shown');
   assert.equal(p.elements['board-count'].textContent,'122 players');
@@ -2423,17 +2423,26 @@ test('long lists show live rows first under section labels, then grow a page at 
   p.elements.more.listeners.click();assert.equal(rows().length,122);assert.equal(p.elements.more.hidden,true);
   p.elements['character-filter'].value='off1';p.run('renderBoard()');assert.equal(rows().length,31);  // off1, off10-19, off100-119.
   p.elements['character-filter'].value='';p.run('renderBoard()');assert.equal(rows().length,50);
-  p.run("presence='online';renderBoard()");assert.deepEqual(rows().map(r=>r.dataset.divider),[undefined,undefined]);
+  p.run("presence='online';renderBoard()");assert.deepEqual(rows().map(r=>r.dataset.divider),['Online · 2',undefined]);
+  p.run("presence='offline';renderBoard()");assert.equal(rows()[0].dataset.divider,'Offline · 120');
 });
 
-test('streamer search finds a channel by its other characters and names the one it found',()=>{
+test('streamer search finds a channel by its other characters and names the one it found in the channel line',()=>{
   const p=page('board');
   p.context.fixtures=[player({channel:'a',alts:[{id:7,label:'SideKick',level:31}]}),player({channel:'b'})];
   p.run('data={players:fixtures};renderBoard()');
-  const note=()=>p.elements.entries.children[0].children[2].children.at(-1);
-  assert.equal(note().textContent,'+1 alt');assert.equal(note().title,'Also plays SideKick (Lv. 31)');
+  const line=()=>p.elements.entries.children[0].children[2].children;  // Name line, then the channel or the alt found.
+  assert.equal(line().length,2);assert.equal(line()[1].className,'channel');  // No alt note by default.
   p.elements['character-filter'].value='kick';p.run('renderBoard()');
-  assert.deepEqual(p.elements.entries.children.map(r=>r.dataset.channel),['a']);assert.equal(note().textContent,'also SideKick · Lv. 31');
+  assert.deepEqual(p.elements.entries.children.map(r=>r.dataset.channel),['a']);
+  assert.equal(line().length,2);assert.equal(line()[1].textContent,'also SideKick · Lv. 31');assert.equal(line()[1].title,'ttv/a also plays SideKick (Lv. 31)');
+  p.elements['character-filter'].value='a';p.run('renderBoard()');assert.equal(line()[1].className,'channel');  // Its own channel matched.
+});
+
+test('Esc leaves the search box and keeps the search',()=>{
+  const p=page('board'),box=p.elements['character-filter'];let blurred=0,prevented=0;box.blur=()=>blurred++;box.value='fox';
+  box.listeners.keydown({key:'Escape',preventDefault:()=>prevented++});box.listeners.keydown({key:'x',preventDefault:()=>prevented++});
+  assert.deepEqual([blurred,prevented,box.value],[1,1,'fox']);
 });
 
 test('/ focuses the list search unless typing somewhere, as on Google and YouTube',()=>{
