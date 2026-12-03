@@ -57,6 +57,11 @@ test('profile chart opens on 1 min bars while EXP is being read, else on 24h, an
   assert.equal((await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'})).run('bucketSeconds'),300);
   assert.equal((await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'},3.5)).run('bucketSeconds'),300);
   assert.equal((await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'},4)).run('bucketSeconds'),1800);  // A day worth showing.
+  // Live with only the % read: Pace first, and the overlay builder offers General + Pace.
+  const high=await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'});
+  assert.equal(high.run('chartMode'),'pace');assert.match(high.elements['overlay-url'].value,/layout=pace/);
+  assert.equal((await opened(30,undefined,{exp:null,evidence:'strict_percentage_only'})).run('chartMode'),'exp');  // Offline: the day.
+  assert.equal((await opened(2)).run('chartMode'),'exp');
   assert.equal((await opened(2,undefined,{},8)).run('bucketSeconds'),60);  // Exact EXP: minutes stay meaningful.
   assert.equal((await opened(30,undefined,{exp:null,evidence:'strict_percentage_only'})).run('bucketSeconds'),1800);
   const p=await opened(2);
@@ -2510,18 +2515,31 @@ test('/ focuses the list search unless typing somewhere, as on Google and YouTub
   assert.deepEqual([focused,prevented],[1,1]);
 });
 
-test('Pace is EXP per hour over the 10 minutes before each minute, from captured intervals only, with gaps left empty',()=>{
+test('Pace counts EXP read across a missed capture evenly over it, lets unjoined time dip gradually, and never breaks the line',()=>{
   const p=page('player');
-  const t0=Date.parse('2026-01-01T00:00:00Z'),row=(i,amount=5000,connect=true)=>({connect_previous:connect,
-    gain:{start:new Date(t0+(i-1)*20000).toISOString(),end:new Date(t0+i*20000).toISOString(),value:{approximate:amount}}});
-  // 30 min of 20 s captures at 5,000 EXP each (900K/h), then a 5 min capture gap, then 10 more minutes.
-  const history=[...Array.from({length:90},(_,i)=>row(i+1)),...Array.from({length:30},(_,i)=>row(i+106,5000,i>0))];
-  p.context.fixture=history;
-  const series=p.run(`paceSeries(fixture,${t0+135*20000})`);
-  assert.equal(series.points[0].time,t0+600000);  // The first point has a full 10 minutes behind it.
-  assert.equal(Math.round(series.points[0].value),900000);
-  const at=minutes=>series.points.find(q=>q.time===t0+minutes*60000);
-  assert.equal(Math.round(at(30).value),900000);
-  assert.equal(at(38).value,null);  // 2 of the 10 minutes captured after the gap: no point rather than a guess.
-  assert.equal(Math.round(at(45).value),900000);  // Captured time only: the gap counts as neither EXP nor time.
+  const t0=Date.parse('2026-01-01T00:00:00Z'),span=(from,to,amount,connect=true)=>({connect_previous:connect,
+    gain:{start:new Date(t0+from*1000).toISOString(),end:new Date(t0+to*1000).toISOString(),value:{approximate:amount}}});
+  const every=(from,to,connect=true)=>Array.from({length:(to-from)/20},(_,i)=>span(from+i*20,from+i*20+20,5000,connect || i>0));
+  // 900K/h for 30 min; a 5 min missed capture whose 75,000 EXP the next reading shows; 15 more min; then readings that
+  // don't join the previous ones (a reset) after another 5 min.
+  p.context.fixture=[...every(0,1800),span(1800,2100,75000),...every(2100,3000),...every(3300,3900,false)];
+  const series=p.run(`paceSeries(fixture,${t0+3900000})`);
+  const at=minutes=>Math.round(series.points.find(q=>q.time===t0+minutes*60000).value);
+  assert.equal(series.points[0].time,t0+600000);
+  assert.ok(series.points.every(q=>Number.isFinite(q.value)));  // No gaps, ever.
+  assert.equal(at(10),900000);assert.equal(at(33),900000);assert.equal(at(40),900000);  // Through the missed capture.
+  assert.equal(at(55),450000);  // 5 of the last 10 min unjoined: a gradual dip, not a break.
+  assert.equal(at(65),870000);  // The first reading after the reset joins nothing: its 20 s count as none.
+});
+
+test('General + Pace overlay draws the Pace line in the General card strip',()=>{
+  const p=page('overlay',undefined,'?layout=pace');
+  assert.equal(p.context.document.body.dataset.layout,'card');assert.equal(p.context.document.body.dataset.graph,'pace');
+  const t0=Date.parse('2026-01-01T00:00:00Z'),history=Array.from({length:90},(_,i)=>({connect_previous:true,
+    gain:{start:new Date(t0+i*20000).toISOString(),end:new Date(t0+i*20000+20000).toISOString(),value:{approximate:5000}}}));
+  p.context.fixture={history,player:player({latest_attempt_at:new Date(t0+1800000).toISOString()})};
+  p.run('data=fixture;drawOverlayPace(el("general-chart"))');
+  const line=p.elements['general-chart'].children.find(n=>n.tag==='polyline');
+  assert.ok(line && line.attributes.points.split(' ').length>=20);
+  assert.equal(p.elements['general-history-caption'].textContent,'EXP / hour · last hour');
 });

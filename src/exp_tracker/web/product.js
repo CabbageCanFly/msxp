@@ -73,7 +73,7 @@ let chartWindow=60,longChartWindow=1440,lineWindow=15,bucketDecided=false,syncBu
 let dailyDays=30,dailyKey='',dailyData=null,dailyRequested=false,dailyController=null,dailyError=false,dailyDrawKey='';
 const dailyCache=new Map();
 // Overlay options come from the copied overlay URL; anything unknown falls back to the first choice.
-const OVERLAY_CHOICES={layout:['card','bar','rates','chart'],title:['site','tracker','none'],icon:['off','on'],job:['off','on'],showlevel:['on','off'],name:['both','character','twitch','none'],theme:['night','day','red','green','blue','purple'],interval:['60','300','1800'],range:['60','15','30','720','1440']};
+const OVERLAY_CHOICES={layout:['card','bar','rates','chart','pace'],title:['site','tracker','none'],icon:['off','on'],job:['off','on'],showlevel:['on','off'],name:['both','character','twitch','none'],theme:['night','day','red','green','blue','purple'],interval:['60','300','1800'],range:['60','15','30','720','1440']};
 const {colors: OVERLAY_COLORS, themes: THEME_COLORS, headerInk, randomOverlayColors} = OverlayStyle;
 // Colors dim only once values are this old; the ~1 min stale flag is too twitchy for a cosmetic cue.
 const FADE_AFTER_SECONDS=300;
@@ -85,13 +85,14 @@ function overlayOptions(search) {
 let overlayStatsOptions = {};
 function applyOverlay(o) {
   overlayStatsOptions = o;
-  Object.assign(document.body.dataset,{layout:o.layout,theme:o.theme,name:o.name,icon:o.icon,job:o.job,showlevel:o.showlevel,title:o.title,interval:o.interval,range:o.range});
+  // General + Pace is the General card with the Pace line in its chart strip: same styles, one more graph.
+  Object.assign(document.body.dataset,{layout:o.layout==='pace'?'card':o.layout,graph:o.layout==='pace'?'pace':'bars',theme:o.theme,name:o.name,icon:o.icon,job:o.job,showlevel:o.showlevel,title:o.title,interval:o.interval,range:o.range});
   document.body.dataset.headerInk=headerInk(o.header ?? THEME_COLORS[o.theme].header);
   document.body.dataset.panelInk=o.background?headerInk(o.background):'';
   const historyLabel=`${Number(o.interval)/60} min · ${o.range==='1440'?'24h':o.range==='720'?'12h':o.range==='60'?'last hour':`last ${o.range} min`}`;
   if(view==='overlay'){
-    el('general-history-caption').textContent=historyLabel;
-    el('general-chart').setAttribute('aria-label',`EXP history: ${historyLabel}; dashes mean no data`);
+    el('general-history-caption').textContent=o.layout==='pace'?'EXP / hour · last hour':historyLabel;
+    el('general-chart').setAttribute('aria-label',o.layout==='pace'?'EXP per hour over the last hour':`EXP history: ${historyLabel}; dashes mean no data`);
     // The EXP chart layout follows the same interval and window as the General card (and the chart panel's pills).
     el('hour-caption').textContent=`EXP per ${historyLabel}`;
     el('overlay-chart').setAttribute('aria-label',`EXP gained per ${historyLabel}`);
@@ -615,8 +616,11 @@ function renderPlayer() {
   if(view==='player' && p && !bucketDecided){
     bucketDecided=true;
     const filled=rollingData && rollingData.character_id===p.character?.id?(rollingData.buckets ?? []).filter(b=>b.chart_value?.approximate>0).length:0;
-    bucketSeconds=!(Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000)?1800:r?.exp!=null?60:filled>=8?1800:300;
-    syncBuilder?.();
+    const live=Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000;
+    bucketSeconds=!live?1800:r?.exp!=null?60:filled>=8?1800:300;
+    // Only the % read and live: Pace shows their EXP / hour where bars can't, here and in the overlay builder's default.
+    if(live && r?.exp==null && r?.percentage!=null)chartMode='pace';
+    syncBuilder?.(chartMode==='pace');
   }
   if(view==='player') {
     const uptime=streamUptime(p),label=uptime?`Live for ${uptime}`:'';
@@ -733,7 +737,8 @@ function renderPlayer() {
       const total=p.tracked_windows?.[minutes];
       return total?.available?expText(total.gain?.approximate):'—';
     });
-    if(document.body.dataset.layout==='card')drawHourChart(el('general-chart'),Number(document.body.dataset.interval),Number(document.body.dataset.range)*60);
+    if(document.body.dataset.layout==='card' && document.body.dataset.graph==='pace')drawOverlayPace(el('general-chart'));
+    else if(document.body.dataset.layout==='card')drawHourChart(el('general-chart'),Number(document.body.dataset.interval),Number(document.body.dataset.range)*60);
     else if(document.body.dataset.layout==='chart')drawHourChart(el('overlay-chart'),Number(document.body.dataset.interval),Number(document.body.dataset.range)*60);
   }
   if(view==='player') {
@@ -851,6 +856,17 @@ function drawExpHistory() {
   const count=chart.bins.filter(b=>b.value!=null).length;
   el('history-note').textContent=`${chart.seconds/60} min per bar · last ${chart.range<3600?chart.range/60+' min':chart.range/3600+' hours'} · times in ${zoneLabel()}${count?'':' · no data in this period'}`;
   el('history-note').title='The 24h view always includes all levels.';
+}
+// The General + Pace overlay's strip: the profile's Pace line over the last hour, scaled to its own peak.
+function drawOverlayPace(svg,range=3600) {
+  svg.replaceChildren();
+  const history=data?.history ?? [],series=paceSeries(history,Date.parse(data?.player?.latest_attempt_at ?? history.at(-1)?.timestamp));
+  const start=series?series.end-range*1000:0,points=series?.points.filter(p=>p.time>=start) ?? [];
+  if(points.length<2)return;
+  const top=Math.max(1,...points.map(p=>p.value)),x=t=>(t-start)/(range*1000)*462,y=v=>74-v/top*70;
+  const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');
+  line.setAttribute('points',points.map(p=>`${x(p.time).toFixed(1)},${y(p.value).toFixed(1)}`).join(' '));line.setAttribute('class','pace-line');
+  svg.append(line);
 }
 // Overlay history uses the same minute intervals and 24h buckets as the player chart.
 function drawHourChart(svg=el('overlay-chart'),seconds=300,range=3600) {
@@ -979,54 +995,51 @@ function drawDailyHistory() {
     shape('line',{x1:x(r.time),x2:x(r.time),y1:20,y2:202,class:'point-guide','aria-hidden':'true'});
   });
 }
-// Pace: EXP per hour over the PACE_WINDOW before each minute, from the session's captured intervals only. A capture gap
-// counts as neither EXP nor time, and a minute whose window holds under PACE_COVERED of captured time has no point.
-// No EXP is spread or guessed: an interval's gain is only split where the 10 minutes start, as the bars split it.
-const PACE_WINDOW=600,PACE_COVERED=480,PACE_RANGE=125*60;  // The profile carries the last 125 min of readings (rolling_history.recent_snapshot).
+// Pace: the EXP read over the PACE_WINDOW before each minute, per hour. A missed capture loses no EXP: the next reading
+// holds what was gained across the gap, counted evenly over it (as the window averages anyway), so the line stays smooth.
+// Time between readings that don't join (a new session, a reset, an invalid reading) counts as no EXP: a gradual dip.
+const PACE_WINDOW=600,PACE_RANGE=125*60;  // The profile carries the last 125 min of readings (rolling_history.recent_snapshot).
+const PACE_NOTE='Each point is the EXP gained in the 10 minutes before it, as an hourly rate. EXP gained across a missed capture counts evenly over the gap; time without joined readings counts as none.';
 function paceSeries(history,anchor) {
   const spans=[];let previousEnd=-Infinity;
   for(const row of history) {
     const g=row.gain,a=Date.parse(g?.start),b=Date.parse(g?.end),amount=g?.value?.approximate;
-    if(!row.connect_previous || !Number.isFinite(a) || !Number.isFinite(b) || b<=a || b-a>CHART_GAP_MS || a<previousEnd || b>anchor || !Number.isFinite(amount))continue;
+    if(!row.connect_previous || !Number.isFinite(a) || !Number.isFinite(b) || b<=a || a<previousEnd || b>anchor || !Number.isFinite(amount) || amount<0)continue;
     previousEnd=b;spans.push({a,b,amount});
   }
   if(!spans.length || !Number.isFinite(anchor))return null;
   const step=60000,end=Math.floor(anchor/step)*step,start=Math.max(Math.ceil((spans[0].a+PACE_WINDOW*1000)/step)*step,end-PACE_RANGE*1000);
   const points=[];
   for(let t=start;t<=end;t+=step) {
-    let gained=0,covered=0;
+    let gained=0;
     for(const s of spans) {
       const overlap=Math.min(s.b,t)-Math.max(s.a,t-PACE_WINDOW*1000);
-      if(overlap>0){gained+=s.amount*overlap/(s.b-s.a);covered+=overlap/1000;}
+      if(overlap>0)gained+=s.amount*overlap/(s.b-s.a);
     }
-    points.push({time:t,covered,value:covered>=PACE_COVERED?gained/covered*3600:null});
+    points.push({time:t,value:gained/PACE_WINDOW*3600});
   }
   return {start:Math.max(spans[0].a,end-PACE_RANGE*1000),end,points};
 }
 function drawPaceHistory() {
   const svg=el('history-chart');svg.replaceChildren();
-  svg.setAttribute('aria-label','EXP per hour over time, 10 minute rolling; gaps mean too little was captured');
+  svg.setAttribute('aria-label','EXP per hour over time');
   delete svg.dataset.start;delete svg.dataset.end;
   const history=data?.history ?? [],anchor=Date.parse(data?.player?.latest_attempt_at ?? history.at(-1)?.timestamp);
   const series=paceSeries(history,anchor);
   const width=Math.max(300,Math.min(960,svg.clientWidth||960)),plotWidth=width-76;
   svg.setAttribute('viewBox',`0 20 ${width} 230`);
-  if(!series || !series.points.length){el('history-note').textContent=`EXP / hour · 10 min rolling · ${series?'needs 10 min of readings':'no readings in the last 2 hours'}`;el('history-note').title='';return;}
+  if(!series || !series.points.length){el('history-note').textContent=`EXP / hour · ${history.length?'needs 10 min of readings':'no readings in the last 2 hours'}`;el('history-note').title='';return;}
   svg.dataset.start=new Date(series.start).toISOString();svg.dataset.end=new Date(series.end).toISOString();
   function shape(tag,attrs,title){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);if(title)n.append(node('title','',title));svg.append(n);return n;}
-  const values=series.points.map(p=>p.value).filter(v=>v!=null),bottom=Math.min(0,...values);
+  const values=series.points.map(p=>p.value),bottom=0;
   const {top,ticks:axisTicks}=ExpBars.axis(bottom,Math.max(0,...values),4);
   const x=t=>54+(t-series.start)/Math.max(1,series.end-series.start)*plotWidth,y=v=>200-(v-bottom)/(top-bottom)*168;
   for(const value of axisTicks){
     shape('line',{x1:54,x2:width-22,y1:y(value),y2:y(value),class:'chart-grid'});
     shape('text',{x:44,y:y(value)+4,'text-anchor':'end'}).textContent=ExpBars.axisLabel(value,expText);
   }
-  // One line per run of minutes with a value; a gap stays a gap.
-  let run=[];
-  const flush=()=>{if(run.length>1)shape('polyline',{points:run.map(([px,py])=>`${px.toFixed(1)},${py.toFixed(1)}`).join(' '),class:'pace'});
-    else if(run.length)shape('circle',{cx:run[0][0],cy:run[0][1],r:2.5,class:'pace-dot'});run=[];};
-  for(const p of series.points){if(p.value==null)flush();else run.push([x(p.time),y(p.value)]);}
-  flush();
+  if(series.points.length>1)shape('polyline',{points:series.points.map(p=>`${x(p.time).toFixed(1)},${y(p.value).toFixed(1)}`).join(' '),class:'pace'});
+  else shape('circle',{cx:x(series.points[0].time),cy:y(series.points[0].value),r:2.5,class:'pace-dot'});
   const ticks=width<600?3:5;
   for(let i=0;i<ticks;i++){
     const time=series.start+(series.end-series.start)*i/(ticks-1);
@@ -1035,11 +1048,12 @@ function drawPaceHistory() {
   series.points.forEach((p,i)=>{
     const left=i?(x(series.points[i-1].time)+x(p.time))/2:54,right=i+1<series.points.length?(x(p.time)+x(series.points[i+1].time))/2:width-22;
     inspect(shape('rect',{x:left,y:25,width:Math.max(1,right-left),height:183,fill:'transparent',class:'point-hit'}),`pace:${p.time}`,
-      `${localTime(new Date(p.time).toISOString())}\n${p.value==null?`Not enough captured (${Math.round(p.covered/60)} of 10 min)`:`${expText(p.value,true)} EXP / hour · last 10 min`}`);
+      `${localTime(new Date(p.time).toISOString())}\n${expText(p.value,true)} EXP / hour`);
   });
   const span=series.end-series.start,hours=Math.floor(span/3600000),minutes=Math.round(span%3600000/60000);
-  el('history-note').textContent=`EXP / hour · 10 min rolling · last ${hours?hours+'h ':''}${minutes}m · times in ${zoneLabel()}${values.length?'':' · no data in this period'}`;
-  el('history-note').title='Each point is the EXP read over the 10 minutes before it, per hour of captured time.';
+  el('history-note').replaceChildren(`EXP / hour · last ${hours?hours+'h ':''}${minutes}m · times in ${zoneLabel()} `,
+    Object.assign(node('span','info-mark','ⓘ'),{title:PACE_NOTE,tabIndex:0,role:'img',ariaLabel:PACE_NOTE}));
+  el('history-note').title='';
 }
 function drawPercentageHistory() {
   const svg=el('history-chart');svg.replaceChildren();
@@ -1404,7 +1418,7 @@ if(view==='player') {
   document.querySelectorAll('[data-chart-window]').forEach(b=>b.addEventListener('click',()=>{const minutes=Number(b.dataset.chartWindow);if(![15,30,60,720,1440].includes(minutes) || (minutes>=720)!==(bucketSeconds===1800))return;if(bucketSeconds===1800)longChartWindow=minutes;else chartWindow=minutes;drawHistory();updateBuilder();}));
   document.querySelectorAll('[data-line-window]').forEach(b=>b.addEventListener('click',()=>{if(![5,10,15,30,60].includes(Number(b.dataset.lineWindow)))return;lineWindow=Number(b.dataset.lineWindow);drawHistory();}));
   globalThis.addEventListener?.('resize',()=>{renderPlayer();drawHistory();rosterEdges();scalePreview();});
-  const builder=overlayOptions(''),SIZES={card:[500,160],bar:[500,160],rates:[500,110],chart:[500,180]};
+  const builder=overlayOptions(''),SIZES={card:[500,160],bar:[500,160],rates:[500,110],chart:[500,180],pace:[500,160]};
   const frame=el('overlay-preview');
   const overlayURL=()=>{
     const q=new URLSearchParams();
@@ -1418,7 +1432,7 @@ if(view==='player') {
     const scale=Math.min(1,((el('overlay-stage').clientWidth || 524)-26)/frame.width);
     frame.style.transform=`scale(${scale})`;el('overlay-stage').style.height=`${Math.ceil(frame.height*scale)+26}px`;
   }
-  syncBuilder=()=>updateBuilder();  // The overlay builder transfers the chart's interval and window, including the opening choice.
+  syncBuilder=pace=>{if(pace && builder.layout==='card')builder.layout='pace';updateBuilder();};  // The overlay builder transfers the chart's interval and window, including the opening choice.
   function updateBuilder() {
     builder.interval=String(bucketSeconds);builder.range=String(bucketSeconds===1800?longChartWindow:chartWindow);
     OverlayStats.editor(el('overlay-stat-controls'),builder,false,updateBuilder);

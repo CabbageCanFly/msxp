@@ -333,6 +333,7 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .history-chart .exp-column { fill:var(--orange); }
 .history-chart .pace { fill:none; stroke:var(--orange); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; pointer-events:none; }
 .history-chart .pace-dot { fill:var(--orange); pointer-events:none; }
+.segment-note .info-mark { color:var(--gold); cursor:help; }
 .history-chart .exp-column.missing { fill:#8d98ad; opacity:.45; stroke:none; }
 .history-chart .exp-column:focus { outline:2px solid #fff0ba; opacity:1; }
 .product[data-view="player"] :is(#exp,#rate,#movement,#tracked-exp,#window-rate) { white-space:nowrap; overflow-wrap:normal; }

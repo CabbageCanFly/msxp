@@ -28,10 +28,16 @@ played a median 11 of the last 30 days. The local page already opens on 1 min / 
 viewer's own play. Not done: showing a long-offline streamer's last session instead of an empty chart.
 
 **Pace** (a fourth chart mode, 2026-12-03) draws EXP per hour over the 10 minutes before each minute, across
-the profile's last 125 minutes of readings: a capture gap counts as neither EXP nor time, and a minute whose
-10 minutes hold under 8 of captured time has no point, so nothing is spread or filled in. With only the % read,
+the profile's last 125 minutes of readings. A missed capture loses no EXP: the next reading holds what was gained
+across the gap, which counts evenly over it, as the 10 minute average would anyway; time between readings that
+don't join (a new session, a reset, an invalid reading) counts as no EXP. So the line never breaks: it dips
+gradually instead (gaps were tried first and read as broken). The explanation sits behind an ⓘ in the note
+rather than in the label. With only the % read,
 10 minutes hold about 9 of the 0.01% steps at Lv. 92, so the line shows the pace the 1 min bars could not.
 More than 2 hours would mean a longer recent replay on the server for every live channel; not measured yet.
+A live profile with only the % read opens on Pace (its EXP view still follows the bar rules above), and its
+overlay builder starts on **General + Pace**: the General card with the Pace line over the last hour in its
+chart strip instead of bars (`?layout=pace`; the same card styles, so OBS size stays 500 × 160).
 
 ## What contributes
 
