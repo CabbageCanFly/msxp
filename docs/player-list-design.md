@@ -35,6 +35,12 @@ site were offline (last updated 8 h to 2 d earlier).
    sorted by Name stay alphabetical, without labels. The labels use the toolbar captions' style
    and left edge, with a rule to the right, 12 px under the pills and 5 px above the row (as
    `SORT BY` sits under the header and above the pills), and 12 px under a previous row.
+   An **Online sort** pill beside the All / Online / Offline filter (lit while on, the default)
+   switches the grouping off for one plain ranking, as before this change; it is saved with the
+   other list settings for back-navigation and hidden for Characters by Name. Every list keeps the
+   rule above its first row, unlabeled (and a touch fainter) when ungrouped, so changing sort,
+   filter or mode never moves the rows. The count and the filter pill have fixed widths so the
+   header never re-wraps as they change; on phones they sit at the right of the job row.
 3. **Paging: "Show more", 50 rows at a time.** The live group is never cut. Numbered pages
    were rejected because rows move on every 4 s refresh and would jump between pages; infinite
    scroll was rejected because it hides the footer and fights the restore-scroll behaviour.
