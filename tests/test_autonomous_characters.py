@@ -425,7 +425,7 @@ def test_missing_exp_requirement_needs_two_frames_with_two_agreeing_level_reader
     assert store.db.execute('SELECT level FROM character_level_guard').fetchone()[0]==100
 
 
-def test_schema9_stays_readable_and_writer_migrates_atomically(tmp_path):
+def test_schema9_reader_refuses_and_writer_migrates_atomically(tmp_path):
     from exp_tracker import schema
     path=tmp_path/'legacy9.sqlite3'
     with sqlite3.connect(path) as db:
@@ -433,7 +433,7 @@ def test_schema9_stays_readable_and_writer_migrates_atomically(tmp_path):
                 *schema.MIGRATION_5,*schema.MIGRATION_6,*schema.MIGRATION_7,*schema.MIGRATION_8,*schema.MIGRATION_9):db.execute(statement)
         db.execute('PRAGMA user_version=9')
     before=path.read_bytes()
-    with Store(path,read_only=True) as store:assert store.schema_version==9
+    with pytest.raises(ValueError,match='unsupported schema version'):Store(path,read_only=True)
     assert path.read_bytes()==before
     with Store(path) as store:
         assert store.schema_version==10

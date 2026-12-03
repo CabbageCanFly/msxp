@@ -30,8 +30,8 @@ class Store:
                 version = self.db.execute("PRAGMA user_version").fetchone()[0]
                 new_database = version==0
                 if read_only:
-                    if version not in (3,4,5,6,7,8,9,10,VERSION):
-                        raise ValueError(f"unsupported schema version {version}; initialize/migrate with the tracking CLI first")
+                    if version not in (10,VERSION):
+                        raise ValueError(f"unsupported schema version {version}; open it once with msxp tracker or msxp setup to upgrade")
                     self.schema_version=version
                     return
                 if not allow_migration and version not in (0,10,VERSION):
@@ -193,10 +193,7 @@ class Store:
     def manual_history(self, login, *, character_id=None, as_of=None, active_only=False):
         """Current audit resolution, filtered by effective time, never by recording order."""
         streamer = self._channel(login)
-        if self.schema_version < 5:
-            return []
-        rows=[dict(kind='baseline',operation='apply',replaces_id=None,target_kind=None,target_event_id=None,**dict(r))
-              if self.schema_version<6 else dict(r) for r in self.db.execute(
+        rows=[dict(r) for r in self.db.execute(
             'SELECT * FROM manual_corrections WHERE streamer_id=? ORDER BY effective_at,id',(streamer['id'],))]
         replaced={r['replaces_id']:r['id'] for r in rows if r['replaces_id'] is not None}
         cutoff=utc(as_of) if as_of is not None else None
@@ -286,7 +283,7 @@ class Store:
             if not self.db.execute('SELECT 1 FROM characters WHERE id=? AND streamer_id=?',(character_id,streamer['id'])).fetchone():
                 raise ValueError('character does not belong to channel')
             if self._pending_character(character_id):raise ValueError('PendingOCR cannot receive manual EXP assertions')
-            if self.schema_version>=10 and level is not None:
+            if level is not None:
                 floor=self.db.execute('SELECT level,proof_json FROM character_level_guard WHERE character_id=?',(character_id,)).fetchone()
                 if (floor and floor['level'] is not None and level<floor['level']
                         and (kind=='baseline' or datetime.fromisoformat(when)>=datetime.fromisoformat(json.loads(floor['proof_json'])['received_at']))):
@@ -314,7 +311,7 @@ class Store:
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                 (event_id,streamer['id'],character_id,session_id,when,recorded,action,level,current_exp,percentage_bp,reason,
                  kind,target_kind,target_event_id,replaces_id)).lastrowid
-            if self.schema_version>=10 and level is not None and floor and (floor['level'] is None or level>floor['level']):
+            if level is not None and floor and (floor['level'] is None or level>floor['level']):
                 proof=dict(level=level,received_at=when,basis='manual_admin',event_id=event_id)
                 self.db.execute('UPDATE character_level_guard SET level=?,proof_json=?,pending_json=NULL,updated_at=? WHERE character_id=?',
                                 (level,json.dumps(proof),recorded,character_id))
@@ -398,17 +395,16 @@ class Store:
                 candidates=[c for c in Diagnostics(self).roster(login) if c['label']!=PLACEHOLDER_CHARACTER]
                 target=max(candidates,key=lambda c:(c['last_seen_at'] or '',c['id']))['id'] if candidates else self.add_character(login,PLACEHOLDER_CHARACTER)
                 self.select_character(login,target)
-                if self.schema_version>=10:
-                    from .automatic_adoption import state,save_state
-                    from .streamer_roster import discovery_state,save_identity
-                    adopted=state(self,streamer['id'])
-                    identity=adopted or discovery_state(self,streamer['id'])
-                    if identity is None and self.schema_version>=11 and self.db.execute(
-                            'SELECT 1 FROM streamer_capture WHERE streamer_id=?',(streamer['id'],)).fetchone():
-                        identity=dict(type='character_discovery',scope_id=f"roster-discovery:{streamer['id']}")
-                    if identity:
-                        identity.update(verified=False,verification=None,started=True,risk='character_invalidated')
-                        (save_state if adopted else save_identity)(self,streamer['id'],identity)
+                from .automatic_adoption import state,save_state
+                from .streamer_roster import discovery_state,save_identity
+                adopted=state(self,streamer['id'])
+                identity=adopted or discovery_state(self,streamer['id'])
+                if identity is None and self.schema_version>=11 and self.db.execute(
+                        'SELECT 1 FROM streamer_capture WHERE streamer_id=?',(streamer['id'],)).fetchone():
+                    identity=dict(type='character_discovery',scope_id=f"roster-discovery:{streamer['id']}")
+                if identity:
+                    identity.update(verified=False,verification=None,started=True,risk='character_invalidated')
+                    (save_state if adopted else save_identity)(self,streamer['id'],identity)
             return dict(self.db.execute('SELECT * FROM character_invalidations WHERE id=?',(row_id,)).fetchone())
 
     def character_job(self, character_id):

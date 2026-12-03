@@ -19,18 +19,17 @@ def daily_history(store, channel, *, character=None, days=30, now=None):
     end = datetime.fromisoformat(stamp).date()
     start = end - timedelta(days=days - 1)
     points = []
-    if store.schema_version >= 9:
-        for reading in store.db.execute('''SELECT utc_date,observed_at,level,current_exp,percentage_bp,
-                source,level_basis,exp_basis,percentage_basis FROM daily_character_exp
-                WHERE character_id=? AND utc_date>=? AND utc_date<=? ORDER BY utc_date''',
-                (cid, start.isoformat(), end.isoformat())):
-            value = dict(reading)
-            if value['level'] is None:continue
-            exp, bp = complete_progress(value['level'], value['current_exp'], value['percentage_bp'])
-            if value['current_exp'] is None and exp is not None:value['exp_basis']='derived_from_percentage'
-            if value['percentage_bp'] is None and bp is not None:value['percentage_basis']='derived_from_exp'
-            value['current_exp'], value['percentage_bp'] = exp, bp
-            value['current_exp'] = str(value['current_exp']) if value['current_exp'] is not None else None
-            points.append(value)
+    for reading in store.db.execute('''SELECT utc_date,observed_at,level,current_exp,percentage_bp,
+            source,level_basis,exp_basis,percentage_basis FROM daily_character_exp
+            WHERE character_id=? AND utc_date>=? AND utc_date<=? ORDER BY utc_date''',
+            (cid, start.isoformat(), end.isoformat())):
+        value = dict(reading)
+        if value['level'] is None:continue
+        exp, bp = complete_progress(value['level'], value['current_exp'], value['percentage_bp'])
+        if value['current_exp'] is None and exp is not None:value['exp_basis']='derived_from_percentage'
+        if value['percentage_bp'] is None and bp is not None:value['percentage_basis']='derived_from_exp'
+        value['current_exp'], value['percentage_bp'] = exp, bp
+        value['current_exp'] = str(value['current_exp']) if value['current_exp'] is not None else None
+        points.append(value)
     return dict(character_id=cid, label=row['label'], start=start.isoformat(), end=end.isoformat(),
-                days=days, points=points, served_at=stamp, available=store.schema_version >= 9)
+                days=days, points=points, served_at=stamp, available=True)

@@ -208,14 +208,14 @@ def test_admin_preview_pages_and_save_protection(tracking):
         assert result['event']['count']==121
 
 
-def test_schema_six_additive_upgrade_and_old_reader_does_not_migrate(tmp_path):
+def test_schema_six_additive_upgrade_and_old_reader_refuses_without_migrating(tmp_path):
     import exp_tracker.schema as schema
     path=tmp_path/'old.sqlite3'
     with sqlite3.connect(path) as db:
         for command in (*schema.STATEMENTS,*schema.MIGRATION_2,*schema.MIGRATION_3,*schema.MIGRATION_4,*schema.MIGRATION_5,*schema.MIGRATION_6):db.execute(command)
         db.execute('PRAGMA user_version=6')
     before=path.read_bytes()
-    with Store(path,read_only=True) as store:assert store.schema_version==6
+    with pytest.raises(ValueError,match='unsupported schema version'):Store(path,read_only=True)
     assert path.read_bytes()==before
     with Store(path) as store:assert store.schema_version==10
 

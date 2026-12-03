@@ -43,8 +43,7 @@ def test_additive_migration_and_restart(tmp_path,version):
             db.execute('UPDATE streamers SET selected_character_id=1')
             db.execute('INSERT INTO tracking_state(character_id) VALUES(1)')
         before=path.read_bytes()
-        with Store(path,read_only=True) as store:
-            assert store.schema_version==version and store.manual_history('alpha')==[]
+        with pytest.raises(ValueError,match='unsupported schema version'):Store(path,read_only=True)
         assert path.read_bytes()==before
     with Store(path) as store:
         assert store.schema_version==(10 if version else VERSION)

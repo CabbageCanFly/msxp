@@ -74,7 +74,7 @@ def dump_tables(db, tables):
         return {t: [tuple(r) for r in store.db.execute(f'SELECT * FROM {t}')] for t in tables}
 
 
-@pytest.mark.parametrize('version', [9, 10, 11])
+@pytest.mark.parametrize('version', [10, 11])
 def test_atomic_adoption_preserves_thirteen_channel_history_and_ids(legacy, version):
     db, mappings = legacy[3:]
     if version < 11:
@@ -156,7 +156,7 @@ def test_rejected_mappings_stale_confirmation_and_backup_fail_without_changes(le
     assert not (db.parent/'unused.sqlite3').exists()
 
 
-@pytest.mark.parametrize('schema',[9,10,11])
+@pytest.mark.parametrize('schema',[10,11])
 def test_interrupted_adoption_rolls_back_migration_renames_and_retry(legacy,monkeypatch,schema):
     db=legacy[3]
     if schema<11:

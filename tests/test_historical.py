@@ -46,16 +46,13 @@ def test_daily_history_is_bounded_read_only_and_preserves_large_values(archive):
         assert list(store.db.iterdump()) == before
 
 
-def test_daily_history_identity_and_unavailable_old_schema(archive):
+def test_daily_history_identity(archive):
     path, cid, other, pending, foreign = archive
     with Store(path) as store:
         for bad in (pending, foreign, 999):
             with pytest.raises(LookupError):daily_history(store, 'streamer_a', character=bad, now=NOW)
         store.invalidate_character('streamer_a', other, reason='Synthetic unrelated character')
         with pytest.raises(LookupError):daily_history(store, 'streamer_a', character=other, now=NOW)
-        store.schema_version = 8
-        result = daily_history(store, 'streamer_a', character=cid, now=NOW)
-        assert result['available'] is False and result['points'] == []
 
 
 def test_legacy_snapshots_complete_values_without_guessing_levels_or_changing_storage(archive):

@@ -119,8 +119,8 @@ bounded to 1–365 (the UI fetches 365 once and filters locally). Responses pres
 integer EXP as strings and omit raw OCR. The frontend bypasses HTTP cache on its
 one request so a browser refresh obtains current data. Legacy level-less rows are
 omitted; missing EXP fields are derived at read time without rewriting the database.
-Archived points can still change as cleanup catches up. Databases older than schema 9
-return `available: false` without migrating. Run-boundary and protected-run allowances still apply.
+Archived points can still change as cleanup catches up. Read-only tools need schema 10 or 11;
+open an older database once with `msxp tracker` or `msxp setup` to upgrade it. Run-boundary and protected-run allowances still apply.
 
 Example footprint: an isolated in-memory SQLite measurement with **25 characters
 observed every day for 365 days** stored **9,125 rows**, using **1,073,152 additional

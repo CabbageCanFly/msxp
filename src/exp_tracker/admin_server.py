@@ -146,7 +146,7 @@ def details(store, channel, cid, session=None):
                     percentage=original['percentage'],evidence='invalidated_reading',timestamp=row['timestamp']))
     result['corrections'] = store.manual_history(channel, character_id=selected['id'])
     result['renames'] = [dict(r) for r in store.db.execute(
-        'SELECT * FROM character_renames WHERE character_id=? ORDER BY id DESC', (selected['id'],))] if store.schema_version >= 6 else []
+        'SELECT * FROM character_renames WHERE character_id=? ORDER BY id DESC', (selected['id'],))]
     result['invalidated_characters']=sorted(store.invalidated_characters(store._channel(channel)['id']))
     from .jobs import table
     result['job'],result['jobs']=store.character_job(selected['id']),list(table()['jobs'])

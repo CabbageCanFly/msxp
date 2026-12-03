@@ -128,7 +128,7 @@ class RunWriter:
     def emit(self, lane, record):
         self.persist(lane, record)
         cache = lane['options'].get('hud_cache')
-        if cache is not None and record.get('current') and self.store.schema_version >= 10:
+        if cache is not None and record.get('current'):
             # Level confirmation counts only full-frame name votes: two for a skip, five for a
             # percentage-only level-up, so cached captures must not wait out the vote window.
             # A neural read above the floor needs them too: a skip's chain starts only on one.

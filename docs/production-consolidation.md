@@ -32,6 +32,12 @@ documents; original source is available in Git at `bf0ac51`. No executable archi
 - `diagnostic_log`, `diagnostic_types`, `exp_grammar`: sanitized evidence decoding and grammar.
 - `web/diagnostics.*`: private operator viewer. It remains excluded from public-only serving and Pages.
 
+## Database versions
+
+Read-only opens (`msxp api`, the dashboard, retention dry runs, admin inspection) require schema 10
+or 11. Any writer (`msxp tracker`, `msxp setup`, `msxp admin`) still migrates older databases
+automatically; an older read-only open says to do that once. Production is already at schema 10/11.
+
 ## Existing VPS installations
 
 Do not deploy this source while leaving `ExecStart` or `ExecStartPre` pointing to deleted scripts.

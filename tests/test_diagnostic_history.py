@@ -91,7 +91,7 @@ def test_simulated_header_cannot_produce_pace_even_if_attempt_flag_is_missing(co
         assert all(r['timing_mode']=='simulated' for r in snap['observations'])
 
 
-def test_v3_read_compatibility_and_v4_additive_migration_preserve_payloads(tmp_path):
+def test_v3_reader_refuses_and_writer_migration_preserves_payloads(tmp_path):
     path=tmp_path/'legacy.sqlite3'
     with sqlite3.connect(path) as db:
         for sql in (*STATEMENTS,*MIGRATION_2,*MIGRATION_3):db.execute(sql)
@@ -103,10 +103,7 @@ def test_v3_read_compatibility_and_v4_additive_migration_preserve_payloads(tmp_p
         raw=json.dumps(attempt(),indent=2)
         db.execute('INSERT INTO diagnostic_attempts(run_id,attempt_index,attempted_at,recorded_at,payload_json) VALUES(?,?,?,?,?)',('legacy',1,NOW.isoformat(),NOW.isoformat(),raw))
     before=path.read_bytes()
-    with Store(path,read_only=True) as store:
-        assert len(Diagnostics(store).snapshot('alpha')['observations'])==1
-        assert store.schema_version==3
-        assert len(Diagnostics(store).rolling_history('alpha',now=NOW)['buckets'])==48
+    with pytest.raises(ValueError,match='unsupported schema version'):Store(path,read_only=True)
     assert before==path.read_bytes()
     with Store(path) as store:
         row=store.db.execute('SELECT payload_json,session_id FROM diagnostic_attempts').fetchone()

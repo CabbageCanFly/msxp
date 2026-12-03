@@ -127,7 +127,7 @@ def main(argv=None):
                     events=[e for e in events if e['id']==args.correction_id or e['replaces_id']==args.correction_id]
                     if not events:raise ValueError('unknown correction in channel/character/session scope')
                 renames=[dict(r) for r in store.db.execute('SELECT * FROM character_renames WHERE streamer_id=? ORDER BY id',
-                    (store._channel(args.channel)['id'],))] if store.schema_version>=6 else []
+                    (store._channel(args.channel)['id'],))]
                 result=dict(corrections=events,renames=renames)
             elif args.command=='inspect':result=inspect(store,args.channel,character,args.session)
             elif args.command=='rename':

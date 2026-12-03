@@ -18,13 +18,11 @@ def validate_reason(reason):
 
 
 def revision(store, login):
-    if store.schema_version < 7:return 0
     return store.db.execute('SELECT COALESCE(MAX(c.id),0) FROM reading_commits c JOIN reading_batches b ON b.id=c.batch_id '
                            'WHERE b.streamer_id=?',(store._channel(login)['id'],)).fetchone()[0]
 
 
 def states(store, character_id, kind=None, *, active_only=False):
-    if store.schema_version < 7:return {}
     return {(r['kind'],r['source_id']):dict(r) for r in store.db.execute(
         'SELECT * FROM reading_validity WHERE character_id=?'+(' AND kind=?' if kind else '')+(" AND action='invalidate'" if active_only else ''),
         (character_id,kind) if kind else (character_id,))}
@@ -98,7 +96,6 @@ class Invalidations:
         if 'kind' in spec:
             rows=[self.source(login,cid,spec['kind'],spec['identity'],spec['timestamp'])]
         elif 'batch_id' in spec:
-            if self.store.schema_version<7:raise ValueError('unknown invalidation batch')
             batch=self.db.execute('SELECT b.* FROM reading_batches b JOIN reading_commits c ON c.batch_id=b.id '
                 'WHERE b.id=? AND b.streamer_id=? AND b.character_id=?',(spec['batch_id'],sid,cid)).fetchone()
             if not batch or batch['action']!='invalidate':raise ValueError('batch does not belong to this character or cannot be restored')
@@ -142,7 +139,7 @@ class Invalidations:
         if 'kind' in spec and not rows[0]['selected']:
             raise ValueError('reading is already invalidated' if action=='invalidate' else 'reading is not invalidated')
         if any(r['conflict'] for r in rows):raise ValueError('a reading has a manual correction; undo that correction before invalidating it')
-        manual_revision=self.db.execute('SELECT MAX(id) FROM manual_corrections WHERE streamer_id=?',(sid,)).fetchone()[0] if self.store.schema_version>=5 else None
+        manual_revision=self.db.execute('SELECT MAX(id) FROM manual_corrections WHERE streamer_id=?',(sid,)).fetchone()[0]
         digest=hashlib.sha256(json.dumps([rows,manual_revision],sort_keys=True).encode()).hexdigest()
         return rows,digest
 
@@ -207,10 +204,8 @@ class Invalidations:
 
     def history(self, login, cid, before=None):
         sid=self.owner(login,cid)
-        if self.store.schema_version<7:return dict(batches=[],next_before=None)
-        expired="""(e.kind='diagnostic' AND NOT EXISTS(SELECT 1 FROM diagnostic_attempts a WHERE a.id=e.source_id))"""
-        if self.store.schema_version>=8:
-            expired+=' OR EXISTS(SELECT 1 FROM retention_state t WHERE t.character_id=b.character_id AND e.original_at<=t.cutoff)'
+        expired="""(e.kind='diagnostic' AND NOT EXISTS(SELECT 1 FROM diagnostic_attempts a WHERE a.id=e.source_id))
+            OR EXISTS(SELECT 1 FROM retention_state t WHERE t.character_id=b.character_id AND e.original_at<=t.cutoff)"""
         rows=self.db.execute('''SELECT b.*,c.id AS commit_id,c.recorded_at AS committed_at,
             (SELECT COUNT(*) FROM reading_events WHERE batch_id=b.id) AS count,
             (SELECT COUNT(*) FROM reading_events e WHERE e.batch_id=b.id AND ('''+expired+''')) AS expired_count,
@@ -221,7 +216,6 @@ class Invalidations:
 
     def excluded(self, login, cid, before=None, session=None):
         sid=self.owner(login,cid)
-        if self.store.schema_version<7:return dict(readings=[],next_before=None)
         rows=self.db.execute('''SELECT *,id AS state_id FROM reading_validity WHERE streamer_id=? AND character_id=?
             AND action='invalidate' AND id<?'''+(' AND session_id=?' if session is not None else '')+' ORDER BY id DESC LIMIT ?',
             (sid,cid,before or 2**63-1,*((session,) if session is not None else ()),PAGE+1)).fetchall()

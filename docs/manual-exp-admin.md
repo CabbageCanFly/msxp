@@ -221,7 +221,7 @@ and identities, original OCR values and corrected presentation. Diagnostic ident
 are `RUN_ID:ATTEMPT_INDEX`; trusted SQLite observations use their integer ID.
 `history` returns correction events and rename audit records, including effective
 and recorded times, reasons, `replaces_id`, `superseded_by` and `active` status.
-Inspection/history are read-only, including on older schemas.
+Inspection/history are read-only. They need schema 10 or 11; `msxp tracker` or `msxp setup` upgrades an older database once.
 
 ## Baseline versus historical reading
 

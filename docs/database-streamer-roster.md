@@ -153,7 +153,7 @@ and mocked acquisition through the same Twitch coordinator and OCR evidence path
 the database roster itself intentionally accepts Twitch sources only. Existing
 JSON/local-video tools remain available for offline footage work.
 
-Bootstrap requires a current owned multi-alpha database (schema 9, 10 or 11), existing
+Bootstrap requires a current owned multi-alpha database (schema 10 or 11), existing
 selected characters for its historical assignments, exclusive writer access, the
 exact preview token and a NEW verified SQLite backup. The preview rehearses the
 migration on a temporary copy. Apply migrates and imports atomically, leaves the

@@ -142,7 +142,7 @@ def test_snapshots_never_supply_public_or_trusted_metrics(tracking):
     assert d.directory({},now=now)==public and metrics(d,now)==rolling and store.state('alpha')==trusted
 
 
-def test_schema_eight_upgrade_is_additive_and_readers_do_not_migrate(tmp_path):
+def test_schema_eight_upgrade_is_additive_and_readers_refuse_without_migrating(tmp_path):
     from exp_tracker import schema
     path=tmp_path/'schema8.sqlite3'
     with sqlite3.connect(path) as db:
@@ -150,7 +150,7 @@ def test_schema_eight_upgrade_is_additive_and_readers_do_not_migrate(tmp_path):
                 *schema.MIGRATION_5,*schema.MIGRATION_6,*schema.MIGRATION_7,*schema.MIGRATION_8):db.execute(statement)
         db.execute('PRAGMA user_version=8')
     before=path.read_bytes()
-    with Store(path,read_only=True) as store:assert store.schema_version==8
+    with pytest.raises(ValueError,match='unsupported schema version'):Store(path,read_only=True)
     assert before==path.read_bytes()
     with Store(path) as store:
         assert store.schema_version==10 and daily(store)==[]

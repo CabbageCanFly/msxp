@@ -258,7 +258,7 @@ def test_stale_preview_revalidates_and_cannot_undo_another_character(admin):
     assert store.state('alpha')['characters'][1]['label'] == 'Concurrent'
 
 
-def test_old_schema_preview_migrates_only_disposable_copy(tmp_path):
+def test_old_schema_admin_refuses_without_changes(tmp_path):
     path = tmp_path/'old.sqlite3'
     with sqlite3.connect(path) as db:
         for sql in (*STATEMENTS,*MIGRATION_2,*MIGRATION_3):db.execute(sql)
@@ -268,11 +268,9 @@ def test_old_schema_preview_migrates_only_disposable_copy(tmp_path):
         db.execute('UPDATE streamers SET selected_character_id=1')
         db.execute('INSERT INTO tracking_state(character_id) VALUES(1)')
     before = path.read_bytes()
-    with AdminServer(path, 0) as server:
-        assert request(server)[2]['schema_version'] == 3
-        preview(server, dict(action='set', channel='alpha', character_id='1', level='42', exp='1000', use_now=True))
+    with pytest.raises(ValueError, match='unsupported schema version'):
+        with AdminServer(path, 0) as server:request(server)
     assert path.read_bytes() == before
-    with Store(path, read_only=True) as store:assert store.schema_version == 3
 
 
 def test_invalidated_character_leaves_public_pages_until_restored(admin):

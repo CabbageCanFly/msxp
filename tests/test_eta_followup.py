@@ -227,24 +227,6 @@ def test_eta_history_work_limit_is_explicit_and_does_not_affect_trusted_state(tr
     assert not store.db.execute('select 1 from observations').fetchone()
 
 
-def test_dated_eta_restoration_preserves_read_only_schema_v3_compatibility(tracking,tmp_path):
-    _,store,d=tracking
-    for i in range(1,4):saved_attempt(d,'run',i,(i-1)*20,3300+i*5)
-    legacy=tmp_path/'legacy.sqlite3'
-    with sqlite3.connect(legacy) as db:
-        store.db.backup(db)
-        db.execute('DROP INDEX diagnostic_recent');db.execute('DROP INDEX diagnostic_time')
-        db.execute('ALTER TABLE diagnostic_attempts DROP COLUMN session_id')
-        db.execute('PRAGMA user_version=3')
-    now=NOW+timedelta(hours=2)
-    with Store(legacy,read_only=True) as reopened:
-        assert reopened.schema_version==3
-        reader=Diagnostics(reopened)
-        result=player(reader.snapshot('alpha',now=now),now=now,recent_snapshot=reader.recent_snapshot('alpha',now=now))
-        assert all(w['eta'] for w in result['recent_windows'].values())
-        assert reopened.db.execute('PRAGMA user_version').fetchone()[0]==3
-
-
 def test_single_fresh_endpoint_after_long_gap_cannot_erase_the_previous_eta(tracking):
     _,_,d=tracking
     for i in range(1,4):saved_attempt(d,'run',i,(i-1)*20,3300+i*5)

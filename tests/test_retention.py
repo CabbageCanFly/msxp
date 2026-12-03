@@ -174,7 +174,7 @@ def test_artifact_cleanup_is_owned_bounded_and_preserves_active_and_unknown_file
     assert log.path.read_text()=='second\n'
 
 
-def test_dry_run_cli_never_migrates_schema_seven(tmp_path,capsys):
+def test_dry_run_cli_refuses_schema_seven_without_migrating(tmp_path,capsys):
     import sqlite3
     from exp_tracker import schema
     from exp_tracker.retention import main
@@ -184,9 +184,9 @@ def test_dry_run_cli_never_migrates_schema_seven(tmp_path,capsys):
                 *schema.MIGRATION_5,*schema.MIGRATION_6,*schema.MIGRATION_7):db.execute(statement)
         db.execute('PRAGMA user_version=7')
     before=path.read_bytes()
-    assert main(['--db',str(path)])==0
-    assert path.read_bytes()==before
-    assert '"dry_run": true' in capsys.readouterr().out
+    with pytest.raises(SystemExit) as stopped:main(['--db',str(path)])
+    assert stopped.value.code==1 and path.read_bytes()==before
+    assert 'unsupported schema version 7' in capsys.readouterr().err
 
 
 def test_independent_last_full_exp_and_saved_pace_survive_percentage_only_and_failures(tracking):

@@ -10,7 +10,7 @@ import uuid
 
 from .automatic_adoption import APP, ownership, marker, states, state as adopted_state
 from .floor_repair import database_digest, digest
-from .schema import MIGRATION_10, MIGRATION_11
+from .schema import MIGRATION_11
 from .store import Store, utc
 from .video import Source
 from .writer_lock import writer_lease
@@ -98,7 +98,7 @@ def validate_policy(store, value):
     if not isinstance(value.get('quality'),str):raise ValueError('quality must be a named Twitch rendition')
     Source('twitch',value['channel'],value['quality']).streamlink_command()  # Syntax only, no network.
     existing=store.db.execute('SELECT id,selected_character_id FROM streamers WHERE login=?',(value['channel'],)).fetchone()
-    identity=(adopted_state(store,existing['id']) or discovery_state(store,existing['id'])) if existing and store.schema_version>=10 else None
+    identity=(adopted_state(store,existing['id']) or discovery_state(store,existing['id'])) if existing else None
     if value['automatic_characters']:
         if value['interval']>60:raise ValueError('automatic name confirmation requires interval <=60s')
         if value['origin']=='existing' and not (identity and identity.get('type')=='existing_tracker_state'):
@@ -209,7 +209,7 @@ def bootstrap_preview(path, rows, automatic, reason):
     if not rows or not set(automatic)<={r['channel'] for r in rows}:
         raise ValueError('choose at least one configured channel and an explicit automatic subset')
     with Store(path,read_only=True) as source, source._transaction():
-        if source.schema_version not in (9,10,11) or ready(source):raise ValueError('bootstrap supports schema 9..11 exactly once')
+        if source.schema_version not in (10,11) or ready(source):raise ValueError('bootstrap supports schema 10..11 exactly once')
         proposed=[]
         for row in rows:
             if row['source']!='twitch':raise ValueError('database roster currently manages Twitch sources only')
@@ -234,9 +234,6 @@ def bootstrap_preview(path, rows, automatic, reason):
 
 
 def bootstrap_change(store, plan):
-    if store.schema_version==9:
-        for statement in MIGRATION_10:store.db.execute(statement)
-        store.schema_version=10
     if store.schema_version==10:
         for statement in MIGRATION_11:store.db.execute(statement)
         store.schema_version=11

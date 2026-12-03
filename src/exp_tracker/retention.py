@@ -50,13 +50,12 @@ def loads(value):return unpack(json.loads(value))
 
 
 def checkpoint(store, character):
-    if store.schema_version<8 or character is None:return {}
+    if character is None:return {}
     row=store.db.execute('SELECT checkpoint_json FROM retention_state WHERE character_id=?',(character,)).fetchone()
     return loads(row[0]) if row else {}
 
 
 def expired(store, character, when):
-    if store.schema_version<8:return False
     row=store.db.execute('SELECT cutoff FROM retention_state WHERE character_id=?',(character,)).fetchone()
     return bool(row and datetime.fromisoformat(when)<=datetime.fromisoformat(row[0]))
 
@@ -107,11 +106,10 @@ def _as_selected(store, login, character):
 
 def _fingerprint(store, cid, streamer, runs):
     """Everything a prefix checkpoint is computed from. Compared again under the write lock before applying."""
-    audit=''.join(f',(SELECT MAX(id) FROM {t})' for t,v in (('manual_corrections',5),('character_renames',6),('reading_commits',7))
-        if store.schema_version>=v)
-    head=store.db.execute(f'''SELECT (SELECT revision FROM retention_meta WHERE id=1),
+    head=store.db.execute('''SELECT (SELECT revision FROM retention_meta WHERE id=1),
         (SELECT checkpoint_json FROM retention_state WHERE character_id=?),
-        (SELECT id FROM sessions WHERE streamer_id=? AND ended_at IS NULL){audit}''',
+        (SELECT id FROM sessions WHERE streamer_id=? AND ended_at IS NULL),(SELECT MAX(id) FROM manual_corrections),
+        (SELECT MAX(id) FROM character_renames),(SELECT MAX(id) FROM reading_commits)''',
         (cid,streamer)).fetchone()
     rows=[tuple(store.db.execute('''SELECT r.rowid,r.summary_json,COUNT(a.id),MAX(a.id) FROM diagnostic_runs r
         LEFT JOIN diagnostic_attempts a ON a.run_id=r.run_id WHERE r.run_id=?''',(run['run_id'],)).fetchone()) for run in runs]
@@ -235,7 +233,6 @@ def prune(store, *, now=None, dry_run=True, active_runs=None, batch_runs=None, b
         report.update(runs=sum(map(len,prefixes.values())),attempts=sum(r['attempts'] for runs in prefixes.values() for r in runs))
         report['batch_limit_reached']=report['runs']==limit
         if dry_run:return report
-        if store.schema_version<9:raise ValueError('writer migration to schema 9 required')
         # Immediate FK enforcement covers the writes below; this finds pre-existing damage before any of them.
         if store.db.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('retention foreign key check failed')
     report['compute_seconds']+=time.perf_counter()-tick

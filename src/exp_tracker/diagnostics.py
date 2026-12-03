@@ -229,7 +229,7 @@ class Diagnostics:
             if self.db.execute('SELECT rowid FROM diagnostic_runs WHERE run_id=?',(run_id,)).fetchone()[0]<=floor:
                 raise ValueError('Run ID belongs to expired reading history')
             return dict(existing)  # Replay retains the original assignment, including after a switch.
-        if self.store.schema_version>=8 and self.db.execute('''SELECT 1 FROM (
+        if self.db.execute('''SELECT 1 FROM (
                 SELECT target_event_id FROM manual_corrections WHERE target_kind='diagnostic'
                 UNION ALL SELECT target_event_id FROM reading_events WHERE kind='diagnostic')
                 WHERE substr(target_event_id,1,instr(target_event_id,':')-1)=? LIMIT 1''',(run_id,)).fetchone():
@@ -276,7 +276,7 @@ class Diagnostics:
             existing=self.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE run_id=? AND attempt_index=?',
                                      (run_id,record.get('index'))).fetchone()
             if existing and existing[0]==encoded(record):return False
-        if (record.get('type')=='attempt' and self.store.schema_version>=10
+        if (record.get('type')=='attempt'
                 and (json.loads(run['configuration_json']).get('automatic_characters') or
                      self.db.execute('SELECT 1 FROM character_level_guard WHERE character_id=?',(run['character_id'],)).fetchone())):
             from .character_automation import guard_level
@@ -402,7 +402,7 @@ class Diagnostics:
         from .manual import revision as manual_revision
         interrupted=tuple(run for run,summary in self.db.execute('SELECT run_id,summary_json FROM diagnostic_runs '
             'WHERE session_id=? AND summary_json IS NOT NULL ORDER BY rowid',(session['id'],)) if json.loads(summary).get('interrupted'))
-        retention=self.db.execute('SELECT revision FROM retention_meta WHERE id=1').fetchone() if self.store.schema_version>=8 else None
+        retention=self.db.execute('SELECT revision FROM retention_meta WHERE id=1').fetchone()
         return (self.db.execute('PRAGMA database_list').fetchone()[2],state['channel'],selected['id'],session['id'],limit,
             manual_revision(result['manual_corrections']),result['invalidation_revision'],retention[0] if retention else None,
             frozen.get('through_run'),(floor['level'],proof['received_at']) if proof else None,interrupted)
@@ -448,7 +448,7 @@ class Diagnostics:
         frozen=checkpoint(self.store,selected['id'] if selected else None)
         result['retention_display']=frozen.get('display',{})
         floor=proof=None
-        if self.store.schema_version>=10 and selected:
+        if selected:
             floor=self.db.execute('SELECT level,proof_json FROM character_level_guard WHERE character_id=?', (selected['id'],)).fetchone()
             if floor and floor['level'] is not None:
                 proof=json.loads(floor['proof_json'])
@@ -482,7 +482,7 @@ class Diagnostics:
             return result
         configuration = json.loads(run['configuration_json'])
         if card:limit=int(card_rows(configuration.get('interval')))
-        where=['a.session_id=?' if self.store.schema_version>=4 else 'r.session_id=?']
+        where=['a.session_id=?']
         values=[session['id']]
         for condition,value in [('a.run_id=?',run_id),('a.id<?',before),('a.attempted_at>=?',start),('a.attempted_at<?',end)]:
             if value is not None: where.append(condition);values.append(value)
@@ -534,7 +534,7 @@ class Diagnostics:
                         timestamp=row.get('received_at') or row['attempted_at'],epoch=row['manual_epoch'])
             return rows
         # Only the card's window: recent_snapshot's one-row reads must not replace its ledger.
-        key=None if historical or _rows_only or not card or self.store.schema_version<4 else self.ledger_key(
+        key=None if historical or _rows_only or not card else self.ledger_key(
             state,selected,session,result,frozen,floor,proof,limit)
         entry=take_ledger(key) if key else None
         if entry is not None:
@@ -575,8 +575,7 @@ class Diagnostics:
             annotate(observations,result['manual_corrections'])
             if _rows_only:
                 return observations  # Internal streaming history: reuse the exact sanitized decoder.
-            total = self.db.execute('SELECT COUNT(*) FROM diagnostic_attempts WHERE session_id=?' if self.store.schema_version>=4 else
-                'SELECT COUNT(*) FROM diagnostic_attempts a JOIN diagnostic_runs r ON r.run_id=a.run_id WHERE r.session_id=?', (session['id'],)).fetchone()[0]
+            total = self.db.execute('SELECT COUNT(*) FROM diagnostic_attempts WHERE session_id=?', (session['id'],)).fetchone()[0]
             first=rows[0] if rows else None
         seed=None
         if frozen.get('tracked') and first:
@@ -660,10 +659,10 @@ class Diagnostics:
     def roster(self,channel):
         """Compact saved characters, including unplayed ones; no history replay or checkpoint unpacking."""
         streamer=self.store._channel(channel)
-        owner='session_id=s.id' if self.store.schema_version>=4 else 'run_id IN (SELECT run_id FROM diagnostic_runs WHERE session_id=s.id)'
-        floor='(SELECT level FROM character_level_guard WHERE character_id=c.id)' if self.store.schema_version>=10 else 'NULL'
-        saved_level="(SELECT json_extract(checkpoint_json,'$.display.display_level.value') FROM retention_state WHERE character_id=c.id)" if self.store.schema_version>=8 else 'NULL'
-        saved_seen="(SELECT COALESCE(json_extract(checkpoint_json,'$.display.reading.timestamp'),json_extract(checkpoint_json,'$.display.display_level.timestamp')) FROM retention_state WHERE character_id=c.id)" if self.store.schema_version>=8 else 'NULL'
+        owner='session_id=s.id'
+        floor='(SELECT level FROM character_level_guard WHERE character_id=c.id)'
+        saved_level="(SELECT json_extract(checkpoint_json,'$.display.display_level.value') FROM retention_state WHERE character_id=c.id)"
+        saved_seen="(SELECT COALESCE(json_extract(checkpoint_json,'$.display.reading.timestamp'),json_extract(checkpoint_json,'$.display.display_level.timestamp')) FROM retention_state WHERE character_id=c.id)"
         jobs=('(SELECT job FROM character_jobs WHERE character_id=c.id ORDER BY id DESC LIMIT 1)'
               if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='character_jobs'").fetchone() else 'NULL')
         rows=[];invalid=self.store.invalidated_characters(streamer['id'])  # Never public (e.g. another player's video).
@@ -687,15 +686,14 @@ class Diagnostics:
 
     def heads(self,login=None,*,public_directory=False):
         """Committed revision per channel: selection, open session, latest run and attempt."""
-        manual='(SELECT MAX(id) FROM manual_corrections WHERE streamer_id=s.id)' if self.store.schema_version>=5 else 'NULL'
-        rename='(SELECT MAX(id) FROM character_renames WHERE streamer_id=s.id)' if self.store.schema_version>=6 else 'NULL'
-        invalidation='(SELECT MAX(c.id) FROM reading_commits c JOIN reading_batches b ON b.id=c.batch_id WHERE b.streamer_id=s.id)' if self.store.schema_version>=7 else 'NULL'
-        retention='(SELECT revision FROM retention_meta WHERE id=1)' if self.store.schema_version>=8 else 'NULL'
+        manual='(SELECT MAX(id) FROM manual_corrections WHERE streamer_id=s.id)'
+        rename='(SELECT MAX(id) FROM character_renames WHERE streamer_id=s.id)'
+        invalidation='(SELECT MAX(c.id) FROM reading_commits c JOIN reading_batches b ON b.id=c.batch_id WHERE b.streamer_id=s.id)'
+        retention='(SELECT revision FROM retention_meta WHERE id=1)'
         # Last, so a job change rebuilds the page without the ownership checks on the revisions above.
         job=('(SELECT MAX(j.id) FROM character_jobs j JOIN characters c ON c.id=j.character_id WHERE c.streamer_id=s.id)'
              if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='character_jobs'").fetchone() else 'NULL')
-        latest='SELECT MAX(id) FROM diagnostic_attempts WHERE session_id=se.id' if self.store.schema_version>=4 else (
-            'SELECT MAX(a.id) FROM diagnostic_attempts a JOIN diagnostic_runs dr ON dr.run_id=a.run_id WHERE dr.session_id=se.id')
+        latest='SELECT MAX(id) FROM diagnostic_attempts WHERE session_id=se.id'
         where='WHERE s.login=? ' if login else ''
         if public_directory and not login:
             from .streamer_roster import ready

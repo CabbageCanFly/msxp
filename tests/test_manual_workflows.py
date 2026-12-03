@@ -87,7 +87,7 @@ def test_derived_values_and_arithmetic_provenance(tracking,level):
     assert value['exp_validity']['status']==('invalid' if requirement(level)['to_next'] else 'indeterminate')
 
 
-def test_legacy_partial_events_remain_readable_without_becoming_new_api_allowances(tmp_path):
+def test_legacy_partial_events_migrate_without_becoming_new_api_allowances(tmp_path):
     path=tmp_path/'legacy.sqlite3'
     with sqlite3.connect(path) as db:
         for sql in (*STATEMENTS,*MIGRATION_2,*MIGRATION_3,*MIGRATION_4,*MIGRATION_5):db.execute(sql)
@@ -97,9 +97,7 @@ def test_legacy_partial_events_remain_readable_without_becoming_new_api_allowanc
         db.execute('INSERT INTO tracking_state(character_id) VALUES(1)')
         db.execute("INSERT INTO manual_corrections(event_id,streamer_id,character_id,effective_at,recorded_at,action,level) VALUES('legacy',1,1,?,?,'set',42)",
                    (at(0).isoformat(),at(0).isoformat()))
-    with Store(path,read_only=True) as store:
-        assert store.manual_history('alpha')[0]['level']==42
-        assert get(Diagnostics(store))['display_level']['value']==42
+    with pytest.raises(ValueError,match='unsupported schema version'):Store(path,read_only=True)
     with Store(path) as store:
         assert store.schema_version==10
         assert get(Diagnostics(store))['reading']['exp'] is None

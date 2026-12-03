@@ -36,7 +36,7 @@ def select_runs(diagnostic,channel,*,start,now,character=None):
         ids=diagnostic._retention_prefix
         return [dict(r) for r in db.execute('SELECT rowid,* FROM diagnostic_runs WHERE character_id=? AND rowid>? ORDER BY rowid',
             (character,floor)) if r['run_id'] in ids]
-    owner='a.session_id IN (SELECT id FROM sessions WHERE streamer_id=? AND character_id=?)' if store.schema_version>=4 else 'r.streamer_id=? AND r.character_id=?'
+    owner='a.session_id IN (SELECT id FROM sessions WHERE streamer_id=? AND character_id=?)'
     runs=[dict(r) for r in db.execute('SELECT DISTINCT r.rowid,r.* FROM diagnostic_attempts a JOIN diagnostic_runs r ON r.run_id=a.run_id '
         'WHERE '+owner+' AND a.attempted_at>=? AND a.attempted_at<=? ORDER BY r.rowid LIMIT ?',
         (streamer['id'],character,start.isoformat(),now.isoformat(),MAX_RUNS+1))] if character else []
@@ -263,7 +263,7 @@ def recent_snapshot(diagnostic,channel,*,now,_historical=False,eta_cache=None,ch
     base=diagnostic._snapshot(channel,now=now,limit=1,character=character)
     receipt=dict(context_attempts=0,source_bytes=0,run_count=0)
     start=now-timedelta(minutes=125);session=(base['session'] or {}).get('id')
-    owner='session_id=?' if diagnostic.store.schema_version>=4 else 'run_id IN (SELECT run_id FROM diagnostic_runs WHERE session_id=?)'
+    owner='session_id=?'
     if _historical:
         earliest=diagnostic.db.execute('''SELECT MIN(a.attempted_at) FROM diagnostic_attempts a
             JOIN diagnostic_runs r ON r.run_id=a.run_id WHERE r.character_id=?''',

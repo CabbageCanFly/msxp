@@ -202,7 +202,7 @@ def test_schema10_bootstrap_failure_rolls_back_and_explicit_cli_retry_succeeds(l
     assert cli.main(argv)==0  # Exact successful preview remains idempotent.
 
 
-@pytest.mark.parametrize('version',[9,10,11])
+@pytest.mark.parametrize('version',[10,11])
 def test_bootstrap_is_explicit_atomic_preserves_thirteen_channels_and_history(legacy,version):
     _,_,config,path,mappings=legacy
     if version<11:
@@ -1000,23 +1000,6 @@ def test_bootstrap_requires_both_writer_locks_and_a_consistent_backup(legacy):
     with pytest.raises(OSError):roster.bootstrap_apply(path,plan,confirm=confirm,backup=path.parent/'missing'/'backup.sqlite3')
     with Store(path,read_only=True) as store:assert roster.database_digest(store)==before
     assert not (path.parent/'unused.sqlite3').exists()
-
-
-def test_schema9_partial_bootstrap_migration_fully_rolls_back(legacy,monkeypatch):
-    path=legacy[3]
-    with sqlite3.connect(path) as db:
-        for table in NEW_TABLES:db.execute(f'DROP TABLE {table}')
-        db.execute('DROP TRIGGER character_level_no_regression');db.execute('DROP TABLE character_level_guard')
-        db.execute('DROP TABLE automatic_character_events');db.execute('PRAGMA user_version=9')
-    plan=roster.bootstrap_preview(path,legacy[2]['streams'],[],REASON)
-    actual=roster.bootstrap_change
-    def broken(*args):actual(*args);raise OSError('interrupted migration')
-    monkeypatch.setattr(roster,'bootstrap_change',broken)
-    with pytest.raises(OSError):roster.bootstrap_apply(path,plan,confirm='bootstrap-roster:'+plan['fingerprint'][:16],backup=path.parent/'failed-migration.sqlite3')
-    with Store(path,read_only=True) as store:
-        assert store.schema_version==9 and not roster.ready(store)
-        assert not store.db.execute("SELECT 1 FROM sqlite_master WHERE name='streamer_capture'").fetchone()
-        assert not store.db.execute('PRAGMA foreign_key_check').fetchall()
 
 
 def test_unmanaged_historical_streamer_is_hidden_without_losing_direct_urls(managed):
