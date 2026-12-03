@@ -608,9 +608,13 @@ function selectBoard(mode,historyMode='push') {
 function renderPlayer() {
   if(view==='player')syncDailyHistory();
   const p=data?.player,r=p?.reading;
-  // The chart opens on 1 min bars over the last hour while EXP is being read (46% of profile views, 2026-12-03), else on
-  // 30 min bars over 24h, since the hour ends now and would be empty. Decided once per visit; a pressed interval wins.
-  if(view==='player' && p && !bucketDecided){bucketDecided=true;bucketSeconds=Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000?60:1800;syncBuilder?.();}
+  // The chart opens on the last hour while EXP is being read (46% of profile views, 2026-12-03), else on 30 min bars over
+  // 24h, since the hour ends now and would be empty. 1 min bars, or 5 min when only the % is read (high levels): their EXP
+  // moves in 0.01% steps (~5K at Lv. 92) that a minute holds 0 or 1 of. Decided once per visit; a pressed interval wins.
+  if(view==='player' && p && !bucketDecided){
+    bucketDecided=true;
+    bucketSeconds=!(Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000)?1800:r?.exp==null?300:60;syncBuilder?.();
+  }
   if(view==='player') {
     const uptime=streamUptime(p),label=uptime?`Live for ${uptime}`:'';
     el('stream-uptime').hidden=!uptime;

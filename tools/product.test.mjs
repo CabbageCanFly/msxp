@@ -41,8 +41,8 @@ function player(changes={}){return {channel:'alpha',character:{label:'Main'},sou
   estimates:{exp_per_hour:{value:{approximate:2000},requirement:{version:'test'},hypotheses:{}},percentage_per_hour:{value:{approximate:12}},eta:{seconds:{approximate:900}}},...changes};}
 
 test('profile chart opens on 1 min bars while EXP is being read, else on 24h, and a pressed interval stays',async()=>{
-  const opened=async(minutesAgo,served='2026-01-01T12:00:00Z')=>{
-    const reading={...player().reading,timestamp:new Date(Date.parse(served)-minutesAgo*60000).toISOString()};
+  const opened=async(minutesAgo,served='2026-01-01T12:00:00Z',changes={})=>{
+    const reading={...player().reading,timestamp:new Date(Date.parse(served)-minutesAgo*60000).toISOString(),...changes};
     const p=page('player',async()=>({ok:true,json:async()=>({player:player({reading}),served_at:served})}),'?defaults');
     await new Promise(setImmediate);return p;
   };
@@ -52,6 +52,9 @@ test('profile chart opens on 1 min bars while EXP is being read, else on 24h, an
   assert.match((await opened(30)).elements['overlay-url'].value,/interval=1800&range=1440/);
   assert.equal((await opened(10)).run('bucketSeconds'),60);
   assert.equal((await opened(11)).run('bucketSeconds'),1800);  // The last hour would be mostly empty.
+  // Only the % read: 5 min bars, since a minute holds 0 or 1 of its 0.01% steps. Offline it is 24h like everyone.
+  assert.equal((await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'})).run('bucketSeconds'),300);
+  assert.equal((await opened(30,undefined,{exp:null,evidence:'strict_percentage_only'})).run('bucketSeconds'),1800);
   const p=await opened(2);
   p.bucketButtons[1].listeners.click();assert.equal(p.run('bucketSeconds'),300);
   p.render(player({reading:{...player().reading,timestamp:'2025-12-30T00:00:00Z'}}));assert.equal(p.run('bucketSeconds'),300);

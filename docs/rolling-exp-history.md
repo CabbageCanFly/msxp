@@ -12,6 +12,9 @@ remain separate. This is captured EXP history, not exact EXP earned today.
 **Which view a profile opens on** (2026-12-03). The minute views end now, so they are empty for any
 streamer who stopped reading more than an hour ago. A profile therefore opens on 1 min bars over the
 last hour when its latest reading is at most 10 minutes old, and otherwise on 30 min bars over 24 hours.
+When only the percentage is read (high levels, e.g. Lv. 91-92 on 2026-12-03), the last hour opens on 5 min
+bars instead: EXP then moves in 0.01% steps (about 5K EXP at Lv. 92, roughly a minute's gain), so 1 min bars
+were all one step high or empty, a picket fence; 5 min bars hold 3-5 steps and show the pace.
 It is decided once, when the page's data first arrives; a pressed interval wins, and the overlay builder
 below follows the choice (1 min / 60 min is also the overlay's own default, so its URL needs no
 parameters). Measured on production, people only (OBS overlays, 68% of requests, excluded by user
