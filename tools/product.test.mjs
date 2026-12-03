@@ -2509,3 +2509,19 @@ test('/ focuses the list search unless typing somewhere, as on Google and YouTub
   press('/',{closest:()=>({})});press('/',{isContentEditable:true});press('/',{},{ctrlKey:true});press('a');
   assert.deepEqual([focused,prevented],[1,1]);
 });
+
+test('Pace is EXP per hour over the 10 minutes before each minute, from captured intervals only, with gaps left empty',()=>{
+  const p=page('player');
+  const t0=Date.parse('2026-01-01T00:00:00Z'),row=(i,amount=5000,connect=true)=>({connect_previous:connect,
+    gain:{start:new Date(t0+(i-1)*20000).toISOString(),end:new Date(t0+i*20000).toISOString(),value:{approximate:amount}}});
+  // 30 min of 20 s captures at 5,000 EXP each (900K/h), then a 5 min capture gap, then 10 more minutes.
+  const history=[...Array.from({length:90},(_,i)=>row(i+1)),...Array.from({length:30},(_,i)=>row(i+106,5000,i>0))];
+  p.context.fixture=history;
+  const series=p.run(`paceSeries(fixture,${t0+135*20000})`);
+  assert.equal(series.points[0].time,t0+600000);  // The first point has a full 10 minutes behind it.
+  assert.equal(Math.round(series.points[0].value),900000);
+  const at=minutes=>series.points.find(q=>q.time===t0+minutes*60000);
+  assert.equal(Math.round(at(30).value),900000);
+  assert.equal(at(38).value,null);  // 2 of the 10 minutes captured after the gap: no point rather than a guess.
+  assert.equal(Math.round(at(45).value),900000);  // Captured time only: the gap counts as neither EXP nor time.
+});

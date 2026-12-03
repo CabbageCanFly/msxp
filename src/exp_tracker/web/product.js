@@ -873,9 +873,9 @@ function drawHistory() {
   el('history-note').hidden=false;el('history-note').style.visibility=daily?'hidden':'';
   if(daily)el('history-note').textContent='\u00a0';
   el('bucket-controls').hidden=chartMode!=='exp';el('line-controls').hidden=chartMode!=='percentage';
-  if(daily)drawDailyHistory();else {dailyDrawKey='';if(chartMode==='exp')drawExpHistory();else drawPercentageHistory();}
+  if(daily)drawDailyHistory();else {dailyDrawKey='';if(chartMode==='exp')drawExpHistory();else if(chartMode==='pace')drawPaceHistory();else drawPercentageHistory();}
   const all=data?.history ?? [],anchor=Date.parse(data?.tracked_history?.as_of ?? data?.player?.recent_windows?.[String(windowMinutes)]?.end ?? data?.player?.latest_attempt_at ?? all.at(-1)?.timestamp);
-  const event=(data?.player?.level_events ?? []).filter(e=>Date.parse(e.timestamp)>=anchor-(chartMode!=='exp'?lineWindow:bucketSeconds===1800?longChartWindow:chartWindow)*60000).at(-1);
+  const event=(data?.player?.level_events ?? []).filter(e=>Date.parse(e.timestamp)>=anchor-(chartMode==='pace'?PACE_RANGE/60:chartMode!=='exp'?lineWindow:bucketSeconds===1800?longChartWindow:chartWindow)*60000).at(-1);
   const label=!event?'':event.inferred?`Level ${event.level} reached`:`Level ${event.level} reached!`;
   if(el('level-event').textContent!==label)el('level-event').textContent=label;
   el('level-event').hidden=daily || !event;
@@ -978,6 +978,68 @@ function drawDailyHistory() {
       `daily:${dailyKey}:${r.utc_date}`,text);
     shape('line',{x1:x(r.time),x2:x(r.time),y1:20,y2:202,class:'point-guide','aria-hidden':'true'});
   });
+}
+// Pace: EXP per hour over the PACE_WINDOW before each minute, from the session's captured intervals only. A capture gap
+// counts as neither EXP nor time, and a minute whose window holds under PACE_COVERED of captured time has no point.
+// No EXP is spread or guessed: an interval's gain is only split where the 10 minutes start, as the bars split it.
+const PACE_WINDOW=600,PACE_COVERED=480,PACE_RANGE=125*60;  // The profile carries the last 125 min of readings (rolling_history.recent_snapshot).
+function paceSeries(history,anchor) {
+  const spans=[];let previousEnd=-Infinity;
+  for(const row of history) {
+    const g=row.gain,a=Date.parse(g?.start),b=Date.parse(g?.end),amount=g?.value?.approximate;
+    if(!row.connect_previous || !Number.isFinite(a) || !Number.isFinite(b) || b<=a || b-a>CHART_GAP_MS || a<previousEnd || b>anchor || !Number.isFinite(amount))continue;
+    previousEnd=b;spans.push({a,b,amount});
+  }
+  if(!spans.length || !Number.isFinite(anchor))return null;
+  const step=60000,end=Math.floor(anchor/step)*step,start=Math.max(Math.ceil((spans[0].a+PACE_WINDOW*1000)/step)*step,end-PACE_RANGE*1000);
+  const points=[];
+  for(let t=start;t<=end;t+=step) {
+    let gained=0,covered=0;
+    for(const s of spans) {
+      const overlap=Math.min(s.b,t)-Math.max(s.a,t-PACE_WINDOW*1000);
+      if(overlap>0){gained+=s.amount*overlap/(s.b-s.a);covered+=overlap/1000;}
+    }
+    points.push({time:t,covered,value:covered>=PACE_COVERED?gained/covered*3600:null});
+  }
+  return {start:Math.max(spans[0].a,end-PACE_RANGE*1000),end,points};
+}
+function drawPaceHistory() {
+  const svg=el('history-chart');svg.replaceChildren();
+  svg.setAttribute('aria-label','EXP per hour over time, 10 minute rolling; gaps mean too little was captured');
+  delete svg.dataset.start;delete svg.dataset.end;
+  const history=data?.history ?? [],anchor=Date.parse(data?.player?.latest_attempt_at ?? history.at(-1)?.timestamp);
+  const series=paceSeries(history,anchor);
+  const width=Math.max(300,Math.min(960,svg.clientWidth||960)),plotWidth=width-76;
+  svg.setAttribute('viewBox',`0 20 ${width} 230`);
+  if(!series || !series.points.length){el('history-note').textContent=`EXP / hour · 10 min rolling · ${series?'needs 10 min of readings':'no readings in the last 2 hours'}`;el('history-note').title='';return;}
+  svg.dataset.start=new Date(series.start).toISOString();svg.dataset.end=new Date(series.end).toISOString();
+  function shape(tag,attrs,title){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);if(title)n.append(node('title','',title));svg.append(n);return n;}
+  const values=series.points.map(p=>p.value).filter(v=>v!=null),bottom=Math.min(0,...values);
+  const {top,ticks:axisTicks}=ExpBars.axis(bottom,Math.max(0,...values),4);
+  const x=t=>54+(t-series.start)/Math.max(1,series.end-series.start)*plotWidth,y=v=>200-(v-bottom)/(top-bottom)*168;
+  for(const value of axisTicks){
+    shape('line',{x1:54,x2:width-22,y1:y(value),y2:y(value),class:'chart-grid'});
+    shape('text',{x:44,y:y(value)+4,'text-anchor':'end'}).textContent=ExpBars.axisLabel(value,expText);
+  }
+  // One line per run of minutes with a value; a gap stays a gap.
+  let run=[];
+  const flush=()=>{if(run.length>1)shape('polyline',{points:run.map(([px,py])=>`${px.toFixed(1)},${py.toFixed(1)}`).join(' '),class:'pace'});
+    else if(run.length)shape('circle',{cx:run[0][0],cy:run[0][1],r:2.5,class:'pace-dot'});run=[];};
+  for(const p of series.points){if(p.value==null)flush();else run.push([x(p.time),y(p.value)]);}
+  flush();
+  const ticks=width<600?3:5;
+  for(let i=0;i<ticks;i++){
+    const time=series.start+(series.end-series.start)*i/(ticks-1);
+    shape('text',{x:54+plotWidth*i/(ticks-1),y:232,'text-anchor':i===0?'start':i===ticks-1?'end':'middle'}).textContent=clockMinutes.format(new Date(time));
+  }
+  series.points.forEach((p,i)=>{
+    const left=i?(x(series.points[i-1].time)+x(p.time))/2:54,right=i+1<series.points.length?(x(p.time)+x(series.points[i+1].time))/2:width-22;
+    inspect(shape('rect',{x:left,y:25,width:Math.max(1,right-left),height:183,fill:'transparent',class:'point-hit'}),`pace:${p.time}`,
+      `${localTime(new Date(p.time).toISOString())}\n${p.value==null?`Not enough captured (${Math.round(p.covered/60)} of 10 min)`:`${expText(p.value,true)} EXP / hour · last 10 min`}`);
+  });
+  const span=series.end-series.start,hours=Math.floor(span/3600000),minutes=Math.round(span%3600000/60000);
+  el('history-note').textContent=`EXP / hour · 10 min rolling · last ${hours?hours+'h ':''}${minutes}m · times in ${zoneLabel()}${values.length?'':' · no data in this period'}`;
+  el('history-note').title='Each point is the EXP read over the 10 minutes before it, per hour of captured time.';
 }
 function drawPercentageHistory() {
   const svg=el('history-chart');svg.replaceChildren();
@@ -1337,7 +1399,7 @@ if(view==='player') {
   document.addEventListener('pointermove',e=>{if(!lastPointer || lastPointer.x!==e.clientX || lastPointer.y!==e.clientY)tipDismissed=false;lastPointer={x:e.clientX,y:e.clientY};});
   document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('[data-tip-key]'))hideTip();});
   globalThis.addEventListener?.('scroll',hideTip,true);
-  document.querySelectorAll('[data-chart]').forEach(b=>b.addEventListener('click',()=>{if(!['exp','percentage','daily'].includes(b.dataset.chart))return;chartMode=b.dataset.chart;syncDailyHistory();drawHistory();}));
+  document.querySelectorAll('[data-chart]').forEach(b=>b.addEventListener('click',()=>{if(!['exp','percentage','pace','daily'].includes(b.dataset.chart))return;chartMode=b.dataset.chart;syncDailyHistory();drawHistory();}));
   document.querySelectorAll('[data-bucket]').forEach(b=>b.addEventListener('click',()=>{if(![60,300,1800].includes(Number(b.dataset.bucket)))return;bucketSeconds=Number(b.dataset.bucket);bucketDecided=true;drawHistory();updateBuilder();}));
   document.querySelectorAll('[data-chart-window]').forEach(b=>b.addEventListener('click',()=>{const minutes=Number(b.dataset.chartWindow);if(![15,30,60,720,1440].includes(minutes) || (minutes>=720)!==(bucketSeconds===1800))return;if(bucketSeconds===1800)longChartWindow=minutes;else chartWindow=minutes;drawHistory();updateBuilder();}));
   document.querySelectorAll('[data-line-window]').forEach(b=>b.addEventListener('click',()=>{if(![5,10,15,30,60].includes(Number(b.dataset.lineWindow)))return;lineWindow=Number(b.dataset.lineWindow);drawHistory();}));
