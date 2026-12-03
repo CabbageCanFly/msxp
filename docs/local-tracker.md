@@ -1,7 +1,7 @@
 # Personal EXP tracker in the browser (`/local`)
 
 `msxp.pages.dev/local` tracks **your own** character without Twitch, Python or any install. You
-share the MapleStory window from a desktop browser (tested: Chrome, Edge, Brave and Opera on Windows, Chrome and Safari on macOS; Firefox is not supported); the page reads the EXP bar every few seconds and
+share the MapleStory window from a desktop browser (tested: Chrome, Edge, Brave and Opera on Windows, Chrome and Safari on macOS; Firefox is not supported); the page reads the level and EXP numbers every few seconds and
 keeps the history in this browser. It is independent of the VPS, the API and the production
 database: the page and its OCR runtime are static Pages files, and the page's Content Security
 Policy allows network requests only to its own origin, the API host and Cloudflare Web Analytics. The

@@ -872,7 +872,7 @@ function drawHistory() {
   const label=!event?'':event.inferred?`Level ${event.level} reached`:`Level ${event.level} reached!`;
   if(el('level-event').textContent!==label)el('level-event').textContent=label;
   el('level-event').hidden=daily || !event;
-  el('level-event').title=!event?'':event.inferred?`Up from Lv. ${event.previous_level}, spotted when the EXP bar reset${event.status==='corroborated'?' and since confirmed':'; not confirmed yet'}.`:`Reached ${localTime(event.timestamp)}.`;
+  el('level-event').title=!event?'':event.inferred?`Up from Lv. ${event.previous_level}, spotted when EXP reset${event.status==='corroborated'?' and since confirmed':'; not confirmed yet'}.`:`Reached ${localTime(event.timestamp)}.`;
   const targets=[...document.querySelectorAll('#history-chart [data-tip-key]')];
   if(focus){targets.find(n=>n.dataset.tipKey===focus)?.focus({preventScroll:true});if(!openKey)hideTip();}
   if(openKey){const target=targets.find(n=>n.dataset.tipKey===openKey);if(target)showTip(target,position);else hideTip();}

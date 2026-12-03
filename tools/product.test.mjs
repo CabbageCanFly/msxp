@@ -1174,7 +1174,7 @@ test('inferred level-up banner and chart marker stay provisional until corrobora
     p.context.points=[point(0,42,9992),point(15,43,116)];
     p.run('chartMode="percentage";data.history=points;drawHistory()');
     assert.equal(p.elements['level-event'].textContent,banner);
-    assert.match(p.elements['level-event'].title,/^Up from Lv\. 42, spotted when the EXP bar reset/);
+    assert.match(p.elements['level-event'].title,/^Up from Lv\. 42, spotted when EXP reset/);
     assert.ok(p.elements['history-chart'].children.some(n=>n.tag==='text' && n.textContent===marker));
   }
 });

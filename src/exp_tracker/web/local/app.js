@@ -425,7 +425,7 @@ async function scan() {
 
 const MESSAGES = {
   ignored_by_user: 'Skipping readings that looked like another character (you chose to ignore them).',
-  no_hud: 'Looking for the EXP bar… Keep the game window visible, or draw the HUD boxes below.',
+  no_hud: 'Looking for the level and EXP… Keep the game window visible, or draw the HUD boxes below.',
   unreadable: 'Couldn\'t read the EXP numbers this time.',
   ambiguous: 'The EXP numbers were unclear, so this reading was skipped.',
   invalid: 'That reading didn\'t make sense, so it was skipped.',
@@ -608,7 +608,7 @@ async function handle(current, outcome, at) {
   // A minute without a usable reading: one steady explanation instead of a new reason every scan.
   else if (stuck) {
     $('hud-tools').open = true;  // The tools for this open by themselves.
-    setStatus(`Can't read the EXP bar in this ${current.full?.width}×${current.full?.height} window yet. Keep the HUD visible, try the game at 1366×768, or draw the HUD boxes below.`, 'warn');
+    setStatus(`Can't find the level and EXP in this ${current.full?.width}×${current.full?.height} window yet. Keep the HUD visible, try the game at 1366×768, or draw the HUD boxes below.`, 'warn');
   }
   else setStatus(MESSAGES[reason] ?? MESSAGES[status] ?? reason, 'warn');
   render();
