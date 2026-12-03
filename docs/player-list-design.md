@@ -46,9 +46,9 @@ site were offline (last updated 8 h to 2 d earlier).
    scroll was rejected because it hides the footer and fights the restore-scroll behaviour.
    The page size resets when the mode, search, presence or job filter changes, not on refresh
    or sort, and survives back-navigation (saved with the other list settings).
-   The button just reads **Show more**, as on most sites, under a faint `50 of 85` and a thin bar
-   of how much is shown (the usual shop-site pattern), so
-   the totals above (`85 players`, `Offline · 73`) never look wrong while the list is paged.
+   The button just reads **Show more**, centred under a full-width line that mirrors the list's
+   top: `50 OF 85` in the group labels' caption style, then a bar of how much is shown, so the
+   totals above (`85 players`, `Offline · 73`) never look wrong while the list is paged.
    Ctrl+F only finds rows on screen; the site search covers everything. Keeping folded rows in
    the page as `hidden="until-found"` was tried and dropped: a real Ctrl+F in Chrome did not
    reveal them.

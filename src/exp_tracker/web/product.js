@@ -453,7 +453,7 @@ function divide(nodes,{live,rest,grouped}) {
   if(rest && nodes[live])nodes[live].dataset.divider=`Offline · ${rest}`;
   return nodes;
 }
-// Above the button, how many of the list's rows are on screen, in words and a thin bar, so the totals never look wrong while paged.
+// Above the button, how many of the list's rows are on screen, as a caption and a full-width bar, so the totals never look wrong while paged.
 function showMore({live,rest,hidden}) {
   el('more-row').hidden=!hidden;
   if(!hidden)return;
