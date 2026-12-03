@@ -72,7 +72,7 @@ progress::-moz-progress-bar { background: var(--bar); }
 [data-layout="card"] .mini-history { display: block; width: 100%; height: 20px; }
 .mini-history .bar { fill: var(--graph); }
 .mini-history .none { fill: var(--muted); opacity: .45; }
-.mini-history .pace-line { fill: none; stroke: var(--graph); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#overlay-chart .pace-line { fill: none; stroke: var(--graph); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 [data-layout="card"] .general-stats { padding-top: 4px; }
 #exp { font-size: 15px; }
 #exp[data-size="long"] { font-size: 12px; }

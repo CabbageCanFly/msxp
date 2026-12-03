@@ -73,7 +73,7 @@ let chartWindow=60,longChartWindow=1440,lineWindow=15,bucketDecided=false,syncBu
 let dailyDays=30,dailyKey='',dailyData=null,dailyRequested=false,dailyController=null,dailyError=false,dailyDrawKey='';
 const dailyCache=new Map();
 // Overlay options come from the copied overlay URL; anything unknown falls back to the first choice.
-const OVERLAY_CHOICES={layout:['card','bar','rates','chart','pace'],title:['site','tracker','none'],icon:['off','on'],job:['off','on'],showlevel:['on','off'],name:['both','character','twitch','none'],theme:['night','day','red','green','blue','purple'],interval:['60','300','1800'],range:['60','15','30','720','1440']};
+const OVERLAY_CHOICES={layout:['card','bar','rates','chart'],plot:['bars','pace'],pacerange:['60','120'],title:['site','tracker','none'],icon:['off','on'],job:['off','on'],showlevel:['on','off'],name:['both','character','twitch','none'],theme:['night','day','red','green','blue','purple'],interval:['60','300','1800'],range:['60','15','30','720','1440']};
 const {colors: OVERLAY_COLORS, themes: THEME_COLORS, headerInk, randomOverlayColors} = OverlayStyle;
 // Colors dim only once values are this old; the ~1 min stale flag is too twitchy for a cosmetic cue.
 const FADE_AFTER_SECONDS=300;
@@ -85,17 +85,18 @@ function overlayOptions(search) {
 let overlayStatsOptions = {};
 function applyOverlay(o) {
   overlayStatsOptions = o;
-  // General + Pace is the General card with the Pace line in its chart strip: same styles, one more graph.
-  Object.assign(document.body.dataset,{layout:o.layout==='pace'?'card':o.layout,graph:o.layout==='pace'?'pace':'bars',theme:o.theme,name:o.name,icon:o.icon,job:o.job,showlevel:o.showlevel,title:o.title,interval:o.interval,range:o.range});
+  Object.assign(document.body.dataset,{layout:o.layout,plot:o.plot,pacerange:o.pacerange,theme:o.theme,name:o.name,icon:o.icon,job:o.job,showlevel:o.showlevel,title:o.title,interval:o.interval,range:o.range});
   document.body.dataset.headerInk=headerInk(o.header ?? THEME_COLORS[o.theme].header);
   document.body.dataset.panelInk=o.background?headerInk(o.background):'';
   const historyLabel=`${Number(o.interval)/60} min · ${o.range==='1440'?'24h':o.range==='720'?'12h':o.range==='60'?'last hour':`last ${o.range} min`}`;
   if(view==='overlay'){
-    el('general-history-caption').textContent=o.layout==='pace'?'EXP / hour · last hour':historyLabel;
-    el('general-chart').setAttribute('aria-label',o.layout==='pace'?'EXP per hour over the last hour':`EXP history: ${historyLabel}; dashes mean no data`);
+    el('general-history-caption').textContent=historyLabel;
+    el('general-chart').setAttribute('aria-label',`EXP history: ${historyLabel}; dashes mean no data`);
     // The EXP chart layout follows the same interval and window as the General card (and the chart panel's pills).
-    el('hour-caption').textContent=`EXP per ${historyLabel}`;
-    el('overlay-chart').setAttribute('aria-label',`EXP gained per ${historyLabel}`);
+    // Or, with plot=pace, the profile's Pace line over the last 1 or 2 hours.
+    const paceLabel=`EXP / hour · last ${o.pacerange==='120'?'2 hours':'hour'}`;
+    el('hour-caption').textContent=o.plot==='pace'?paceLabel:`EXP per ${historyLabel}`;
+    el('overlay-chart').setAttribute('aria-label',o.plot==='pace'?paceLabel:`EXP gained per ${historyLabel}`);
   }
   for(const key of OVERLAY_COLORS)if(/^[0-9a-f]{6}$/.test(o[key] ?? ''))document.body.style.setProperty('--'+key,'#'+o[key]);else document.body.style.removeProperty?.('--'+key);
   el('overlay-brand').textContent={site:'msxp.pages.dev',tracker:'EXP TRACKER',none:''}[o.title];
@@ -618,7 +619,7 @@ function renderPlayer() {
     const filled=rollingData && rollingData.character_id===p.character?.id?(rollingData.buckets ?? []).filter(b=>b.chart_value?.approximate>0).length:0;
     const live=Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000;
     bucketSeconds=!live?1800:r?.exp!=null?60:filled>=8?1800:300;
-    // Only the % read and live: Pace shows their EXP / hour where bars can't, here and in the overlay builder's default.
+    // Only the % read and live: Pace shows their EXP / hour where bars can't, here and as the overlay builder's EXP chart.
     if(live && r?.exp==null && r?.percentage!=null)chartMode='pace';
     syncBuilder?.(chartMode==='pace');
   }
@@ -737,8 +738,8 @@ function renderPlayer() {
       const total=p.tracked_windows?.[minutes];
       return total?.available?expText(total.gain?.approximate):'—';
     });
-    if(document.body.dataset.layout==='card' && document.body.dataset.graph==='pace')drawOverlayPace(el('general-chart'));
-    else if(document.body.dataset.layout==='card')drawHourChart(el('general-chart'),Number(document.body.dataset.interval),Number(document.body.dataset.range)*60);
+    if(document.body.dataset.layout==='card')drawHourChart(el('general-chart'),Number(document.body.dataset.interval),Number(document.body.dataset.range)*60);
+    else if(document.body.dataset.layout==='chart' && document.body.dataset.plot==='pace')drawOverlayPace(el('overlay-chart'),Number(document.body.dataset.pacerange)*60);
     else if(document.body.dataset.layout==='chart')drawHourChart(el('overlay-chart'),Number(document.body.dataset.interval),Number(document.body.dataset.range)*60);
   }
   if(view==='player') {
@@ -857,16 +858,23 @@ function drawExpHistory() {
   el('history-note').textContent=`${chart.seconds/60} min per bar · last ${chart.range<3600?chart.range/60+' min':chart.range/3600+' hours'} · times in ${zoneLabel()}${count?'':' · no data in this period'}`;
   el('history-note').title='The 24h view always includes all levels.';
 }
-// The General + Pace overlay's strip: the profile's Pace line over the last hour, scaled to its own peak.
+// The EXP chart overlay's Pace graph: the profile's Pace line over the last range seconds, with the bars' axis.
 function drawOverlayPace(svg,range=3600) {
   svg.replaceChildren();
   const history=data?.history ?? [],series=paceSeries(history,Date.parse(data?.player?.latest_attempt_at ?? history.at(-1)?.timestamp));
   const start=series?series.end-range*1000:0,points=series?.points.filter(p=>p.time>=start) ?? [];
+  el('hour-total').textContent=points.length?`${expText(points.at(-1).value)} / h`:'—';
   if(points.length<2)return;
-  const top=Math.max(1,...points.map(p=>p.value)),x=t=>(t-start)/(range*1000)*462,y=v=>74-v/top*70;
-  const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');
-  line.setAttribute('points',points.map(p=>`${x(p.time).toFixed(1)},${y(p.value).toFixed(1)}`).join(' '));line.setAttribute('class','pace-line');
-  svg.append(line);
+  const width=svg.clientWidth || 462,height=svg.clientHeight || 90,left=38,top=15,bottom=height-2;
+  const scale=ExpBars.axis(0,Math.max(...points.map(p=>p.value)),2);
+  const x=t=>left+(t-start)/(range*1000)*(width-left),y=v=>bottom-Math.max(0,v)/scale.top*(bottom-top);
+  const shape=(tag,attrs)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);svg.append(n);return n;};
+  svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
+  for(const value of scale.ticks.slice(1).reverse()){
+    shape('line',{x1:left,x2:width,y1:y(value),y2:y(value),class:'grid'});
+    shape('text',{x:left-5,y:y(value)+3,'text-anchor':'end',class:'axis'}).textContent=ExpBars.axisLabel(value,expText);
+  }
+  shape('polyline',{points:points.map(p=>`${x(p.time).toFixed(1)},${y(p.value).toFixed(1)}`).join(' '),class:'pace-line'});
 }
 // Overlay history uses the same minute intervals and 24h buckets as the player chart.
 function drawHourChart(svg=el('overlay-chart'),seconds=300,range=3600) {
@@ -1418,7 +1426,7 @@ if(view==='player') {
   document.querySelectorAll('[data-chart-window]').forEach(b=>b.addEventListener('click',()=>{const minutes=Number(b.dataset.chartWindow);if(![15,30,60,720,1440].includes(minutes) || (minutes>=720)!==(bucketSeconds===1800))return;if(bucketSeconds===1800)longChartWindow=minutes;else chartWindow=minutes;drawHistory();updateBuilder();}));
   document.querySelectorAll('[data-line-window]').forEach(b=>b.addEventListener('click',()=>{if(![5,10,15,30,60].includes(Number(b.dataset.lineWindow)))return;lineWindow=Number(b.dataset.lineWindow);drawHistory();}));
   globalThis.addEventListener?.('resize',()=>{renderPlayer();drawHistory();rosterEdges();scalePreview();});
-  const builder=overlayOptions(''),SIZES={card:[500,160],bar:[500,160],rates:[500,110],chart:[500,180],pace:[500,160]};
+  const builder=overlayOptions(''),SIZES={card:[500,160],bar:[500,160],rates:[500,110],chart:[500,180]};
   const frame=el('overlay-preview');
   const overlayURL=()=>{
     const q=new URLSearchParams();
@@ -1432,7 +1440,7 @@ if(view==='player') {
     const scale=Math.min(1,((el('overlay-stage').clientWidth || 524)-26)/frame.width);
     frame.style.transform=`scale(${scale})`;el('overlay-stage').style.height=`${Math.ceil(frame.height*scale)+26}px`;
   }
-  syncBuilder=pace=>{if(pace && builder.layout==='card')builder.layout='pace';updateBuilder();};  // The overlay builder transfers the chart's interval and window, including the opening choice.
+  syncBuilder=pace=>{if(pace && builder.layout==='card')Object.assign(builder,{layout:'chart',plot:'pace'});updateBuilder();};  // The overlay builder transfers the chart's interval and window, including the opening choice.
   function updateBuilder() {
     builder.interval=String(bucketSeconds);builder.range=String(bucketSeconds===1800?longChartWindow:chartWindow);
     OverlayStats.editor(el('overlay-stat-controls'),builder,false,updateBuilder);
@@ -1444,6 +1452,10 @@ if(view==='player') {
     });
     document.querySelectorAll('[data-color]').forEach(input=>{input.value='#'+(builder[input.dataset.color] ?? THEME_COLORS[builder.theme][input.dataset.color]);});
     document.querySelectorAll('[data-for-layout]').forEach(row=>{row.hidden=!row.dataset.forLayout.split(' ').includes(builder.layout);});
+    // The EXP chart chooses Bars (interval and window) or Pace (1 or 2 hours); the General card always has bars.
+    const pace=builder.layout==='chart' && builder.plot==='pace';
+    el('overlay-plot').hidden=builder.layout!=='chart';el('overlay-pace-range').hidden=!pace;
+    el('overlay-bar-interval').hidden=pace;el('overlay-bar-window').hidden=pace;
     frame.width=width;frame.height=height;scalePreview();
     // The preview is this site's own overlay page, so options apply in place without reloading it.
     const character=el('overlay-character').value || '';

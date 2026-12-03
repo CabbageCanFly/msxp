@@ -36,8 +36,10 @@ rather than in the label. With only the % read,
 10 minutes hold about 9 of the 0.01% steps at Lv. 92, so the line shows the pace the 1 min bars could not.
 More than 2 hours would mean a longer recent replay on the server for every live channel; not measured yet.
 A live profile with only the % read opens on Pace (its EXP view still follows the bar rules above), and its
-overlay builder starts on **General + Pace**: the General card with the Pace line over the last hour in its
-chart strip instead of bars (`?layout=pace`; the same card styles, so OBS size stays 500 × 160).
+overlay builder starts on the **EXP chart** layout with **Graph: Pace** (`?layout=chart&plot=pace`): the Pace line
+over the last hour or 2 hours (`pacerange=60|120`), with the bars' axis and the latest pace at the top right.
+Pace in the General card's 20 px strip was tried and dropped: a 220-290K pace from 0 moved about 5 px and read
+as flat. A 3 hour range would need the server to send 3 hours of readings; its cost is not measured.
 
 ## What contributes
 

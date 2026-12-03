@@ -59,7 +59,7 @@ test('profile chart opens on 1 min bars while EXP is being read, else on 24h, an
   assert.equal((await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'},4)).run('bucketSeconds'),1800);  // A day worth showing.
   // Live with only the % read: Pace first, and the overlay builder offers General + Pace.
   const high=await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'});
-  assert.equal(high.run('chartMode'),'pace');assert.match(high.elements['overlay-url'].value,/layout=pace/);
+  assert.equal(high.run('chartMode'),'pace');assert.match(high.elements['overlay-url'].value,/layout=chart&plot=pace/);
   assert.equal((await opened(30,undefined,{exp:null,evidence:'strict_percentage_only'})).run('chartMode'),'exp');  // Offline: the day.
   assert.equal((await opened(2)).run('chartMode'),'exp');
   assert.equal((await opened(2,undefined,{},8)).run('bucketSeconds'),60);  // Exact EXP: minutes stay meaningful.
@@ -1938,8 +1938,8 @@ test('character page defaults: 15 min cards, 24h bar chart and a 15 min line cha
 test('overlay URL options fall back on unknown values and accept only six-digit hex colours',()=>{
   const p=page('overlay');
   assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions("?layout=rates&name=nope&title=tracker&bar=ABCDEF&accent=red&header=%23123456"))')),
-    {layout:'rates',title:'tracker',icon:'off',job:'off',showlevel:'on',name:'both',theme:'night',interval:'60',range:'60',bar:'abcdef'});
-  assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions(""))')),{layout:'card',title:'site',icon:'off',job:'off',showlevel:'on',name:'both',theme:'night',interval:'60',range:'60'});
+    {layout:'rates',plot:'bars',pacerange:'60',title:'tracker',icon:'off',job:'off',showlevel:'on',name:'both',theme:'night',interval:'60',range:'60',bar:'abcdef'});
+  assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions(""))')),{layout:'card',plot:'bars',pacerange:'60',title:'site',icon:'off',job:'off',showlevel:'on',name:'both',theme:'night',interval:'60',range:'60'});
   assert.equal(p.run('overlayOptions("?icon=on").icon'),'on');
   assert.equal(p.run('overlayOptions("?job=on").job'),'on');assert.equal(p.run('overlayOptions("?job=yes").job'),'off');
   assert.equal(p.run('overlayOptions("?layout=bar").layout'),'bar');
@@ -2532,14 +2532,15 @@ test('Pace counts EXP read across a missed capture evenly over it, lets unjoined
   assert.equal(at(65),870000);  // The first reading after the reset joins nothing: its 20 s count as none.
 });
 
-test('General + Pace overlay draws the Pace line in the General card strip',()=>{
-  const p=page('overlay',undefined,'?layout=pace');
-  assert.equal(p.context.document.body.dataset.layout,'card');assert.equal(p.context.document.body.dataset.graph,'pace');
-  const t0=Date.parse('2026-01-01T00:00:00Z'),history=Array.from({length:90},(_,i)=>({connect_previous:true,
+test('the EXP chart overlay can draw Pace over the last 1 or 2 hours, with its axis and the current pace',()=>{
+  const p=page('overlay',undefined,'?layout=chart&plot=pace&pacerange=120');
+  assert.equal(p.context.document.body.dataset.plot,'pace');assert.equal(p.elements['hour-caption'].textContent,'EXP / hour · last 2 hours');
+  const t0=Date.parse('2026-01-01T00:00:00Z'),history=Array.from({length:180},(_,i)=>({connect_previous:true,
     gain:{start:new Date(t0+i*20000).toISOString(),end:new Date(t0+i*20000+20000).toISOString(),value:{approximate:5000}}}));
-  p.context.fixture={history,player:player({latest_attempt_at:new Date(t0+1800000).toISOString()})};
-  p.run('data=fixture;drawOverlayPace(el("general-chart"))');
-  const line=p.elements['general-chart'].children.find(n=>n.tag==='polyline');
-  assert.ok(line && line.attributes.points.split(' ').length>=20);
-  assert.equal(p.elements['general-history-caption'].textContent,'EXP / hour · last hour');
+  p.context.fixture={history,player:player({latest_attempt_at:new Date(t0+3600000).toISOString()})};
+  p.run('data=fixture;drawOverlayPace(el("overlay-chart"),7200)');
+  const kids=p.elements['overlay-chart'].children,line=kids.find(n=>n.tag==='polyline');
+  assert.equal(line.attributes.points.split(' ').length,51);  // Minutes 10-60: the 2 hours start before the first reading.
+  assert.ok(kids.some(n=>n.tag==='text' && n.attributes.class==='axis'));
+  assert.equal(p.elements['hour-total'].textContent,'900K / h');
 });

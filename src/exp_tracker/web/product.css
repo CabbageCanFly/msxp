@@ -479,7 +479,7 @@ button:disabled { opacity:.4; cursor:not-allowed; }
 .chart-pill-rows { display:grid; gap:8px; }
 /* The panel's grey labels, right-aligned to one width so both rows of pills start together. */
 .chart-pill-rows .windows > span { min-width:46px; text-align:right; }
-.overlay-chart-controls[hidden] { display:none; }
+.overlay-chart-controls[hidden], .chart-pill-rows > [hidden] { display:none; }
 @media(max-width:1100px) { .overlay-builder { grid-template-columns:minmax(0,1fr); grid-template-rows:none; } .overlay-builder:has(.overlay-layout-controls) .overlay-options { grid-row:auto; } }
 @media(max-width:650px) { .overlay-builder { padding:16px 14px 18px; } .option-row { grid-template-columns:minmax(0,1fr); gap:6px; } .option-row > span, .option-row > label { text-align:left; } }
 /* Decorative wandering mobs (product.js). The lane has no height, so feet rest on the card's top border. */
