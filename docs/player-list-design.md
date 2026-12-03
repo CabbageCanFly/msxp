@@ -23,14 +23,18 @@ site were offline (last updated 8 h to 2 d earlier).
    (rank every character, alts included, by level), and it costs no publication work unless opened.
    The reason people would open it, finding a specific character, is now covered on the main list:
    each streamer row carries its other characters (`alts`: id, label, level, job, ~10 KB for the
-   whole roster), and the search matches them. A row shows `+2 alts` (tooltip lists them); when
-   the search matched an alt it shows `also SunnyFox · Lv. 8`, linked to that character's profile.
+   whole roster), and the search matches them. Rows show nothing extra by default (a `+2 alts`
+   line was tried and dropped: clunky, and it broke the even row height). When the search matched
+   only an alt, `also SunnyFox · Lv. 8` in gold takes the channel's line, linked to that
+   character's profile; its tooltip names the channel and every alt. Every row stays 86 px.
    Removing the Characters toggle entirely is a reasonable next step if usage stays near zero;
    it was not done here because it is a product decision.
-2. **Live first.** While showing everyone, live rows come first under `LIVE NOW · 12`, then
-   `OFFLINE · 132`. Ranks stay those of the whole list, so a live player can read `#47`, and
-   the medals stay on the overall top 3. Characters sorted by Name stay alphabetical.
-   The existing All / Online / Offline toggle is unchanged.
+2. **Online first.** Online rows come first under `ONLINE · 12`, then `OFFLINE · 132`; the
+   Online-only and Offline-only filters keep their one label. Ranks stay those of the whole list,
+   so an online player can read `#47`, and the medals stay on the overall top 3. Characters
+   sorted by Name stay alphabetical, without labels. The labels use the toolbar captions' style
+   and left edge, with a rule to the right, 12 px under the pills and 5 px above the row (as
+   `SORT BY` sits under the header and above the pills), and 12 px under a previous row.
 3. **Paging: "Show more", 50 rows at a time.** The live group is never cut. Numbered pages
    were rejected because rows move on every 4 s refresh and would jump between pages; infinite
    scroll was rejected because it hides the footer and fights the restore-scroll behaviour.
@@ -38,7 +42,7 @@ site were offline (last updated 8 h to 2 d earlier).
    or sort, and survives back-navigation (saved with the other list settings).
 4. **`/` focuses the search**, as on Google and YouTube, unless the user is typing in a field
    or holds Ctrl/Alt/Meta. A faint `/` key in the box shows it; hidden while focused, filled,
-   or on touch screens.
+   or on touch screens. **Esc** leaves the box and keeps the search text.
 
 ## Trying it
 
