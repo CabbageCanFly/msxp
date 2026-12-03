@@ -102,6 +102,9 @@ def test_public_profile_shows_current_and_inactive_views_without_mutation(db, cl
         assert code == 200 and current['view'] == dict(character_id=ALPHA, current=True)
         assert [(r['id'], r['label'], r['level'], r['current']) for r in current['roster']] == [(ALPHA, 'Alpha', 67, True), (BETA, 'Beta', 43, False)]
         assert current['player']['character'] == dict(id=ALPHA, label='Alpha', job='Cleric')
+        # The Streamers list names the other characters, so its search finds them.
+        code, home = get(httpd, '/api/players')
+        assert code == 200 and home['players'][0]['alts'] == [dict(id=BETA, label='Beta', level=43, job='Hunter')]
         # Single-reader frames: the level floor is the display level, with the evidence the page reads.
         assert current['player']['display_level']['evidence'] == dict(value=67, status='validated_level_floor', reason='validated_level_floor', trusted=False)
         assert current['tracked_history']['character_id'] == ALPHA

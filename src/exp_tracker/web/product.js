@@ -436,6 +436,26 @@ function showJobFilter() {
   }));
 }
 const shown=online=>presence==='all' || online===(presence==='online');
+// Long lists: live rows first while showing everyone (ranks stay those of the whole list), then a page at a time.
+// Pages grow with "Show more" rather than turning, so rows that move on the 4 s refresh never jump between pages.
+const PAGE=50;
+let pageLimit=PAGE,pageKey=null;
+function arrange(rows,online,liveFirst=presence==='all') {
+  const live=liveFirst?rows.filter(online):[],rest=liveFirst?rows.filter(r=>!online(r)):rows,limit=Math.max(pageLimit,live.length);
+  return {rows:[...live,...rest].slice(0,limit),live:live.length,rest:rest.length,hidden:Math.max(0,live.length+rest.length-limit)};
+}
+// Section labels sit on the first live and first offline rows (CSS draws them), only when both groups are present.
+function divide(nodes,{live,rest}) {
+  if(!live || !rest)return nodes;
+  nodes[0].dataset.divider=`Live now · ${live}`;if(nodes[live])nodes[live].dataset.divider=`Offline · ${rest}`;
+  return nodes;
+}
+function showMore(hidden) {
+  const more=el('more');more.hidden=!hidden;
+  if(hidden)more.textContent=hidden>PAGE?`Show ${PAGE} more · ${hidden} not shown`:`Show the last ${hidden}`;
+}
+// Search text matches a streamer row by its character, channel, former usernames or the channel's other characters.
+const altMatch=(p,search)=>search?(p.alts ?? []).find(a=>a.label.toLowerCase().includes(search)):null;
 function showPresence() {
   const toggle=el('presence'),{label,title}=PRESENCE[presence];toggle.dataset.presence=presence;toggle.title=title;toggle.setAttribute('aria-label',title);
   if(toggle.textContent!==label)toggle.textContent=label;
@@ -446,7 +466,7 @@ function rowETA(p,minutes=windowMinutes) {
   return saved && saved.age>=0 && saved.age<=minutes*60 && etaText(saved.estimate)!=='—'
     ?{text:etaText(saved.estimate),minutes:saved.window_minutes,age:saved.age}:null;
 }
-function entry({player:p,value,rank}) {
+function entry({player:p,value,rank},search='') {
   const r=shownReading(p.reading,p.display_level),s=current(p),row=node('li','entry streamer-entry');row.dataset.channel=p.channel;row.dataset.rank=rank??'';row.dataset.stale=String(s.stale && faded(s.age));
   row.dataset.metric=sort;
   const badge=node('span','rank',rank??'—');badge.dataset.medal=rank!=null && rank<=3?rank:'';badge.setAttribute('aria-label',rank==null?'Not ranked yet':`Rank ${rank}`);
@@ -455,6 +475,7 @@ function entry({player:p,value,rank}) {
   const identity=node('div','identity'),name=node(content===row?'a':'span','character',p.character?.label ?? 'Character not selected');
   if(content===row)name.href=profile;name.title=name.textContent;
   identity.append(nameLine(name,p.character?.job,content===row),sourceLink(p,profile));
+  if(p.alts?.length)identity.append(altsNote(p,altMatch(p,search),content===row));
   const ago=r?ageText(s.age):null,seenAt=r?.timestamp?localTime(r.timestamp):'';
   const section=expSection(r,{label:p.character?.label ?? p.channel,buckets:p.day_buckets,day:metricValue(p,'day'),eta:rowETA(p),age:ago?'Updated '+ago:'No reading yet',ageTitle:seenAt});
   content.append(badge,level,identity,section);
@@ -462,6 +483,14 @@ function entry({player:p,value,rank}) {
   const score=node('div','score');score.append(node('strong','score-value',value==null?'—':expText(value)),node('small','score-label',sort==='day'?'EXP · 24h':'EXP / hour'));
   score.title=sort!=='day'?rateTitle(value):value==null?'No tracked EXP in the last 24 hours':`${expText(value,true)} EXP in the last 24 hours while tracked`;
   scoreAge(score,ago,seenAt);content.append(score);return row;
+}
+// The channel's other characters: a quiet count, or the one the search found, which links to its saved profile on wide screens.
+function altsNote(p,found,linked) {
+  const note=node(found && linked?'a':'span','alts',found?`also ${found.label}${found.level!=null?` · Lv. ${found.level}`:''}`:`+${p.alts.length} alt${p.alts.length===1?'':'s'}`);
+  if(found)note.dataset.found=found.id;
+  if(found && linked)note.href=`/stream/${encodeURIComponent(p.channel)}?character=${found.id}`;
+  note.title=`Also plays ${p.alts.map(a=>`${a.label}${a.level!=null?` (Lv. ${a.level})`:''}`).join(', ')}`;
+  return note;
 }
 // Rows update in place instead of being replaced, so hover, open tooltips and selections survive the 1 s refresh.
 function patch(live,fresh) {
@@ -487,6 +516,8 @@ function touchRow(row) {
 }
 function renderBoard() {
   const characters=shownMode==='characters';
+  const key=JSON.stringify([shownMode,el('character-filter').value.trim().toLowerCase(),presence,jobFilter]);
+  if(pageKey!==null && key!==pageKey)pageLimit=PAGE;pageKey=key;
   el('board-count').dataset.loading=String(!failed && (!data || !!data.warming?.length));
   document.querySelectorAll('[data-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===boardMode)));
   el('entries').setAttribute('aria-busy',String(boardMode!==shownMode));  // The other list is on its way.
@@ -495,16 +526,16 @@ function renderBoard() {
   showPresence();
   if(characters){renderCharacters();return;}
   const search=el('character-filter').value.trim().toLowerCase();
-  const all=data?.players ?? [],matching=all.filter(p=>shown(statusText(p)==='Online') && `${p.character?.label ?? ''} ${p.channel} ${(p.previous_usernames ?? []).join(' ')}`.toLowerCase().includes(search));
+  const all=data?.players ?? [],matching=all.filter(p=>shown(statusText(p)==='Online') && (`${p.character?.label ?? ''} ${p.channel} ${(p.previous_usernames ?? []).join(' ')}`.toLowerCase().includes(search) || altMatch(p,search)));
   showJobCounts(matching.map(p=>p.character?.job));
-  const rows=ranked(matching.filter(p=>jobMatches(p.character?.job)),sort);
+  const ranks=ranked(matching.filter(p=>jobMatches(p.character?.job)),sort),page=arrange(ranks,({player})=>statusText(player)==='Online'),rows=page.rows;
   const focus=document.activeElement?.closest?.('#entries a')?.getAttribute('href');
-  patchChildren(el('entries'),rows.map(entry).map(touchMark));
+  patchChildren(el('entries'),divide(rows.map(r=>entry(r,search)),page).map(touchMark));showMore(page.hidden);
   [...el('entries').querySelectorAll('.exp-number')].filter(n=>n.clientWidth>0 && n.scrollWidth>n.clientWidth+1).forEach(n=>{n.textContent=n.dataset.compactNumber;});
   if(focus) [...el('entries').querySelectorAll('a')].find(a=>a.getAttribute('href')===focus)?.focus({preventScroll:true});
   el('empty').hidden=rows.length>0 || !data;
   el('empty').textContent=search?'No streamers match your search.':jobFilter.length && all.length?'No streamers with these jobs.':all.length?`No ${presence} players right now.`:'No players are being tracked yet.';
-  el('board-count').textContent=data?`${rows.length<all.length?`${rows.length} of `:''}${all.length} player${all.length===1?'':'s'}${data.warming?.length?` · ${data.warming.length} more loading`:''}`:failed?'Tracker unavailable':'Loading players…';
+  el('board-count').textContent=data?`${ranks.length<all.length?`${ranks.length} of `:''}${all.length} player${all.length===1?'':'s'}${data.warming?.length?` · ${data.warming.length} more loading`:''}`:failed?'Tracker unavailable':'Loading players…';
   el('ranking-count').textContent='';el('ranking-note').textContent='';
   document.querySelectorAll('[data-sort]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.sort===sort)));
   // Only EXP / hour ranks by the short time window, so the window buttons are shown only then.
@@ -515,14 +546,15 @@ function renderCharacters() {
   document.querySelectorAll('[data-character-sort]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.characterSort===order)));
   const all=data?.characters ?? [],matching=all.filter(r=>shown(!!r.online) && `${r.label} ${r.channel} ${(r.previous_usernames ?? []).join(' ')}`.toLowerCase().includes(search));
   showJobCounts(matching.map(r=>r.job));
-  const rows=matching.filter(r=>jobMatches(r.job));
-  rows.sort((a,b)=>(order==='level'?(b.level ?? -1)-(a.level ?? -1):order==='name'?a.label.localeCompare(b.label):
+  const filtered=matching.filter(r=>jobMatches(r.job));
+  filtered.sort((a,b)=>(order==='level'?(b.level ?? -1)-(a.level ?? -1):order==='name'?a.label.localeCompare(b.label):
     (Date.parse(b.reading?.timestamp) || 0)-(Date.parse(a.reading?.timestamp) || 0)) || a.channel.localeCompare(b.channel) || a.id-b.id);
+  const page=arrange(filtered.map((r,index)=>({...r,rank:index+1})),r=>!!r.online,presence==='all' && order!=='name'),rows=page.rows;
   const focus=document.activeElement?.closest?.('#entries a')?.getAttribute('href');
   const now=data?.served_at?Date.parse(data.served_at)+(performance.now()-receivedAt):Date.now();
-  patchChildren(el('entries'),rows.map((r,index)=>{
-    const row=node('li','entry character-entry');row.dataset.channel=r.channel;row.dataset.character=r.id;row.dataset.rank=order==='level'?index+1:'';
-    const badge=node('span','rank',index+1);badge.dataset.medal=order==='level' && index<3?index+1:'';badge.setAttribute('aria-label',`Rank ${index+1}`);
+  patchChildren(el('entries'),divide(rows.map(r=>{
+    const row=node('li','entry character-entry');row.dataset.channel=r.channel;row.dataset.character=r.id;row.dataset.rank=order==='level'?r.rank:'';
+    const badge=node('span','rank',r.rank);badge.dataset.medal=order==='level' && r.rank<=3?r.rank:'';badge.setAttribute('aria-label',`Rank ${r.rank}`);
     const level=levelPill(r.level ?? '—',!!r.online,r.online?'Online':r.current?'Offline':'Not currently tracked');
     const profile=`/stream/${encodeURIComponent(r.channel)}${r.current?'':`?character=${r.id}`}`,content=rowContent(row,profile,!!r.previous_usernames?.length);
     const identity=node('div','identity'),link=node(content===row?'a':'span','character',r.label);
@@ -534,12 +566,12 @@ function renderCharacters() {
       age:ago?`Updated ${ago}`:'Not seen yet',ageTitle:at?localTime(at):''});
     const value=metricValue(r,'exp_hour',5),score=node('div','score');
     score.append(node('strong','score-value',value==null?'—':expText(value)),node('small','score-label','EXP / hour'));score.title=rateTitle(value);scoreAge(score,ago,at?localTime(at):'');
-    content.append(level,identity,section,badge,score);return touchMark(row);
-  }));
+    content.append(level,identity,section,badge,score);return row;
+  }),page).map(touchMark));showMore(page.hidden);
   if(focus)[...el('entries').querySelectorAll('a')].find(a=>a.getAttribute('href')===focus)?.focus({preventScroll:true});
   el('empty').hidden=rows.length>0 || !data;
   el('empty').textContent=search?'No characters match your search.':jobFilter.length && all.length?'No characters with these jobs.':all.length?`No ${presence} characters right now.`:'No saved characters yet.';
-  el('board-count').textContent=data?`${rows.length<all.length?`${rows.length} of `:''}${all.length} character${all.length===1?'':'s'}${data.warming?.length?` · ${data.warming.length} more loading`:''}`:failed?'Tracker unavailable':'Loading characters…';
+  el('board-count').textContent=data?`${filtered.length<all.length?`${filtered.length} of `:''}${all.length} character${all.length===1?'':'s'}${data.warming?.length?` · ${data.warming.length} more loading`:''}`:failed?'Tracker unavailable':'Loading characters…';
   el('ranking-note').textContent='';el('ranking-count').textContent='';  // The header count covers search and filter results.
 }
 function selectBoard(mode,historyMode='push') {
@@ -1163,6 +1195,7 @@ if(view==='board') {
     if(Object.hasOwn(PRESENCE,saved.presence))presence=saved.presence;
     if([5,10,15,30].includes(saved.windowMinutes))windowMinutes=saved.windowMinutes;
     if(typeof saved.search==='string')el('character-filter').value=saved.search.slice(0,100);
+    if(Number.isInteger(saved.pageLimit) && saved.pageLimit>PAGE)pageLimit=Math.min(saved.pageLimit,PAGE*40);
     if(Array.isArray(saved.jobFilter))jobFilter=[...new Set(saved.jobFilter.filter(p=>p && JOB_FILTERS.has(p)))];
   }
   buildJobFilter();showJobFilter();
@@ -1178,12 +1211,19 @@ if(view==='board') {
   // Desktop: a row's job icon adds that job to the filter (on phones the whole row opens the profile).
   el('entries').addEventListener('click',event=>{const icon=event.target.closest?.('button.job-icon');if(icon){event.preventDefault();addJob(`job:${icon.dataset.job}`);}});
   globalThis.addEventListener?.('pagehide',()=>{
-    const board={mode:boardMode,sort,characterSort,presence,windowMinutes,search:el('character-filter').value,jobFilter};
+    const board={mode:boardMode,sort,characterSort,presence,windowMinutes,search:el('character-filter').value,jobFilter,pageLimit};
     try {history.replaceState({...history.state,board},'');} catch {}
     try {sessionStorage.setItem('player-list',JSON.stringify(board));} catch {}
   });
   document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>selectBoard(button.dataset.mode)));
   el('character-filter').addEventListener('input',renderBoard);
+  el('more').addEventListener('click',()=>{pageLimit+=PAGE;renderBoard();});
+  document.addEventListener('keydown',event=>{
+    const target=event.target;
+    if(event.key!=='/' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || target?.isContentEditable
+      || target?.closest?.('input,textarea,select'))return;
+    event.preventDefault();el('character-filter').focus();el('character-filter').select?.();
+  });
   el('entries').addEventListener('touchstart',event=>touchRow(event.target.closest?.('.entry') ?? null),{passive:true});
   for(const name of ['touchend','touchcancel'])el('entries').addEventListener(name,()=>{clearTimeout(touchTimer);touchTimer=setTimeout(()=>touchRow(null),1200);},{passive:true});
   document.querySelectorAll('[data-character-sort]').forEach(button=>button.addEventListener('click',()=>{

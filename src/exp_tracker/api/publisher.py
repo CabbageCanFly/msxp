@@ -50,7 +50,7 @@ PRIVATE_FIELDS = frozenset({
 CHARACTER_ONLY = ('current_level_windows', 'tracked_current_level_windows')  # Only the character page's level toggle reads them.
 BOARD_WINDOWS = ('5', '10', '15', '30')  # The Streamers list's window buttons (tracker.html).
 BOARD_FIELDS = ('channel', 'character', 'source_kind', 'twitch', 'age_seconds', 'stale', 'stale_after_seconds',
-                'percentage_state', 'level_context', 'day_buckets', 'tracked_status', 'publication')
+                'percentage_state', 'level_context', 'day_buckets', 'tracked_status', 'publication', 'alts')
 MAX_VIEWS = 8  # Unselected-character views across all channels.
 VIEW_IDLE_SECONDS = 60
 VIEW_KEEP_SECONDS = 1800  # A first view replays the character's saved runs (seconds); keep it for a return visit.
@@ -559,6 +559,9 @@ class Publisher:
                     warming.append(head['login'])
                     value['publication']=dict(state='restored',computed_at=entry['built_at'],updating=True)
                 for field in CHARACTER_ONLY:value.pop(field, None)
+                # The channel's other characters, so the list's search finds every character without the Characters view.
+                alts = [{k: r[k] for k in ('id', 'label', 'level', 'job') if k in r} for r in entry.get('roster', ()) if not r['current']]
+                if alts:value['alts'] = alts
                 players.append(value)
             body = dict(players=[board(p) for p in broadcast(players, statuses, now)], served_at=utc(now), truncated=truncated, experimental=True, poll_seconds=4)
             if warming:body['warming'] = warming

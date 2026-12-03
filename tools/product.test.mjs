@@ -1364,8 +1364,8 @@ test('homepage Characters uses compact records, scoped links and no stale pace r
   assert.equal(p.elements['entries'].children.length,3);
   assert.equal(p.elements['streamer-metrics'].hidden,true);assert.equal(p.elements['streamer-windows'].hidden,true);
   assert.equal(p.elements['character-sort-control'].hidden,false);
-  // Highest level first by default.
-  const [other,alpha,beta]=p.elements.entries.children;assert.equal(other.dataset.character,9);
+  // Live first, then highest level by default; the rank stays the level rank.
+  const [alpha,other,beta]=p.elements.entries.children;assert.equal(other.dataset.character,9);assert.equal(other.dataset.rank,1);
   assert.equal(alpha.children[1].children[0].children[0].href,'/stream/alpha');  // Current character: the plain profile.
   assert.equal(beta.children[1].children[0].children[0].href,'/stream/alpha?character=3');
   assert.equal(other.children[1].children[0].children[0].href,'/stream/other?character=9');
@@ -2152,7 +2152,7 @@ test('the online filter cycles all, online, offline, ranks what it shows and car
   const p=page('board');p.context.fixtures=[player({channel:'a'}),player({channel:'b',twitch:{status:'offline'}}),player({channel:'c'})];
   p.run('data={players:fixtures};renderBoard()');
   const shown=()=>[p.elements.entries.children.map(r=>[r.dataset.channel,r.dataset.rank]),p.elements['board-count'].textContent,p.elements.presence.textContent];
-  assert.deepEqual(shown(),[[['a',1],['b',1],['c',1]],'3 players','All']);
+  assert.deepEqual(shown(),[[['a',1],['c',1],['b',1]],'3 players','All']);  // Live first.
   p.elements.presence.listeners.click();assert.deepEqual(shown(),[[['a',1],['c',1]],'2 of 3 players','Online']);
   p.elements.presence.listeners.click();assert.deepEqual(shown(),[[['b',1]],'1 of 3 players','Offline']);
   p.elements.presence.listeners.click();p.elements.presence.listeners.click();  // All, then Online again.
@@ -2407,4 +2407,39 @@ test('a pace across a level-up still shows % / hour, from the EXP rate and this 
   assert.equal(p.elements['pp-rate'].textContent,'25.00');
   assert.equal(p.elements['pp-stat'].hidden,false);
   assert.equal(p.elements['early-value'].textContent,'');
+});
+
+test('long lists show live rows first under section labels, then grow a page at a time; changing the list starts over',()=>{
+  const p=page('board'),at=(channel,level,offline)=>player({channel,...(offline?{twitch:{status:'offline'}}:{}),reading:{...player().reading,level:{value:level,status:'agreement'}}});
+  p.context.fixtures=[...Array.from({length:120},(_,i)=>at(`off${i}`,90-i%80,true)),at('live1',10),at('live2',3)];
+  p.run('data={players:fixtures};renderBoard()');
+  const rows=()=>p.elements.entries.children;
+  assert.deepEqual(rows().slice(0,2).map(r=>[r.dataset.channel,r.dataset.divider]),[['live1','Live now · 2'],['live2',undefined]]);
+  assert.equal(rows()[2].dataset.divider,'Offline · 120');assert.equal(rows()[2].dataset.rank,1);  // Global rank.
+  assert.equal(rows().length,50);assert.equal(p.elements.more.hidden,false);assert.equal(p.elements.more.textContent,'Show 50 more · 72 not shown');
+  assert.equal(p.elements['board-count'].textContent,'122 players');
+  p.elements.more.listeners.click();assert.equal(rows().length,100);assert.equal(p.elements.more.textContent,'Show the last 22');
+  p.run('renderBoard()');assert.equal(rows().length,100);  // The refresh keeps the page size.
+  p.elements.more.listeners.click();assert.equal(rows().length,122);assert.equal(p.elements.more.hidden,true);
+  p.elements['character-filter'].value='off1';p.run('renderBoard()');assert.equal(rows().length,31);  // off1, off10-19, off100-119.
+  p.elements['character-filter'].value='';p.run('renderBoard()');assert.equal(rows().length,50);
+  p.run("presence='online';renderBoard()");assert.deepEqual(rows().map(r=>r.dataset.divider),[undefined,undefined]);
+});
+
+test('streamer search finds a channel by its other characters and names the one it found',()=>{
+  const p=page('board');
+  p.context.fixtures=[player({channel:'a',alts:[{id:7,label:'SideKick',level:31}]}),player({channel:'b'})];
+  p.run('data={players:fixtures};renderBoard()');
+  const note=()=>p.elements.entries.children[0].children[2].children.at(-1);
+  assert.equal(note().textContent,'+1 alt');assert.equal(note().title,'Also plays SideKick (Lv. 31)');
+  p.elements['character-filter'].value='kick';p.run('renderBoard()');
+  assert.deepEqual(p.elements.entries.children.map(r=>r.dataset.channel),['a']);assert.equal(note().textContent,'also SideKick · Lv. 31');
+});
+
+test('/ focuses the list search unless typing somewhere, as on Google and YouTube',()=>{
+  const p=page('board');let focused=0,prevented=0;p.elements['character-filter'].focus=()=>focused++;
+  const press=(key,target={},extra={})=>p.events.keydown({key,target,preventDefault:()=>prevented++,...extra});
+  press('/');assert.deepEqual([focused,prevented],[1,1]);
+  press('/',{closest:()=>({})});press('/',{isContentEditable:true});press('/',{},{ctrlKey:true});press('a');
+  assert.deepEqual([focused,prevented],[1,1]);
 });
