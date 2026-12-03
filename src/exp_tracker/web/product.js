@@ -236,6 +236,8 @@ function earlyText(p) {
   const rate=e.exp_per_hour?`${expText(e.exp_per_hour.value.approximate)} EXP/hour`:e.percentage_per_hour?`${e.percentage_per_hour.value.approximate.toFixed(2)}% / hour`:null;
   return rate?`${rate} · Early estimate`:null;
 }
+// A window that crosses a level-up has no % pace of its own; the EXP rate over this level's requirement stands in.
+const percentPerHour=e=>e?.percentage_per_hour?.value.approximate ?? (e?.exp_per_hour?.requirement?.to_next?100*e.exp_per_hour.value.approximate/e.exp_per_hour.requirement.to_next:null);
 function publicPace(p,minutes=null) {
   // minutes reads that lookback's saved pace (overlay rates); otherwise the page's own selection.
   const windowed=view==='player' || view==='overlay' || minutes!=null,recent=minutes!=null?p.recent_windows?.[String(minutes)]:recentWindow(p);
@@ -636,8 +638,7 @@ function renderPlayer() {
   el('movement').dataset.paused=String(!!observed && (observed.paused || s.stale || failed) && faded(s.age));
   el('movement').title=observed?`${el('movement').dataset.fullNumber}${summary?.estimated_exp?' EXP':''}${movement!=null?` (+${movement}% of level)`:''} gained between the first and last update in this time.`:windowNote(p);
   amount('rate',m?.exp_per_hour?`${expText(m.exp_per_hour.value.approximate,true)}`:'—',m?.exp_per_hour?`${expText(m.exp_per_hour.value.approximate)}`:'—');el('rate').title=(view==='overlay' && earlyText(p)?earlyText(p)+'. ':'')+rateTitle(m?.exp_per_hour);
-  // A window that crosses a level-up has no % pace of its own; the EXP rate over this level's requirement stands in.
-  let ppHour=m?.percentage_per_hour?.value.approximate ?? (m?.exp_per_hour?.requirement?.to_next?100*m.exp_per_hour.value.approximate/m.exp_per_hour.requirement.to_next:null);
+  let ppHour=percentPerHour(m);
   el('pp-rate').textContent=ppHour!=null?ppHour.toFixed(2):'—';
   el('pp-rate').title='Estimated level % per hour.';
   const savedETA=publicETA(p),eta=p.recent_windows?savedETA?.estimate:m?.eta;
@@ -665,7 +666,7 @@ function renderPlayer() {
       }
       const pace=publicPace(p,lookback), estimates=pace && pace.age<maxAge?pace.estimates:null;
       if(metric==='rate')return expText(estimates?.exp_per_hour?.value.approximate);
-      if(metric==='percent'){const value=estimates?.percentage_per_hour?.value.approximate;return value==null?'—':value.toFixed(2)+'%';}
+      if(metric==='percent'){const value=percentPerHour(estimates);return value==null?'—':value.toFixed(2)+'%';}
       const total=p.tracked_windows?.[minutes];
       return total?.available?expText(total.gain?.approximate):'—';
     });
