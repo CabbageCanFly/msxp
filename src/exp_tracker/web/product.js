@@ -701,7 +701,7 @@ function renderPlayer() {
     el('window-rate-label').textContent=`${windowMinutes} min EXP / hour`;
     el('pp-stat').hidden=ppHour==null || !m?.exp_per_hour && !lastRate;
     el('eta-stat').hidden=false;
-    el('eta-note').textContent=savedETA?(savedETA.historical?`Estimated ${ageText(savedETA.age)} · ${savedETA.window_minutes} min pace`:savedETA.tentative?'Early estimate':`At your ${savedETA.window_minutes} min pace`):eta?`At your ${windowMinutes} min pace`:'Needs recent EXP gains';
+    el('eta-note').textContent=savedETA?(savedETA.historical?`Estimated ${ageText(savedETA.age)} · ${savedETA.window_minutes} min pace`:savedETA.tentative?'Early estimate':`At ${savedETA.window_minutes} min pace`):eta?`At ${windowMinutes} min pace`:'Needs recent EXP gains';
     document.querySelectorAll('[data-window]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.window)===windowMinutes)));
     fitAmounts();
   }
