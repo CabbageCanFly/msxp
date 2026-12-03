@@ -501,11 +501,11 @@ html, body.product { overflow-x:clip; }
 /* The job icon follows the name, shown only on hover, keyboard focus, or a finger on the row (phones: data-touched). */
 :is(.streamer-entry,.character-entry) .name-line { display:flex; align-items:center; gap:6px; min-width:0; }
 :is(.streamer-entry,.character-entry) .name-line .character { flex:0 1 auto; min-width:0; }
-/* A long name shrinks to fit (fitName in product.js sets --fit = 22 / its width at 22px), down to 15px; below that the
+/* A long name shrinks to fit (fitName in product.js sets --fit = 22 / its width at 22px), down to 13px; below that the
    ellipsis stays. The job icon and its gap take 30px; 3px spare covers the hook padding. The line keeps its height. */
 .product :is(.streamer-entry,.character-entry) .name-line { container-type:inline-size; --icon:0px; }
 .product :is(.streamer-entry,.character-entry) .name-line:has(> .job-icon) { --icon:30px; }
-.product :is(.streamer-entry,.character-entry) .character[style*="--fit"] { font-size:clamp(15px,calc((100cqw - var(--icon) - 3px) * var(--fit)),22px); line-height:25.3px; }
+.product :is(.streamer-entry,.character-entry) .character[style*="--fit"] { font-size:clamp(13px,calc((100cqw - var(--icon) - 3px) * var(--fit)),22px); line-height:25.3px; }
 :is(.streamer-entry,.character-entry) .job-icon { flex:none; width:24px; height:24px; opacity:0; transition:opacity .15s; }
 :is(.streamer-entry,.character-entry) button.job-icon, :is(.streamer-entry,.character-entry) button.job-icon:hover:not(:disabled) {
   min-height:0; padding:0; border:0; border-radius:3px; background:none; line-height:0; cursor:pointer; }

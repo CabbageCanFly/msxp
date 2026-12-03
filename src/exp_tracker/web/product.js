@@ -519,7 +519,7 @@ function touchRow(row) {
   clearTimeout(touchTimer);for(const live of el('entries').children)delete live.dataset.touched;
   touchedRow=row?rowKey(row):null;if(row)row.dataset.touched='';
 }
-// Long names shrink to fit their column (down to 15px, in CSS) instead of being cut off. --fit is 22 / the name's width at
+// Long names shrink to fit their column (down to 13px, in CSS) instead of being cut off. --fit is 22 / the name's width at
 // 22px, measured from the font once per name without laying out the page; CSS fits it to any column width, so a refresh
 // or a resize costs nothing.
 const NAME_FONT='600 22px Fredoka, Nunito, "Trebuchet MS", system-ui, sans-serif',nameFits=new Map();let nameContext=null;

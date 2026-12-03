@@ -59,15 +59,17 @@ site were offline (last updated 8 h to 2 d earlier).
 5. **Long names shrink instead of being cut.** On production (2026-12-03) 2 names were cut at full
    width, 13 at 800 px and 5 at 360 px; the tightest needed 68% of the 22 px size. Each name's
    width at 22 px is measured from the font once per name (canvas, no page layout) and written into
-   the row as `--fit`; CSS sizes it to the column with container units, down to 15 px, below which
-   the ellipsis stays. So a refresh or a resize runs no code and the row height never changes.
+   the row as `--fit`; CSS sizes it to the column with container units, down to 13 px, below which
+   the ellipsis stays. 13 px rather than 15 lets a 12-letter all-capitals name with a job icon fit at
+   800 px (`MOOSEMUNCHER` needs 14 px there). So a refresh or a resize runs no code and the row height never changes.
    A measure-on-render version worked (2-4 ms per refresh for 144 rows) but was dropped for this.
 
 ## Trying it
 
 `msxp demo` now adds 80 fictional streamers (`crowd_*`, 9 live, ~130 characters with alts) so
-paging and the live/offline split look like production; the longest
-names (e.g. `GlimmerSnail`) show the shrinking. `msxp demo --crowd 0` is the old small
+paging and the live/offline split look like production; three wide
+capitalised names (`MOOSEMUNCHER`, `WARMBEARHUGS`, `xXMOONBEAMXx`) show the shrinking. Every crowd
+character, alts included, has a job its level allows, fixed per name. `msxp demo --crowd 0` is the old small
 demo; `--crowd N` takes 0-100. The crowd has no daily history and does not update live.
 
 ## Not measured / follow-ups

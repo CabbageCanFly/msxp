@@ -17,6 +17,7 @@ from pathlib import Path
 import sys
 import threading
 import time
+import zlib
 
 from exp_tracker.identity.character_automation import PLACEHOLDER_CHARACTER, AutonomousCharacters, name_evidence
 from exp_tracker.history.diagnostics import Diagnostics
@@ -24,6 +25,7 @@ from exp_tracker.evidence.exp_requirements import requirement
 from exp_tracker.history.pace_intervals import collect_observed, usable_endpoint
 from exp_tracker.history.product import reading
 from exp_tracker.history.rolling_history import recent_snapshot
+from exp_tracker.identity.jobs import min_level, table
 from exp_tracker.storage.store import Store
 
 ROOT = Path(__file__).resolve().parents[1] / 'private' / 'character-demo'
@@ -44,20 +46,35 @@ JOBS = {'Alpha': 'Cleric', 'Beta': 'Hunter', 'Gamma': 'Bandit', 'Delta': 'Page',
         'Sigma': 'Spearman', 'Theta': 'Assassin', 'Iota': 'Fighter', 'Kappa': 'Magician', 'Lambda': 'Swordsman', 'Omega': 'Wizard (Ice,Lightning)',
         'Ember': 'Archer', 'Frost': 'Rogue', 'Sprout': 'Beginner', 'Quiet': 'Cleric'}
 CROWD_LIVE = 9  # Live streams among the crowd; the rest ended between an hour and a few days ago.
-CROWD_FIRST = ('Sunny', 'Misty', 'Rusty', 'Lucky', 'Frosty', 'Mossy', 'Dusty', 'Snowy', 'Glimmer', 'Sparkly', 'Witty', 'Brave', 'Shy', 'Sly')
+CROWD_FIRST = ('Sunny', 'Misty', 'Rusty', 'Lucky', 'Frosty', 'Mossy', 'Dusty', 'Snowy', 'Stormy', 'Cozy', 'Witty', 'Brave', 'Shy', 'Sly')
 CROWD_LAST = ('Fox', 'Owl', 'Bean', 'Snail', 'Mush', 'Pig', 'Boar', 'Slime', 'Stump', 'Wolf', 'Drake', 'Moth')
+# Wide 12-letter capitals with a job icon beside them, like real names that overflow the column: they show long names
+# shrinking to fit. {stream: (name, job)}
+CROWD_WIDE = {1: ('MOOSEMUNCHER', 'Spearman'), 12: ('WARMBEARHUGS', 'Hunter'), 30: ('xXMOONBEAMXx', 'Cleric')}
 
 
 def crowd(count):
     """Deterministic fictional streamers that fill the homepage like production: [(channel, ago_minutes, [(name, level, bp)])].
     The last character is the current one; earlier ones are alts. ago 0 means live."""
-    # 168 distinct 5-12 letter names (the longest, like GlimmerSnail, show long-name fitting); 7 is coprime to 12, so (j % 14, (j + 5 * (j // 14)) % 12) never repeats.
+    # 168 distinct 5-11 letter names; 7 is coprime to 12, so (j % 14, (j + 5 * (j // 14)) % 12) never repeats.
     names = (CROWD_FIRST[j % 14] + CROWD_LAST[(j + 5 * (j // 14)) % 12] for j in range(len(CROWD_FIRST) * len(CROWD_LAST)))
     streams = []
     for i in range(count):
         chars = [(next(names), 8 + (i * 37 + k * 23) % 88, (i * 1337 + k * 911) % 9000 + 500) for k in range(1 + (i % 7 == 0) + (i % 3 == 0))]
+        if i in CROWD_WIDE:chars[-1] = (CROWD_WIDE[i][0], *chars[-1][1:])
         streams.append((f'crowd_{chars[-1][0].lower()}', 0 if i < CROWD_LIVE else 60 + i * 47 % 4000, chars))
     return streams
+
+
+CROWD_NAMES = frozenset(name for _, _, chars in crowd(100) for name, _, _ in chars)
+
+
+def crowd_job(name, level):
+    """Every crowd character's job, alts included, fixed per name so each run and live frame agree; None otherwise.
+    Only jobs its level can hold, since the tracker rejects a job read above the character's level."""
+    if name not in CROWD_NAMES:return None
+    jobs = [job for job in table()['jobs'] if min_level(job) <= level]
+    return dict(CROWD_WIDE.values()).get(name) or jobs[zlib.crc32(name.encode()) % len(jobs)]
 
 
 def crowd_offline(count):
@@ -88,7 +105,7 @@ def attempt(index, name, level, bp, at, selected):
     stamp = at.isoformat()
     digest = hashlib.sha256(f'synthetic:{stamp}:{name}:{bp}'.encode()).hexdigest()
     text = f'{exp}[{pct:.2f}%]'
-    job = JOBS.get(name)
+    job = JOBS.get(name) or crowd_job(name, level)
     return dict(type='attempt', trusted=False, index=index, current=True, status='diagnostic_pair',
         attempted_at=stamp, received_at=stamp, frame_sha256=digest, local_age_seconds=0,
         source=dict(kind='file', channel=None), visual_level=level, visual_status='available',
