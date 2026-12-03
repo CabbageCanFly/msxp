@@ -774,11 +774,14 @@ html, body.product { overflow-x:clip; }
 .product .entry .alts { display:block; min-width:0; color:var(--gold); font-size:11px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-decoration:none; }
 .product .entry a.alts { position:relative; z-index:1; }
 .product .entry a.alts:hover { text-decoration:underline; }
-/* As much space under the button as above it (the last row's margin and the list's padding), like a list without one.
-   The button stays centred; "50 of 85" hangs to its right. */
-.product .more-row { position:relative; width:fit-content; margin:0 auto 18px; }
+/* "50 of 85", a thin bar of how much is shown, then Show more, stacked and centred; as much space under it as above it
+   (the last row's margin and the list's padding), like a list without one. */
+.product .more-row { display:flex; flex-direction:column; align-items:center; gap:8px; margin:0 0 18px; }
 .product .more-row[hidden] { display:none; }
-.product .more-count { position:absolute; left:calc(100% + 12px); top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.product .more-count { color:var(--text-muted); font-size:12px; font-weight:600; line-height:1; font-variant-numeric:tabular-nums; }
+.product .more-bar { width:132px; height:3px; border-radius:2px; background:var(--line); overflow:hidden; }
+.product .more-bar > span { display:block; height:100%; background:var(--gold); border-radius:inherit; }
+.product .more-row .more { margin-top:4px; }
 @media(max-width:650px) { .product .more-row { margin-bottom:14px; } }
 /* A faint "/" in the search box says the key focuses it; hidden while typing, once filled, and on touch screens. */
 .character-controls label { position:relative; }

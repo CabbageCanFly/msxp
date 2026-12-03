@@ -453,10 +453,11 @@ function divide(nodes,{live,rest,grouped}) {
   if(rest && nodes[live])nodes[live].dataset.divider=`Offline · ${rest}`;
   return nodes;
 }
-// Beside the button, how many of the list's rows are on screen, so the totals above never look wrong while it is paged.
+// Above the button, how many of the list's rows are on screen, in words and a thin bar, so the totals never look wrong while paged.
 function showMore({live,rest,hidden}) {
   el('more-row').hidden=!hidden;
-  if(hidden)el('more-count').textContent=`${live+rest-hidden} of ${live+rest}`;
+  if(!hidden)return;
+  const total=live+rest;el('more-count').textContent=`${total-hidden} of ${total}`;el('more-fill').style.width=`${(total-hidden)/total*100}%`;
 }
 // Search text matches a streamer row by its character, channel, former usernames or, failing those, the channel's other characters.
 const ownText=p=>`${p.character?.label ?? ''} ${p.channel} ${(p.previous_usernames ?? []).join(' ')}`.toLowerCase();
