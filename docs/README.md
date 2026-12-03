@@ -45,6 +45,7 @@ The archived investigations below record the workload and revision behind each m
 - [Twitch username changes and profile merges](streamer-username-changes.md)
 - [Personal tracker in the browser (`/local`)](local-tracker.md): share your game window, no install
 - [Current demo](../README.md#try-it-in-5-minutes) · [Real-data preview](product-preview.md)
+- [Player List design: Streamers vs Characters, live-first order, paging](player-list-design.md)
 - [Validated-level repair](level-floor-repair.md)
 
 ## Servers and deployment
