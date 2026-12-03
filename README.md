@@ -1,12 +1,13 @@
 # msxp: MapleStory Classic EXP tracker
 
-msxp reads the EXP bar from MapleStory Classic streams on Twitch and publishes a leaderboard:
+msxp reads the level and EXP numbers shown in the game's HUD on MapleStory Classic Twitch streams
+and publishes a leaderboard:
 EXP per hour, time to the next level, recent and daily history, and stream overlays for OBS.
 It runs on a desktop computer or a small server.
 Live site: [msxp.pages.dev](https://msxp.pages.dev) · [1-minute demo video](https://www.youtube.com/watch?v=K_PUYS978gM)
 
 MapleStory Classic has no built-in EXP tracker, and Nexon offers no public API for character data,
-so msxp reads the EXP bar from the stream video. Nothing is installed on the streamer's side; msxp
+so msxp reads these numbers from the stream video. Nothing is installed on the streamer's side; msxp
 only watches the public stream. Only Twitch is supported: YouTube often blocks automated viewers
 on servers, so YouTube streams cannot be tracked reliably.
 
@@ -17,7 +18,7 @@ on servers, so YouTube streams cannot be tracked reliably.
 ## How it works
 
 At each stream's configured interval, msxp grabs one video frame with Streamlink and FFmpeg, finds
-the game's status bar, reads the level badge with a small learned digit model (Tesseract when it is
+the game's HUD, reads the level badge with a small learned digit model (Tesseract when it is
 unsure) and the EXP with RapidOCR, and accepts the reading only when the numbers pass its checks.
 An uncertain reading is rejected and the last good one is kept. Readings are stored in SQLite, and a
 read-only web server turns them into the leaderboard, history charts and overlays.
@@ -27,8 +28,8 @@ the previous, longer README is [here](docs/legacy-readme.md).
 ## Browser tracker (no install)
 
 [msxp.pages.dev/local](https://msxp.pages.dev/local) tracks a player's own game in the browser,
-without a server or the steps below. After **Start tracking**, it reads the EXP bar of the shared
-MapleStory window every second and keeps the history on that computer; nothing is uploaded.
+without a server or the steps below. After **Start tracking**, it reads the level and EXP numbers in the
+shared MapleStory window every second and keeps the history on that computer; nothing is uploaded.
 Desktop Chrome, Edge, Brave, Opera and Safari (not Firefox). A pop-out overlay can be added to OBS
 with Window Capture. [Details and limits](docs/local-tracker.md).
 
@@ -153,7 +154,7 @@ updates: [commands reference](docs/commands.md#server-settings-and-updates).
 - **Tesseract or FFmpeg not found right after installing:** open a new terminal.
 - **"Port ... is in use":** it is probably already running, or another port can be set in `.env`.
 - **A streamer shows no EXP:** the stream must be live in the MapleStory Classic category with the
-  game's EXP bar visible. `msxp health` shows what each capture saw.
+  game's HUD visible. `msxp health` shows what each capture saw.
 - **"Loading EXP…" right after a restart:** the website rebuilds every page, which takes a few minutes.
 
 ## Potential updates
