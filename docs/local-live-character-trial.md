@@ -1,5 +1,9 @@
 # Isolated local Twitch character trial
 
+> **Retired.** Isolated live Twitch name trials were removed in the Claude simplification pass:
+> the database roster (`msxp tracker`) now tracks names live. Local-video name tests still use JSON
+> assignments with `--character-names`/`--automatic-characters`. The original code remains in Git history.
+
 Existing accumulated multi-channel databases use the separate explicit
 [existing-tracker adoption workflow](existing-tracker-auto-adoption.md). The trial
 restrictions below are unchanged; do not use trial flags to bypass adoption.

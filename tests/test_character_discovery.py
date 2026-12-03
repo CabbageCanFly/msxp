@@ -1,4 +1,4 @@
-"""Twitch coordinator path with generated frames, mocked OCR/acquisition, and disposable DBs."""
+"""Character discovery and switching through the coordinator, with generated frames, mocked OCR and disposable DBs."""
 from datetime import timedelta
 import json
 import socket
@@ -21,8 +21,7 @@ def live(coordinator):
     root.mkdir(parents=True)
     path, db, logs = root/'config.json', root/'tracking.sqlite3', root/'logs'
     row = config['streams'][0]
-    row.update(source='twitch', authorized=True, interval=60, count=6, character='PendingOCR')
-    row.pop('file')
+    row.update(interval=60, count=6, character='PendingOCR')
     config.update(database=str(db), streams=[row], port=0)
     scripts['alpha'] = [('Alpha',67,4000+i*10) for i in range(6)]
     return SimpleNamespace(module=module,path=path,db=db,logs=logs,config=config,scripts=scripts,steps=steps,played=played)
@@ -42,7 +41,7 @@ def test_placeholder_discovers_name_and_unreadable_names_keep_numeric_tracking(l
     observed = []
     real = live.module.capture.capture_attempt
     def capture(args,source,requirements,index,*,seek=None,**options):
-        assert source.kind=='twitch' and source.value=='alpha' and args.authorized and seek is None
+        assert source.kind=='file'
         assert args.automatic_characters and args.character_names
         observed.append(id(options['resident']))
         return real(args,source,requirements,index,seek=seek,**options)
@@ -64,7 +63,7 @@ def test_placeholder_discovers_name_and_unreadable_names_keep_numeric_tracking(l
         history=Diagnostics(store).rolling_history('alpha',now=now)
         assert history['windows']['5']['gain'] and history['windows']['1440']['gain']
     marker=json.loads(live.db.with_suffix('.sqlite3.multi-alpha.json').read_text())
-    assert marker['automatic_characters'] and marker['live_twitch_trial'] and marker['channels']==['alpha']
+    assert marker==dict(application=live.module.APP,automatic_characters=True)
     assert len(list(live.logs.glob('*/alpha/**/capture.jsonl')))==2
 
 
@@ -130,31 +129,8 @@ def test_overnight_level_jump_requires_two_named_levels_and_keeps_history(live):
         assert store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts').fetchone()[0]==4
 
 
-@pytest.mark.parametrize('case',['database','log-root','port','workers','retention','cache','channels','mixed'])
-def test_live_isolation_preflight_refuses_unsafe_settings_without_writes(live,case):
-    extra=['--check']
-    if case=='database':live.config['database']=str(live.db.parent.parent.parent/'main.sqlite3')
-    if case=='log-root':extra+=['--log-root',str(live.path.parent.parent/'other-logs')]
-    if case=='port':live.config['port']=8765
-    if case=='workers':extra+=['--workers','2']
-    if case=='retention':extra+=['--continuous','--retention-24h']
-    if case=='cache':extra+=['--hud-cache-seconds','60']
-    if case=='channels':live.config['streams'] += [dict(live.config['streams'][0],channel=c) for c in ('bravo','charlie')]
-    if case=='mixed':live.config['streams'].append(dict(live.config['streams'][0],channel='bravo',source='file',file='unused.mp4'))
-    assert run(live,*extra)==1
-    assert not live.db.exists() and not live.logs.exists() and not live.steps
-
-
-@pytest.mark.parametrize('interval',[5,10,14.9,60.1,61,90,120,300])
-def test_live_trial_refuses_intervals_outside_confirmation_range_without_writes(live,capsys,interval):
-    live.config['streams'][0]['interval']=interval
-    assert run(live,'--check')==1 and run(live)==1
-    assert 'interval must be 15..60 seconds' in capsys.readouterr().err
-    assert not live.db.exists() and not live.logs.exists() and not live.steps
-
-
 @pytest.mark.parametrize('interval',[15,20,30,45.5,60])
-def test_live_trial_accepts_configurable_interval_and_confirms_switches(live,interval):
+def test_configurable_interval_confirms_switches(live,interval):
     live.config['streams'][0]['interval']=interval
     assert run(live,'--check')==0 and not live.db.exists() and not live.steps
     live.config['streams'][0]['count']=4
@@ -166,9 +142,9 @@ def test_live_trial_accepts_configurable_interval_and_confirms_switches(live,int
         assert {json.loads(r[0])['interval'] for r in store.db.execute('SELECT configuration_json FROM diagnostic_runs')}=={interval}
 
 
-def test_live_trial_interval_defaults_and_normal_tracking_bounds_are_unchanged(live):
+def test_interval_defaults_and_normal_tracking_bounds(live):
     live.config['streams'][0].pop('interval')
-    assert run(live,'--check')==0  # Normal default of 15 seconds is inside the trial range.
+    assert run(live,'--check')==0
     live.config.update(database=str(live.db.parent/'nonautomatic.sqlite3'))
     live.config['streams'][0].update(character='Alpha',interval=300)
     assert run(live,'--check',automatic=False)==0
@@ -176,36 +152,10 @@ def test_live_trial_interval_defaults_and_normal_tracking_bounds_are_unchanged(l
     assert run(live,'--check',automatic=False)==1
 
 
-def test_check_is_read_only_and_port_collision_refuses_before_db_creation(live):
-    assert run(live,'--check')==0
-    assert not live.db.exists() and not live.logs.exists() and not live.steps
-    with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as occupied:
-        occupied.bind(('127.0.0.1',0));occupied.listen()
-        live.config['port']=occupied.getsockname()[1]
-        assert run(live)==1
-    assert not live.db.exists() and not live.db.with_suffix('.sqlite3.multi-alpha.json').exists() and not live.steps
-
-
-@pytest.mark.parametrize('kind',['unowned','nonautomatic','offline-automatic','old-schema'])
-def test_trial_never_adopts_or_migrates_existing_database(live,kind):
-    if kind=='old-schema':
-        assert run(live)==0
-        with sqlite3.connect(live.db) as db:db.execute('PRAGMA user_version=9')
-    else:
-        with Store(live.db):pass
-        if kind!='unowned':
-            live.db.with_suffix('.sqlite3.multi-alpha.json').write_text(json.dumps(dict(application=live.module.APP,
-                **({'automatic_characters':True} if kind=='offline-automatic' else {}))))
-    before=live.db.read_bytes();count=dict(live.steps)
-    assert run(live,'--check')==1 and run(live)==1
-    assert live.db.read_bytes()==before and live.steps==count
-
-
-def test_coordinator_lease_and_sqlite_writer_lock_prevent_trial_writes(live):
+def test_coordinator_lease_and_sqlite_writer_lock_prevent_concurrent_writes(live):
     assert run(live)==0
-    trial=dict(live_twitch_trial=True,database=str(live.db),channels=['alpha'])
     before=len(payloads(live.db,'alpha'));count=dict(live.steps)
-    with live.module.ownership(live.db,automatic=True,trial=trial):
+    with live.module.ownership(live.db,automatic=True):
         assert run(live,'--check')==1 and run(live)==1
     with sqlite3.connect(live.db) as other:
         other.execute('BEGIN IMMEDIATE')
@@ -236,14 +186,6 @@ def test_standalone_twitch_name_preview_needs_no_separate_flag_or_db(live):
     assert source.kind=='twitch' and source.value=='alpha'
 
 
-def test_trial_restart_cannot_silently_drop_automation_flags(live):
-    assert run(live)==0
-    count=dict(live.steps);before=len(payloads(live.db,'alpha'))
-    assert run(live,'--check',automatic=False)==1
-    assert run(live,automatic=False)==1
-    assert live.steps==count and len(payloads(live.db,'alpha'))==before
-
-
 def test_store_no_migration_guard_checks_inside_writer_transaction(live):
     with Store(live.db,allow_migration=False):pass
     with sqlite3.connect(live.db) as db:db.execute('PRAGMA user_version=9')
@@ -269,9 +211,3 @@ def test_nonautomatic_twitch_keeps_existing_path_and_defaults(live,monkeypatch):
     assert marker==dict(application=live.module.APP)
 
 
-@pytest.mark.parametrize('value',[None,False])
-def test_live_trial_check_needs_no_separate_flag(live,value):
-    if value is None:live.config['streams'][0].pop('authorized')
-    else:live.config['streams'][0]['authorized']=value
-    assert run(live,'--check')==0
-    assert not live.db.exists() and not live.logs.exists() and not live.steps

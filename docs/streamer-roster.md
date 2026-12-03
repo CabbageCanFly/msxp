@@ -1,5 +1,9 @@
 # Managing the local streamer roster
 
+> **Retired.** `tools/stream_roster.py` was removed in the Claude simplification pass; manage
+> streamers with `msxp admin` or `msxp streamer`. JSON assignments remain only as the local-video
+> development harness.
+
 For live changes without JSON edits/restarts, use the additive
 [database-managed roster](database-streamer-roster.md). This legacy JSON workflow
 remains available until the explicit database bootstrap is applied.

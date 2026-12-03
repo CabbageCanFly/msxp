@@ -243,161 +243,11 @@ def test_initial_two_names_switch_back_and_unreadability_with_retention(legacy):
         policy.append(run,record(index,'Noise',selected='Hero0',at=AT+timedelta(minutes=4)), 'unused', header('unused'))
         prune(store,now=AT+timedelta(days=2),dry_run=False,active_runs=set())
         assert adoption.states(store)[channel]['risk']=='Noise'
-    # No silent fallback to nonautomatic writes while identity is unresolved.
-    with pytest.raises(ValueError,match='unresolved'):
-        legacy[0].existing_preflight(db,legacy[2]['streams'],[])
     with Store(db) as store:
         policy=AutonomousCharacters(store); Diagnostics(store).begin('restart',channel,header('restart'))
         r=record(1,None,at=AT+timedelta(days=2,minutes=1))
         result=policy.append('restart',r,'no-switch',header('no-switch'))
         assert 'identity_hold' in result['record'] and adoption.states(store)[channel]['risk']=='Noise'
-
-
-@pytest.fixture
-def existing_capture(legacy,monkeypatch,multi):
-    module,path,config,db,mappings=legacy
-    adopt(legacy)
-    counters={m['channel']:0 for m in mappings}
-    scripts={m['channel']:[m['name'],m['name'],None,'Other','Other',m['name'],m['name']] for m in mappings}
-    clock=multi[-1]
-    lock=threading.Lock(); active=set(); parallel=[0]; options_seen=[]
-    monkeypatch.setattr(module,'schedule',lambda group,perform,emit,**kw:
-        SCHEDULE(group,perform,emit,clock=lambda:clock[0],sleep=lambda t:clock.__setitem__(0,clock[0]+t),**kw))
-    class Resident:
-        def close(self):pass
-    monkeypatch.setattr(module.capture,'ResidentNeural',Resident)
-    def capture(args,source,requirements,index,**options):
-        login=source.value
-        with lock:
-            assert login not in active
-            active.add(login);parallel[0]=max(parallel[0],len(active))
-            n=counters[login];counters[login]+=1
-        try:
-            time.sleep(.001)  # Exercise worker overlap, not a throughput benchmark.
-            options_seen.append((login,args.automatic_characters,args.character_names,id(options.get('resident'))))
-            name=scripts[login][n%len(scripts[login])]
-            reference=options['identity'].suggestions.reference if 'identity' in options else 'manual'
-            r=record(index,name,selected=reference,at=AT+timedelta(minutes=10,seconds=(n+1)*20),bp=4000+n*10)
-            r['source']=dict(kind='twitch',channel=login)
-            if not args.character_names:r.pop('character_name')
-            return r
-        finally:
-            with lock:active.remove(login)
-    monkeypatch.setattr(module.capture,'capture_attempt',capture)
-    return legacy,scripts,counters,parallel,options_seen
-
-
-def run_existing(legacy,channels,*extra):
-    module,path,config,_,_=legacy
-    path.write_text(json.dumps(config))
-    argv=['--config',str(path),'--exit-after-capture']
-    for channel in channels:argv+=['--automatic-existing-channel',channel]
-    return module.main([*argv,*extra])
-
-
-@pytest.mark.parametrize('legacy',['correctly_named'],indirect=True)
-def test_actual_streamer_a_login_activation_expansion_and_disable(existing_capture):
-    legacy,scripts,counters,_,seen=existing_capture
-    _,_,config,db,mappings=legacy
-    saved=dump_tables(db,['characters','character_renames','sessions','manual_corrections'])
-    for row in config['streams']:row['count']=2
-    for m in mappings:scripts[m['channel']]=[m['name']]
-    with Store(db,read_only=True) as store:before=adoption.database_digest(store)
-    assert run_existing(legacy,['streamer'],'--existing-tracker','--check')==1  # A near-miss login is refused.
-    assert not seen
-    assert run_existing(legacy,['streamer_a'],'--existing-tracker','--check')==0
-    with Store(db,read_only=True) as store:assert adoption.database_digest(store)==before
-    assert run_existing(legacy,['streamer_a'],'--existing-tracker','--workers','3')==0
-    assert all(a==b==(login=='streamer_a') for login,a,b,_ in seen)
-    assert dump_tables(db,list(saved))==saved
-    seen.clear()
-    assert run_existing(legacy,['streamer_a','channel1'],'--existing-tracker','--workers','3')==0
-    assert all(a==b==(login in ('streamer_a','channel1')) for login,a,b,_ in seen)
-    assert dump_tables(db,list(saved))==saved
-    assert all(row['interval']==20 for row in config['streams'])
-    # A later switch and disable must preserve the selected ID despite config's CharA label.
-    scripts['streamer_a']=['Other']
-    assert run_existing(legacy,['streamer_a','channel1'],'--existing-tracker','--workers','3')==0
-    with Store(db,read_only=True) as store:
-        selected=store._channel('streamer_a')['selected_character_id']
-        assert store.db.execute('SELECT label FROM characters WHERE id=?',(selected,)).fetchone()[0]=='Other'
-    seen.clear()
-    assert run_existing(legacy,[],'--existing-tracker','--workers','3')==0
-    assert all(not auto and not names for _,auto,names,_ in seen)
-    with Store(db,read_only=True) as store:assert store._channel('streamer_a')['selected_character_id']==selected
-
-
-def test_thirteen_channels_mixed_workers_restart_expand_and_disable(existing_capture):
-    legacy,scripts,counters,parallel,seen=existing_capture
-    _,_,config,db,mappings=legacy
-    enabled=[m['channel'] for m in mappings[:3]]
-    with Store(db,read_only=True) as store:before={m['channel']:store._channel(m['channel'])['selected_character_id'] for m in mappings}
-    assert run_existing(legacy,enabled,'--workers','3','--continuous','--max-attempts','7')==0
-    assert parallel[0]>1 and len({r[3] for r in seen})==1
-    assert all(a==b==(login in enabled) for login,a,b,_ in seen)
-    with Store(db,read_only=True) as store:
-        assert {login:store._channel(login)['selected_character_id'] for login in before}==before
-        assert store.db.execute('SELECT COUNT(*) FROM characters').fetchone()[0]==16  # Three distinct channel-owned Others.
-        assert sum(v['verified'] for v in adoption.states(store).values())==3
-        for login in enabled:
-            saved=store.db.execute('''SELECT e.character_id,e.receipt_json FROM automatic_character_events e
-                JOIN streamers s ON s.id=e.streamer_id WHERE s.login=? AND e.event_id NOT LIKE 'existing-%' ''',(login,)).fetchall()
-            assert len(saved)==2 and saved[0]['character_id']!=before[login] and saved[1]['character_id']==before[login]
-        ids={login:store._channel(login)['selected_character_id'] for login in before}
-    # Expand all 13 without replacing the database, then finish on another character.
-    enabled=list(before)
-    for row in config['streams']:row['count']=4
-    for m in mappings:scripts[m['channel']]=[m['name']]*counters[m['channel']]+[m['name'],m['name'],'Other','Other']
-    assert run_existing(legacy,enabled,'--workers','3')==0
-    with Store(db,read_only=True) as store:
-        selected={login:store._channel(login)['selected_character_id'] for login in before}
-        assert all(selected[c]!=ids[c] for c in selected)
-        assert len(set(selected.values()))==13 and all(v['verified'] for v in adoption.states(store).values())
-    # Restart with stale legacy config labels: never restore Main or Hero implicitly.
-    for row in config['streams']:row['count']=2
-    for login in scripts:scripts[login]=['Other']
-    assert run_existing(legacy,enabled,'--workers','3')==0
-    assert run_existing(legacy,[],'--existing-tracker','--workers','3','--hud-cache-seconds','60')==0  # Disable without reverting selection; manual caching can resume.
-    with Store(db,read_only=True) as store:
-        assert {login:store._channel(login)['selected_character_id'] for login in before}==selected
-        assert not store.db.execute('PRAGMA foreign_key_check').fetchall()
-        diagnostic=Diagnostics(store)
-        for login,cid in selected.items():
-            snapshot=diagnostic.snapshot(login)
-            assert snapshot['selected_character']['id']==cid
-            assert all(r['id']==cid for r in diagnostic.roster(login) if r['current'])
-
-
-def test_thirteen_channel_rotation_preserves_sessions_and_attribution(existing_capture):
-    legacy,scripts,_,_,_=existing_capture
-    _,_,_,db,mappings=legacy
-    for m in mappings:scripts[m['channel']]=[m['name']]
-    enabled=[m['channel'] for m in mappings]
-    assert run_existing(legacy,enabled,'--workers','3','--continuous','--max-attempts','61')==0
-    with Store(db,read_only=True) as store:
-        assert store.db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0]==13
-        for m in mappings:
-            rows=store.db.execute('SELECT * FROM diagnostic_runs WHERE character_id=? ORDER BY rowid',(m['character_id'],)).fetchall()
-            assert len(rows)==3 and len({r['session_id'] for r in rows})==1
-            assert json.loads(rows[1]['summary_json'])['completion_reason']=='scheduled_rotation'
-            assert all(r['character_id']==m['character_id'] for r in rows)
-            assert [store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts WHERE run_id=?',(r['run_id'],)).fetchone()[0] for r in rows]==[1,60,1]
-
-
-def test_existing_check_flags_and_pending_disable_are_read_only(existing_capture,monkeypatch):
-    legacy,_,_,_,_=existing_capture
-    module,_,_,db,mappings=legacy
-    enabled=[mappings[0]['channel']]
-    with Store(db,read_only=True) as store:before=adoption.database_digest(store)
-    assert run_existing(legacy,enabled,'--check')==0
-    assert run_existing(legacy,['notadopted'],'--check')==1
-    assert run_existing(legacy,enabled,'--hud-cache-seconds','60','--check')==1
-    assert run_existing(legacy,enabled,'--automatic-characters','--check')==1
-    with Store(db,read_only=True) as store:assert adoption.database_digest(store)==before
-    # Port collisions fail before initialization or capture.
-    monkeypatch.setattr(module,'available_port',lambda _,**kw:(_ for _ in ()).throw(ValueError('port busy')))
-    assert run_existing(legacy,enabled)==1
-    with Store(db,read_only=True) as store:assert adoption.database_digest(store)==before
 
 
 @pytest.mark.parametrize('interruption',['failed','unreadable','duplicate','multiple_huds','delayed'])
@@ -449,19 +299,6 @@ def test_adoption_preserves_compacted_checkpoints_and_daily_snapshots(legacy):
     before=dump_tables(db,['retention_state','daily_character_exp','manual_corrections','sessions'])
     adopt(legacy)
     assert dump_tables(db,list(before))==before
-
-
-def test_external_existing_config_resolves_its_own_database_without_relaxing_defaults(legacy,monkeypatch,tmp_path):
-    module,path,_,db,_=legacy
-    adopt(legacy)
-    feature_root=tmp_path/'separate-feature'
-    monkeypatch.setattr(module.capture,'ROOT',feature_root)
-    with pytest.raises(ValueError,match='ignored'):
-        module.load_config(path)
-    resolved,_,streams=module.load_config(path,existing_tracker=True)
-    assert resolved==db and len(streams)==13
-    module.existing_preflight(resolved,streams,[],required=True)
-    assert not feature_root.exists()  # No accidental fresh database or placeholder.
 
 
 def test_public_and_obs_selection_stays_channel_scoped_after_adoption(legacy):

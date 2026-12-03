@@ -1,5 +1,9 @@
 # Automatic tracking on an existing multi-alpha database
 
+> **Partly retired.** Running an adopted JSON tracker with `--existing-tracker` or
+> `--automatic-existing-channel` was removed in the Claude simplification pass. The preview-first
+> adoption and the roster bootstrap remain; adopted channels then run under the database roster.
+
 After identity approval, the [database-managed roster](database-streamer-roster.md)
 can import these settings once and replace routine JSON/startup-channel arguments
 with protected live admin changes. Adoption/level-floor tools also support schema 11.

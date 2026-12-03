@@ -16,7 +16,6 @@ import time
 import uuid
 
 from exp_tracker import capture
-from exp_tracker.diagnostic_evidence import CONFIRM_GAP_SECONDS
 from exp_tracker.diagnostics import Diagnostics
 from exp_tracker.metrics import ResourceMonitor
 from exp_tracker.models import PLACEHOLDER_CHARACTER
@@ -28,25 +27,19 @@ from exp_tracker.writer_lock import writer_lease
 from exp_tracker.capture_schedule import schedule, MISSING_HUD_GRACE_SECONDS, MISSING_HUD_RECHECK_SECONDS
 
 from .legacy import CAPTURE_APPLICATION as APP, OWNERSHIP_SUFFIX, CAPTURE_LOG_ROOT, CONFIG_DATABASE
-# Ceiling is half the two-frame gap so jittered consecutive frames confirm with margin.
-LIVE_TRIAL_INTERVAL = (15, CONFIRM_GAP_SECONDS/2)
 
 
 def private(path):
     return capture.private_path(Path(path))
 
 
-def load_config(path, *, offline_fast_test=False, existing_tracker=False):
-    path = Path(path).resolve() if existing_tracker else private(path)
-    root = None
-    if existing_tracker:
-        roots = [p.parent for p in path.parents if p.name in ('private','artifacts')]
-        if not roots:raise ValueError('Existing tracker config must remain under its checkout private/ or artifacts/')
-        root = roots[0]
+def load_config(path, *, offline_fast_test=False):
+    """JSON assignments: the local-video development harness. Live tracking uses the database roster."""
+    path = private(path)
     if path.stat().st_size > 32768:
         raise ValueError('Configuration exceeds 32 KiB')
     value = json.loads(path.read_text(encoding='utf-8-sig'))
-    database, port, streams = validate_config(value, offline_fast_test=offline_fast_test,existing_root=root)
+    database, port, streams = validate_config(value, offline_fast_test=offline_fast_test)
     active = [row for row in streams if row.get('enabled', True)]
     if not active:
         raise ValueError('No enabled assignments; enable a streamer or use the read-only server')
@@ -101,7 +94,7 @@ def validate_config(value, *, offline_fast_test=False, existing_root=None):
     return database, port, result
 
 
-def owner_info(database, automatic, trial=None, existing=()):
+def owner_info(database, automatic):
     """Read-only ownership preflight; never adopt or migrate another writer's DB."""
     marker = database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)
     if database.exists() != marker.exists():
@@ -111,76 +104,38 @@ def owner_info(database, automatic, trial=None, existing=()):
     except PermissionError:raise ValueError('Cannot inspect ownership marker; another coordinator may own this database') from None
     if not isinstance(info,dict) or info.get('application') != APP:
         raise ValueError('Not a capture database marker')
-    if existing:
-        from exp_tracker.automatic_adoption import ownership as adopted_owner, states
-        adopted_owner(database)
-        with Store(database,read_only=True) as store:
-            if store.schema_version not in (10,11) or not set(existing)<=states(store).keys():
-                raise ValueError('Existing automatic channels require reviewed adoption first; use tools/adopt_automatic.py')
     if automatic and info.get('automatic_characters') is not True:
         raise ValueError('Automatic testing requires a NEW disposable database or its own prior automatic-test database')
-    if trial is not None:
-        if any(info.get(key)!=value for key,value in trial.items()) or info.get('automatic_characters',False)!=automatic:
-            raise ValueError('Live trial requires a NEW disposable DB/marker or the exact prior live trial; do not adopt another database')
-        from exp_tracker.schema import VERSION
-        with Store(database,read_only=True) as store:
-            if store.schema_version!=VERSION:
-                raise ValueError('Live trial restart will not migrate an older database; use a NEW trial')
-    elif info.get('live_twitch_trial'):
-        raise ValueError('Restart this live trial with its explicit character-name/automatic flags and isolated settings')
+    if info.get('live_twitch_trial'):
+        raise ValueError('This database belongs to a retired live name trial; use a new database')
 
 
-def live_trial(args, database, port, streams):
-    if getattr(args,'automatic_existing_channel',None):return None  # Separately adopted, never relax trial ownership.
-    if not args.character_names or not any(row['source']=='twitch' for row in streams):return None
-    root = private('private/character-live-trial')
-    logs = private(args.log_root) if args.log_root else None
-    if (not database.is_relative_to(root) or database.parent==root or
-            private(args.config).parent!=database.parent or logs is None or logs==database.parent or
-            not logs.is_relative_to(database.parent) or logs in (database,args.config.resolve())):
-        raise ValueError('Live name trials require a NEW private/character-live-trial/TRIAL/ database, config beside it, and explicit --log-root inside that trial')
-    if database.exists() and database.stat().st_nlink>1:
-        raise ValueError('Hard-linked databases cannot isolate WAL and ownership markers')
-    if port==8765:raise ValueError('Live trial cannot use the default main port 8765; choose a separate port (e.g. 8879)')
-    if (len(streams)>2 or any(row['source']!='twitch' for row in streams)
-            or args.workers!=1 or args.retention_24h or args.hud_cache_seconds):
-        raise ValueError('Initial live name trial requires 1..2 Twitch channels, one worker, no retention and no HUD cache')
-    low, high = LIVE_TRIAL_INTERVAL
-    if any(not low<=row.get('interval',15)<=high for row in streams):
-        raise ValueError(f'Live name trial interval must be {low:g}..{high:g} seconds: two-frame confirmation '
-                         f'needs consecutive name frames at most {CONFIRM_GAP_SECONDS:g} seconds apart')
-    return dict(live_twitch_trial=True,database=str(database),channels=sorted(row['channel'] for row in streams))
-
-
-def available_port(port, *, existing=False):
+def available_port(port):
     # A preflight probe, not a reservation; the actual HTTP bind still precedes all capture.
     with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as probe:
         if os.name=='nt':probe.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
         try:probe.bind(('127.0.0.1',port))
         except OSError:
-            advice = 'an existing tracker may still own it; no capture started, wait for an operator-approved stop' if existing else 'leave the main tracker alone and choose another trial port'
-            raise ValueError(f'Localhost port {port} is unavailable; {advice}') from None
+            raise ValueError(f'Localhost port {port} is unavailable; an existing tracker may still own it; no capture started, wait for an operator-approved stop') from None
 
 
 @contextmanager
-def ownership(database, *, automatic=False, trial=None, existing=(), adopted=False):
+def ownership(database, *, automatic=False, adopted=False):
     """A local provenance marker and OS-released lock; never adopt a single-stream DB."""
     marker = database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)
-    owner_info(database,automatic,trial,existing)
+    owner_info(database,automatic)
     database.parent.mkdir(parents=True, exist_ok=True)
     if not marker.exists():
         with marker.open('x', encoding='utf-8') as f:
-            json.dump(dict(application=APP,**({'automatic_characters':True} if automatic else {}),**(trial or {})), f)
+            json.dump(dict(application=APP,**({'automatic_characters':True} if automatic else {})), f)
     with writer_lease(marker) as handle:
         info = json.load(handle)
         if not isinstance(info,dict) or info.get('application') != APP:
             raise ValueError('Not a capture database marker')
-        if (adopted or existing) and (info.get('automatic_characters') or info.get('live_twitch_trial')):
-            raise ValueError('Existing tracker mode cannot adopt a trial ownership marker')
+        if adopted and info.get('automatic_characters'):
+            raise ValueError('The database roster cannot adopt an automatic-test ownership marker')
         if automatic and info.get('automatic_characters') is not True:
             raise ValueError('Automatic testing requires a NEW disposable database or its own prior automatic-test database')
-        if trial is not None and any(info.get(key)!=value for key,value in trial.items()):
-            raise ValueError('Live trial ownership changed before acquiring the writer lease')
         yield
 
 
@@ -215,30 +170,6 @@ def initialize(database, streams, say=print, *, automatic=False, allow_migration
             unfinished = store.db.execute('SELECT COUNT(*) FROM diagnostic_runs WHERE session_id=? AND summary_json IS NULL',(session,)).fetchone()[0]
             if unfinished:
                 say(f"{row['channel']}: preserved {unfinished} previous unfinished run(s); activity unknown. Starting a NEW run; existing identity/level guards and rolling-window endpoint rules still apply.")
-
-
-def existing_preflight(database, streams, enabled, *, required=False):
-    """No adoption at startup; persist selections even after automation is disabled."""
-    from exp_tracker.automatic_adoption import states
-    if not database.exists():
-        if enabled or required:raise ValueError('Existing automatic mode requires an adopted existing database')
-        return
-    with Store(database,read_only=True) as store:
-        adopted=states(store)
-        if required and (store.schema_version not in (10,11) or not adopted):
-            raise ValueError('Existing tracker mode requires reviewed adoption before startup')
-        if not adopted and not enabled:return
-        configured={row['channel']:row for row in streams}
-        if not set(enabled)<=configured.keys() or not set(enabled)<=adopted.keys():
-            raise ValueError('Explicit automatic channels must be enabled in config and individually adopted')
-        for login,value in adopted.items():
-            if login in configured and login not in enabled and value['started'] and (not value['verified'] or value['risk']):
-                raise ValueError(f'{login}: unresolved adopted identity; resume automatic verification before disabling it')
-        for login in enabled:
-            row=configured[login]
-            if row.get('interval',15)>CONFIRM_GAP_SECONDS/2:
-                raise ValueError('Automatic channel interval must allow two independent frames within 120 seconds (use <=60s)')
-        check_assignments(database,streams)
 
 
 def options(row, database, output):
@@ -279,7 +210,7 @@ def category_gate(lanes, availability=None, *, seconds=60, any_category=False, c
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     source_config=cli.add_mutually_exclusive_group(required=True)
-    source_config.add_argument('--config', type=Path)
+    source_config.add_argument('--config', type=Path,help='JSON assignments for local-video development runs')
     source_config.add_argument('--db-roster',type=Path,help='Use the explicitly bootstrapped database roster; no JSON or automatic-channel flags')
     cli.add_argument('--port',type=int,default=8766,help='Public localhost port for --db-roster; existing JSON mode uses its config port')
     cli.add_argument('--check', action='store_true', help='Validate capture configuration without connecting or writing')
@@ -309,13 +240,9 @@ def main(argv=None):
     cli.add_argument('--preload-streamlink',action=argparse.BooleanOptionalAction,default={'auto':None,'0':False,'1':True}[preload],
         help='Preload imports for fresh playback children; defaults on for Linux network capture. --no-preload-streamlink or MSXP_PRELOAD_STREAMLINK=0 disables')
     cli.add_argument('--ocr-python',type=Path,help='Reuse the existing isolated OCR Python, including at its original checkout path')
-    cli.add_argument('--log-root',type=Path,help='Private root for new per-process capture directories; required for isolated live name trials')
-    cli.add_argument('--character-names',action='store_true',help='Opt in to own-name evidence/holds; Twitch requires isolated live trial settings; implies --resident-neural')
-    cli.add_argument('--automatic-characters',action='store_true',help='NEW disposable DB only: automatically switch after two strong independent full-frame name readings; local video or isolated Twitch trial')
-    cli.add_argument('--automatic-existing-channel',action='append',default=[],metavar='CHANNEL',
-        help='Enable automation ONLY for this reviewed/adopted existing channel; repeat for more channels, omit to disable')
-    cli.add_argument('--existing-tracker',action='store_true',
-        help='Use a reviewed/adopted existing tracker config/database, including another checkout private path; required there even when automation is disabled')
+    cli.add_argument('--log-root',type=Path,help='Private root for new per-process capture directories')
+    cli.add_argument('--character-names',action='store_true',help='JSON local video: opt in to own-name evidence/holds; implies --resident-neural')
+    cli.add_argument('--automatic-characters',action='store_true',help='JSON local video, NEW disposable DB only: automatically switch after two strong independent full-frame name readings')
     args = cli.parse_args(argv)
     httpd = thread = streamlink = None
     try:
@@ -328,19 +255,13 @@ def main(argv=None):
             args.exit_after_capture=True
         elif args.runtime_state:
             raise ValueError('--runtime-state requires --capture-only in the coordinator')
-        existing=args.automatic_existing_channel
-        existing_mode=args.existing_tracker or bool(existing)
-        if (len(set(existing))!=len(existing) or any(not CHANNEL.fullmatch(c) or c!=c.lower() for c in existing)):
-            raise ValueError('Existing automatic channels must be distinct lowercase Twitch logins')
-        if existing_mode and (args.automatic_characters or args.character_names or args.replay or existing and args.hud_cache_seconds):
-            raise ValueError('Existing automatic mode cannot combine with trial/name-only flags, replay or HUD cache')
         if args.automatic_characters:
             args.character_names=True
             if args.replay:
                 raise ValueError('Automatic testing requires capture with HUD localization, not replay')
-        if db_mode and (not args.continuous or existing_mode or args.character_names or args.automatic_characters
+        if db_mode and (not args.continuous or args.character_names or args.automatic_characters
                         or args.replay or args.offline_fast_test):
-            raise ValueError('Database roster requires --continuous and fresh capture; no JSON/trial/automatic-channel flags')
+            raise ValueError('Database roster requires --continuous and fresh capture; no JSON name/automatic test flags')
         if args.retention_24h:
             # Inline cleanup froze capture for 19-41 s per round (docs/retention-capture-interference.md).
             raise ValueError('--retention-24h no longer runs inside the coordinator; run '
@@ -368,31 +289,19 @@ def main(argv=None):
                 for row in desired:roster.validate_policy(reader,row)
                 desired=[row for row in desired if not roster.waiting_for_character(reader,row)]
             streams=[dict(row,source='twitch',character='PendingOCR',count=60) for row in desired if row['tracking_enabled']]
-            trial=None
             with writer_lease(database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)):pass
-            if not args.capture_only:available_port(port,existing=True)
+            if not args.capture_only:available_port(port)
             if args.runtime_state:
                 from exp_tracker.capture_runtime import validate_path
                 validate_path(args.runtime_state,database)
         else:
-            database, port, streams = load_config(args.config,offline_fast_test=args.offline_fast_test,existing_tracker=existing_mode)
-            trial = live_trial(args,database,port,streams)
+            database, port, streams = load_config(args.config,offline_fast_test=args.offline_fast_test)
+            if args.character_names and any(row['source']=='twitch' for row in streams):
+                raise ValueError('Live Twitch name tracking uses the database roster (msxp tracker); JSON names are for local video')
             if database.exists():
                 from exp_tracker.streamer_roster import ready
                 with Store(database,read_only=True) as reader:
                     if ready(reader):raise ValueError('Database roster is active; use --db-roster instead of overriding desired settings with JSON')
-        if existing_mode:
-            from exp_tracker.automatic_adoption import ownership as adopted_owner
-            adopted_owner(database)
-            owner_info(database,False,existing=existing)
-            with writer_lease(database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)):pass
-            available_port(port,existing=True)
-        if not db_mode:existing_preflight(database,streams,existing,required=existing_mode)
-        if trial is not None:
-            owner_info(database,args.automatic_characters,trial)
-            if database.exists():
-                with writer_lease(database.with_suffix(database.suffix+OWNERSHIP_SUFFIX)):pass
-            available_port(port)
         mappings = {}
         if args.replay:
             if args.check:
@@ -413,7 +322,7 @@ def main(argv=None):
             if not args.replay:
                 source, table_bytes, table, requirements = capture.prepare(opts, allow_missing_video=True,offline_fast_test=args.offline_fast_test)
                 # After prepare: its standalone no-DB guard does not apply, holds are enforced at emit/append.
-                opts.automatic_characters=args.automatic_characters or row['channel'] in existing or db_mode and row['automatic_characters']
+                opts.automatic_characters=args.automatic_characters or db_mode and row['automatic_characters']
                 opts.character_names=args.character_names or opts.automatic_characters or db_mode
                 return {**row, 'args': opts, 'source': source, 'requirements': requirements, 'table': table, 'table_bytes': table_bytes}
         for row in streams:
@@ -452,16 +361,14 @@ def main(argv=None):
                 if lane['source'].kind=='file' and not Path(lane['source'].value).is_file():
                     print(f"{lane['channel']}: local video unavailable; bounded failed attempts will be retained, other channels continue",flush=True)
         if args.check:
-            owner_info(database,args.automatic_characters,trial,existing)
-            if existing_mode:print('Existing tracker automatic channels: '+(', '.join(existing) or 'none (persisted selections preserved)'))
+            owner_info(database,args.automatic_characters)
             print('Preflight passed; no connections, database changes or capture started.')
             return 0
         print(f'Database: {database}',flush=True)
         if not args.replay: print(f'Private capture logs: {directory}',flush=True)
-        with ownership(database,automatic=args.automatic_characters,trial=trial,existing=existing,adopted=existing_mode or db_mode):
+        with ownership(database,automatic=args.automatic_characters,adopted=db_mode):
             if not db_mode:
-                existing_preflight(database,streams,existing,required=existing_mode)
-                initialize(database, streams,automatic=args.automatic_characters,allow_migration=trial is None and not existing_mode)
+                initialize(database, streams,automatic=args.automatic_characters)
             else:lanes=[]  # Reconciliation initializes only desired active lanes on the writer thread.
             if args.capture_only:
                 from exp_tracker.capture_runtime import CaptureRuntime
@@ -487,8 +394,8 @@ def main(argv=None):
                 directory.mkdir(parents=True, exist_ok=False)
                 from exp_tracker.retention_files import own
                 own(directory,database)  # Lets a separate retention worker expire this directory's files later.
-                with closing(ResourceMonitor(sample_interval=1, scope=f'capture coordinator, HTTP and {args.workers}-worker capture/OCR children')) as monitor, Store(database,allow_migration=trial is None and not existing_mode and not db_mode) as store:
-                    resident = capture.ResidentNeural() if args.resident_neural or args.character_names or existing or db_mode else None
+                with closing(ResourceMonitor(sample_interval=1, scope=f'capture coordinator, HTTP and {args.workers}-worker capture/OCR children')) as monitor, Store(database,allow_migration=not db_mode) as store:
+                    resident = capture.ResidentNeural() if args.resident_neural or args.character_names or db_mode else None
                     tesseract = TesseractPool(worker_command(),native['workers']) if native else None
                     from exp_tracker.run_writer import RunWriter
                     writer=RunWriter(store,database,directory,monitor,httpd.active_run_ids,args,native=native,streamlink=streamlink)

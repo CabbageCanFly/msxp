@@ -12,7 +12,7 @@ fixture, benchmark, evaluation and browser-test utilities. Production imports do
 | `python tools/shadow_capture.py ...` | `python -m exp_tracker.capture ...` (bounded capture evidence) |
 | `python tools/character_name_ocr.py ...` | `python tools/evaluate_character_names.py ...` |
 | `python tools/adaptive_hud.py ... --bank ...` | `python tools/evaluate_profile_hud.py ... --bank ...` |
-| `python tools/local_alpha.py ...` | `msxp setup`, add one streamer, then `msxp tracker`; JSON assignments also remain supported |
+| `python tools/local_alpha.py ...` | `msxp setup`, add one streamer, then `msxp tracker` |
 | `/dev/shadow`, `--shadow-log` | `/dev/log`, `--diagnostic-log`; previous HTTP paths and flag remain aliases |
 
 The separate static `/demo/leaderboard` and its JavaScript were retired. `msxp demo` uses the actual
@@ -58,6 +58,7 @@ existing log/database default locations and old diagnostic URL aliases. Keeping 
 retention continue to cover existing captures. Persisted payload keys such as `experimental_level`,
 `experimental_neural_level`, policy version strings and private manifests retain their meaning and
 bytes. The capture CLI offers `--neural-level` while accepting `--experimental-neural-level`.
-JSON assignments and explicit adoption safeguards remain supported self-hosting/migration workflows.
+JSON assignments remain the local-video development harness; live tracking uses the database roster.
+The preview-first adoption and roster bootstrap remain for existing databases.
 Historical reports below the documentation index's research section are evidence, not current setup
 instructions; use their recorded Git revision when reproducing a retired implementation.

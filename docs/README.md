@@ -79,8 +79,8 @@ and intentional compatibility names are listed in the [migration guide](producti
 - [Historical agent sandbox notes](agent-setup.md) · [Legacy developer README](legacy-readme.md)
 - [Original Ubuntu installation](vps-deployment.md) · [100-viewer readiness](vps-readiness.md)
 - Earlier capture guides: [multi-stream alpha](multi-alpha.md), [single-stream alpha](local-alpha.md),
-  [continuous mode](continuous-alpha.md), [JSON roster](streamer-roster.md),
-  [adopting an existing tracker](existing-tracker-auto-adoption.md), [isolated character trial](local-live-character-trial.md)
+  [continuous mode](continuous-alpha.md), [JSON roster (retired)](streamer-roster.md),
+  [adopting an existing tracker](existing-tracker-auto-adoption.md), [isolated character trial (retired)](local-live-character-trial.md)
 
 ### Capture and OCR research
 
