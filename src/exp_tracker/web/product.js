@@ -869,7 +869,7 @@ function drawOverlayPace(svg,range=7200,window=600) {
   const start=series?series.end-range*1000:0,points=series?.points.filter(p=>p.time>=start) ?? [];
   el('hour-total').textContent=points.length?`${expText(points.at(-1).value)} / h`:'—';
   if(points.length<2)return;
-  const width=svg.clientWidth || 462,height=svg.clientHeight || 90,left=38,top=15,bottom=height-13;
+  const width=svg.clientWidth || 462,height=svg.clientHeight || 90,left=38,top=15,bottom=height-15;
   const scale=ExpBars.axis(0,Math.max(...points.map(p=>p.value)),3);
   // The line stops 6 px short of the right edge so its round end and the latest-point dot aren't clipped.
   const x=t=>left+(t-start)/(range*1000)*(width-left-6),y=v=>bottom-Math.max(0,v)/scale.top*(bottom-top);
@@ -880,8 +880,8 @@ function drawOverlayPace(svg,range=7200,window=600) {
     shape('text',{x:left-5,y:y(value)+3,'text-anchor':'end',class:'axis'}).textContent=ExpBars.axisLabel(value,expText);
   }
   paceShapes(svg,shape,points.map(p=>[x(p.time),y(p.value)]),bottom,'pace-fill-overlay',history.at(-1)?.timestamp);
-  shape('text',{x:left,y:height-2,'text-anchor':'start',class:'axis'}).textContent=range>=3600?`${range/3600}h ago`:`${range/60} min ago`;
-  shape('text',{x:width-2,y:height-2,'text-anchor':'end',class:'axis'}).textContent='now';
+  shape('text',{x:left,y:height-4,'text-anchor':'start',class:'axis pace-time'}).textContent=range>=3600?`${range/3600}h ago`:`${range/60} min ago`;
+  shape('text',{x:width-2,y:height-4,'text-anchor':'end',class:'axis pace-time'}).textContent='now';
 }
 // Overlay history uses the same minute intervals and 24h buckets as the player chart.
 function drawHourChart(svg=el('overlay-chart'),seconds=300,range=3600) {

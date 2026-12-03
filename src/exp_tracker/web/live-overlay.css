@@ -77,6 +77,7 @@ progress::-moz-progress-bar { background: var(--bar); }
 #overlay-chart .pace-fill-bottom { stop-color: var(--graph); stop-opacity: 0; }
 #overlay-chart .pace-now { fill: var(--graph); stroke: var(--panel); stroke-width: 2; }
 #overlay-chart .pace-pulse { fill: var(--graph); }
+#overlay-chart .pace-time { opacity: .7; }  /* Kept faint and off the footer's "Updated" line. */
 :is(.history-chart, #overlay-chart) .pace-pulse { transform-box:fill-box; transform-origin:center; animation:pace-pulse 1.4s ease-out 2 both; pointer-events:none; }
 @keyframes pace-pulse { 0% { transform:scale(1); opacity:.7; } 100% { transform:scale(3.2); opacity:0; } }
 @media (prefers-reduced-motion: reduce) { :is(.history-chart, #overlay-chart) .pace-pulse { display:none; } }
