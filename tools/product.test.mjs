@@ -128,43 +128,6 @@ test('profile broadcast uptime ticks through status refresh expiry until the str
   for(const view of ['board','overlay'])assert.equal(page(view).elements['stream-uptime'],undefined);
 });
 
-test('profile chart tip stays visible in History, switches to EXP on each strike, then dismisses once',async()=>{
-  for(const mode of ['finish','cancel','reduced','unsupported']) {
-    const p=page('player'),tip=p.elements['history-overlay-tip'];
-    let removed=0,animated=0,focused=0,finish,cancel;
-    const next={focus(options){focused++;assert.equal(options.preventScroll,true);}};
-    p.context.document.activeElement=tip;
-    p.context.document.querySelector=selector=>selector==='.overlay-board button'?next:null;
-    p.context.matchMedia=()=>({matches:mode==='reduced'});
-    tip.remove=()=>removed++;
-    if(mode!=='unsupported')tip.animate=(frames,options)=>{
-      animated++;assert.equal(frames.at(-1).opacity,0);assert.equal(options.duration,360);
-      return {finished:new Promise((resolve,reject)=>{finish=resolve;cancel=reject;})};
-    };
-    p.render(player());
-    p.run("chartMode='percentage';drawHistory()");
-    tip.listeners.click();
-    assert.equal(p.run('chartMode'),'exp');
-    assert.equal(tip.dataset.strikes,'1');assert.match(tip.attributes['aria-label'],/again/);assert.equal(removed,0);
-    p.run("chartMode='daily';drawHistory()");
-    assert.notEqual(tip.hidden,true);
-    tip.listeners.click();
-    assert.equal(p.run('chartMode'),'exp');
-    assert.equal(tip.dataset.strikes,'2');assert.match(tip.attributes['aria-label'],/Dismiss/);assert.equal(removed,0);
-    p.run("chartMode='daily';drawHistory()");
-    tip.listeners.click();tip.listeners.click();
-    assert.equal(p.run('chartMode'),'exp');
-    assert.equal(tip.dataset.strikes,'3');assert.equal(tip.disabled,true);
-    if(mode==='finish' || mode==='cancel') {
-      assert.equal(removed,0);assert.equal(animated,1);
-      if(mode==='finish')finish();else cancel(new Error('Animation interrupted'));
-      await Promise.resolve();
-    } else assert.equal(animated,0);
-    assert.equal(removed,1);assert.equal(focused,1);
-  }
-  for(const view of ['board','overlay'])assert.equal(page(view).elements['history-overlay-tip'],undefined);
-});
-
 test('background reveals only after both chosen layers decode, independent of data; broken images keep the navy fallback',async()=>{
   const layers={sleepywood:['sleepywood','sleepywood-forest'],kerning:['kerning','kerning-sky'],'forgotten-hollow':['forgotten-hollow']};
   for(const [town,files] of Object.entries(layers)) {
@@ -1938,8 +1901,8 @@ test('character page defaults: 15 min cards, 24h bar chart and a 15 min line cha
 test('overlay URL options fall back on unknown values and accept only six-digit hex colours',()=>{
   const p=page('overlay');
   assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions("?layout=rates&name=nope&title=tracker&bar=ABCDEF&accent=red&header=%23123456"))')),
-    {layout:'rates',plot:'bars',pacerange:'60',title:'tracker',icon:'off',job:'off',showlevel:'on',name:'both',theme:'night',interval:'60',range:'60',bar:'abcdef'});
-  assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions(""))')),{layout:'card',plot:'bars',pacerange:'60',title:'site',icon:'off',job:'off',showlevel:'on',name:'both',theme:'night',interval:'60',range:'60'});
+    {layout:'rates',plot:'bars',pacerange:'120',pacewindow:'10',title:'tracker',icon:'off',job:'off',showlevel:'on',name:'both',theme:'night',interval:'60',range:'60',bar:'abcdef'});
+  assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions(""))')),{layout:'card',plot:'bars',pacerange:'120',pacewindow:'10',title:'site',icon:'off',job:'off',showlevel:'on',name:'both',theme:'night',interval:'60',range:'60'});
   assert.equal(p.run('overlayOptions("?icon=on").icon'),'on');
   assert.equal(p.run('overlayOptions("?job=on").job'),'on');assert.equal(p.run('overlayOptions("?job=yes").job'),'off');
   assert.equal(p.run('overlayOptions("?layout=bar").layout'),'bar');
@@ -2539,8 +2502,34 @@ test('the EXP chart overlay can draw Pace over the last 1 or 2 hours, with its a
     gain:{start:new Date(t0+i*20000).toISOString(),end:new Date(t0+i*20000+20000).toISOString(),value:{approximate:5000}}}));
   p.context.fixture={history,player:player({latest_attempt_at:new Date(t0+3600000).toISOString()})};
   p.run('data=fixture;drawOverlayPace(el("overlay-chart"),7200)');
-  const kids=p.elements['overlay-chart'].children,line=kids.find(n=>n.tag==='polyline');
-  assert.equal(line.attributes.points.split(' ').length,51);  // Minutes 10-60: the 2 hours start before the first reading.
+  const kids=p.elements['overlay-chart'].children,line=kids.find(n=>n.attributes?.class==='pace-line');
+  assert.equal(line.attributes.d.split('C').length,51);  // Minutes 10-60: the 2 hours start before the first reading.
+  assert.ok(kids.some(n=>n.attributes?.class==='pace-area') && kids.some(n=>n.attributes?.class==='pace-now'));
+  assert.ok(kids.some(n=>n.attributes?.class==='pace-pulse'));  // A new reading pulses.
+  p.run('drawOverlayPace(el("overlay-chart"),7200)');
+  assert.equal(p.elements['overlay-chart'].children,kids);  // Nothing new: the every-second render keeps the drawing.
+  p.run('performance.now=()=>1e9;data={...data,player:{...data.player,latest_attempt_at:new Date(Date.parse(data.player.latest_attempt_at)+20000).toISOString()}};drawOverlayPace(el("overlay-chart"),7200)');
+  assert.ok(!p.elements['overlay-chart'].children.some(n=>n.attributes?.class==='pace-pulse'));  // A redraw without a new reading doesn't pulse again.
   assert.ok(kids.some(n=>n.tag==='text' && n.attributes.class==='axis'));
   assert.equal(p.elements['hour-total'].textContent,'900K / h');
+});
+
+test('Pace average and range reach the profile chart and the overlay URL; Bars then Pace redraws Pace',()=>{
+  const t0=Date.parse('2026-01-01T00:00:00Z'),history=Array.from({length:180},(_,i)=>({connect_previous:true,timestamp:new Date(t0+i*20000+20000).toISOString(),
+    gain:{start:new Date(t0+i*20000).toISOString(),end:new Date(t0+i*20000+20000).toISOString(),value:{approximate:5000}}}));
+  // Short ranges get a point per reading (20 s); a 5 min average is still 900K/h at a steady pace.
+  const p=page('player');p.context.fixture=history;
+  const short=p.run(`paceSeries(fixture,${t0+3600000},300,300)`);
+  assert.equal(short.points[1].time-short.points[0].time,20000);assert.equal(short.points.length,16);
+  assert.equal(Math.round(short.points.at(-1).value),900000);
+  p.render(player());
+  p.run('paceWindow=5;paceRange=30;syncBuilder(true)');
+  assert.match(p.elements['overlay-url'].value,/layout=chart&plot=pace&pacerange=30&pacewindow=5/);
+  const o=page('overlay',undefined,'?layout=chart&plot=pace');
+  o.context.fixture={history,player:player({latest_attempt_at:new Date(t0+3600000).toISOString()})};
+  o.run('data=fixture;drawOverlayPace(el("overlay-chart"))');
+  o.run('drawHourChart(el("overlay-chart"),300,3600)');
+  assert.ok(!o.elements['overlay-chart'].children.some(n=>n.attributes?.class==='pace-line'));
+  o.run('drawOverlayPace(el("overlay-chart"))');  // The same data as before the bars: it must still redraw.
+  assert.ok(o.elements['overlay-chart'].children.some(n=>n.attributes?.class==='pace-line'));
 });

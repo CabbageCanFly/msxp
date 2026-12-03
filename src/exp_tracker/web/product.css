@@ -247,7 +247,7 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 #copy-status { color:var(--green); font-weight:700; }
 .history-board { margin-top:22px; }
 .history-chart { padding:8px 12px 0; overflow-x:auto; }
-.history-chart svg { display:block; width:100%; height:230px; }
+.history-chart svg { display:block; width:100%; height:230px; overflow:visible; }
 .history-chart text { fill:#bcc4d3; font-family:var(--font-ui); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }
 .history-chart .boundary { stroke:#8d98ad; stroke-dasharray:3 4; }
 .history-chart .sample { fill:var(--green); }
@@ -331,8 +331,15 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .history-chart .chart-grid { stroke:#56637d; opacity:.45; }
 .history-chart :is(.line-grid,.chart-tick) { stroke:#56637d; opacity:.32; }
 .history-chart .exp-column { fill:var(--orange); }
-.history-chart .pace { fill:none; stroke:var(--orange); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; pointer-events:none; }
-.history-chart .pace-dot { fill:var(--orange); pointer-events:none; }
+.history-chart :is(.pace-line, .pace-area, .pace-now) { pointer-events:none; }
+.history-chart .pace-line { fill:none; stroke:var(--orange); stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+.history-chart .pace-fill-top { stop-color:var(--orange); stop-opacity:.35; }
+.history-chart .pace-fill-bottom { stop-color:var(--orange); stop-opacity:0; }
+.history-chart .pace-now { fill:var(--orange); stroke:var(--panel, #232c3f); stroke-width:2; }
+.history-chart .pace-pulse { fill:var(--orange); }
+:is(.history-chart, #overlay-chart) .pace-pulse { transform-box:fill-box; transform-origin:center; animation:pace-pulse 1.4s ease-out 2 both; pointer-events:none; }
+@keyframes pace-pulse { 0% { transform:scale(1); opacity:.7; } 100% { transform:scale(3.2); opacity:0; } }
+@media (prefers-reduced-motion: reduce) { :is(.history-chart, #overlay-chart) .pace-pulse { display:none; } }
 .segment-note .info-mark { color:var(--gold); cursor:help; }
 .history-chart .exp-column.missing { fill:#8d98ad; opacity:.45; stroke:none; }
 .history-chart .exp-column:focus { outline:2px solid #fff0ba; opacity:1; }
@@ -408,8 +415,8 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .site-footer select:focus-visible { outline:2px solid var(--gold); outline-offset:1px; }
 
 /* Live content fades in once the first update arrives instead of jumping as it fills; shown anyway after 2s. */
-.product :is(.board,.about-tab,.scenery-tab,.local-tab,.site-footer,.history-overlay-link,.exp-page-foot) { transition:opacity .2s ease-out; }
-.product[data-loading] :is(.board,.about-tab,.scenery-tab,.local-tab,.site-footer,.history-overlay-link,.exp-page-foot) { opacity:0; animation:reveal 0s 2s forwards; }
+.product :is(.board,.about-tab,.scenery-tab,.local-tab,.site-footer,.exp-page-foot) { transition:opacity .2s ease-out; }
+.product[data-loading] :is(.board,.about-tab,.scenery-tab,.local-tab,.site-footer,.exp-page-foot) { opacity:0; animation:reveal 0s 2s forwards; }
 /* Switching lists keeps the current one (dimmed only if the other takes a moment) until the other can swap in whole. */
 .product #entries[aria-busy="true"] { opacity:.6; transition:opacity .2s .15s; }
 @keyframes reveal { to { opacity:1; } }
@@ -431,19 +438,6 @@ button:disabled { opacity:.4; cursor:not-allowed; }
 /* Stream overlay builder. */
 .overlay-board { margin-top:22px; }
 .history-overlay-wrap { position:relative; }
-.history-overlay-link { position:absolute; left:calc(100% - 4px); bottom:-22px; display:flex; align-items:center; gap:4px; width:118px; margin:0; color:var(--text-muted); font-size:12px; text-shadow: #000 0 0 6px; line-height:1.3; text-align:center; transform:rotate(-12deg); }
-.history-overlay-link, .history-overlay-link:hover:not(:disabled) { padding:0; min-height:32px; border:0; border-radius:0; background:none; color:var(--text-muted); font-weight:400; touch-action:manipulation; }
-.history-overlay-link:focus-visible { outline:2px solid var(--gold); outline-offset:4px; border-radius:4px; }
-.history-overlay-link span { position:relative; white-space:nowrap; }
-.history-overlay-link span::before, .history-overlay-link span::after { content:""; position:absolute; left:-5%; top:50%; width:110%; height:2px; background:var(--gold); border-radius:2px; pointer-events:none; transform:rotate(-18deg) scaleX(0); }
-.history-overlay-link span::after { transform:rotate(18deg) scaleX(0); }
-.history-overlay-link[data-strikes] span::before { transform:rotate(-18deg) scaleX(1); }
-.history-overlay-link:is([data-strikes="2"],[data-strikes="3"]) span::after { transform:rotate(18deg) scaleX(1); }
-@media (prefers-reduced-motion:no-preference) {
-  .history-overlay-link span::before, .history-overlay-link span::after { transition:transform .08s ease; }
-}
-.history-overlay-link svg { flex:none; color:var(--gold); opacity:.65; }
-@media(max-width:1399px) { .history-overlay-link { display:none; } }
 .overlay-builder { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,524px); gap:18px 24px; padding:20px 25px 24px; }
 .overlay-options { display:grid; gap:12px; align-content:start; padding-right:12px; }
 .option-row { display:grid; grid-template-columns:88px minmax(0,1fr); align-items:center; gap:16px; }

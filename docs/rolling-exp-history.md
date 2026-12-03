@@ -27,9 +27,11 @@ one to 24 hours after, and 38% later than that, when both views are empty. Strea
 played a median 11 of the last 30 days. The local page already opens on 1 min / 60 min: it tracks the
 viewer's own play. Not done: showing a long-offline streamer's last session instead of an empty chart.
 
-**Pace** (a fourth chart mode, 2026-12-03) draws EXP per hour over the 10 minutes before each minute, across
-the profile's last 125 minutes of readings. A missed capture loses no EXP: the next reading holds what was gained
-across the gap, which counts evenly over it, as the 10 minute average would anyway; time between readings that
+**Pace** (a fourth chart mode, 2026-12-03) draws EXP per hour averaged over the minutes before each point
+(**Average** 5, 10, 15, 30 or 60 min; 10 by default) across the **Last** 5, 10, 15 or 30 min, 1 h or 2 h (2 h by
+default) of the profile's 125 minutes of readings; ranges up to 15 min get a point per 20 s reading, longer ones a
+point a minute. The chart's pills and the overlay builder's are one choice, as the bar pills are. A missed capture loses no EXP: the next reading holds what was gained
+across the gap, which counts evenly over it, as the average would anyway; time between readings that
 don't join (a new session, a reset, an invalid reading) counts as no EXP. So the line never breaks: it dips
 gradually instead (gaps were tried first and read as broken). The explanation sits behind an ⓘ in the note
 rather than in the label. With only the % read,
@@ -37,7 +39,9 @@ rather than in the label. With only the % read,
 More than 2 hours would mean a longer recent replay on the server for every live channel; not measured yet.
 A live profile with only the % read opens on Pace (its EXP view still follows the bar rules above), and its
 overlay builder starts on the **EXP chart** layout with **Graph: Pace** (`?layout=chart&plot=pace`): the Pace line
-over the last hour or 2 hours (`pacerange=60|120`), with the bars' axis and the latest pace at the top right.
+with the same choices (`pacewindow=5|10|15|30|60`, `pacerange=5|10|15|30|60|120`), the bars' axis, a smooth
+line with a fading fill, and the latest pace at the top right. It redraws only when a reading, a choice or the size
+changes (the overlay renders every second), and its latest-point dot pulses twice per new reading, then stays still.
 Pace in the General card's 20 px strip was tried and dropped: a 220-290K pace from 0 moved about 5 px and read
 as flat. A 3 hour range would need the server to send 3 hours of readings; its cost is not measured.
 

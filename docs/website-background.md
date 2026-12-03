@@ -157,10 +157,8 @@ are reduced by these presentation changes; no additional image variants are load
 Walking mobs and their damage numbers disable touch highlighting, selection and
 image dragging. Each accepted tap/click shows one floating damage number, including
 nonlethal reactions; mobs already dying or falling ignore further input.
-The character-page "Bar chart transfers below" tip is a keyboard-accessible
-button: one activation draws a gold strike, two form an X, and three dismiss the
-text and arrow with a brief shrinking/blurred fade. Reduced motion dismisses it
-immediately. Dismissal lasts for this page visit; refreshing restores the tip.
+The character page's "Bar chart transfers below" tip was removed (2026-12-03): the
+overlay builder's own chart pills now say the same.
 The town scales up on 4K screens: this is original pixel art, not native 4K detail.
 The small forest tile is also enlarged and intentionally subdued by the tint.
 If an image fails, the navy body remains the fallback. The OBS overlay uses its own

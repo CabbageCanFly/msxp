@@ -73,6 +73,13 @@ progress::-moz-progress-bar { background: var(--bar); }
 .mini-history .bar { fill: var(--graph); }
 .mini-history .none { fill: var(--muted); opacity: .45; }
 #overlay-chart .pace-line { fill: none; stroke: var(--graph); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+#overlay-chart .pace-fill-top { stop-color: var(--graph); stop-opacity: .35; }
+#overlay-chart .pace-fill-bottom { stop-color: var(--graph); stop-opacity: 0; }
+#overlay-chart .pace-now { fill: var(--graph); stroke: var(--panel); stroke-width: 2; }
+#overlay-chart .pace-pulse { fill: var(--graph); }
+:is(.history-chart, #overlay-chart) .pace-pulse { transform-box:fill-box; transform-origin:center; animation:pace-pulse 1.4s ease-out 2 both; pointer-events:none; }
+@keyframes pace-pulse { 0% { transform:scale(1); opacity:.7; } 100% { transform:scale(3.2); opacity:0; } }
+@media (prefers-reduced-motion: reduce) { :is(.history-chart, #overlay-chart) .pace-pulse { display:none; } }
 [data-layout="card"] .general-stats { padding-top: 4px; }
 #exp { font-size: 15px; }
 #exp[data-size="long"] { font-size: 12px; }
@@ -90,7 +97,7 @@ progress::-moz-progress-bar { background: var(--bar); }
 .hour-chart { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 6px 12px 0; }
 .hour-caption { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; }
 #hour-total { color: var(--text); font: 600 15px/1 "Fredoka", sans-serif; letter-spacing: 0; text-transform: none; }
-#overlay-chart { display: block; width: 100%; flex: 1; min-height: 0; margin-top: 4px; }
+#overlay-chart { display: block; width: 100%; flex: 1; min-height: 0; margin-top: 4px; overflow: visible; }
 #overlay-chart .bar { fill: var(--graph); }
 #overlay-chart .none { fill: var(--muted); opacity: .45; }
 #overlay-chart .base { stroke: var(--line); stroke-width: 1; }
