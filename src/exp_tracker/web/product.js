@@ -110,7 +110,7 @@ const boardParam=()=>new URLSearchParams(location.search).get('mode')==='charact
 let boardMode=boardParam(),shownMode=boardMode;  // shownMode: the list on screen, which switches only once its data has arrived.
 const inactiveView=()=>view!=='board' && data?.view?.current===false;
 const el=id=>document.getElementById(id);
-let plannerState={},expTable=null;
+let plannerState={},expTable=null,levelNeeds=null;
 // The EXP table, fetched once when the planner or the EXP table popup (About, planner header) first opens; a failed fetch retries.
 const loadExpTable=()=>expTable??=fetch('/static/local/community-exp.json',{credentials:'omit'}).then(r=>r.ok?r.json():null).catch(()=>null).then(t=>t ?? (expTable=null));
 el('exp-table')?.addEventListener('toggle',async e=>{if(e.newState==='open')(await import('/static/local/exp-table.js')).openExpTable(el('exp-table-body'),await loadExpTable());});
@@ -636,7 +636,9 @@ function renderPlayer() {
   el('movement').dataset.paused=String(!!observed && (observed.paused || s.stale || failed) && faded(s.age));
   el('movement').title=observed?`${el('movement').dataset.fullNumber}${summary?.estimated_exp?' EXP':''}${movement!=null?` (+${movement}% of level)`:''} gained between the first and last update in this time.`:windowNote(p);
   amount('rate',m?.exp_per_hour?`${expText(m.exp_per_hour.value.approximate,true)}`:'—',m?.exp_per_hour?`${expText(m.exp_per_hour.value.approximate)}`:'—');el('rate').title=(view==='overlay' && earlyText(p)?earlyText(p)+'. ':'')+rateTitle(m?.exp_per_hour);
-  el('pp-rate').textContent=m?.percentage_per_hour?`${m.percentage_per_hour.value.approximate.toFixed(2)}`:'—';
+  // A window that crosses a level-up has no % pace of its own; the EXP rate over this level's requirement stands in.
+  let ppHour=m?.percentage_per_hour?.value.approximate ?? (m?.exp_per_hour?.requirement?.to_next?100*m.exp_per_hour.value.approximate/m.exp_per_hour.requirement.to_next:null);
+  el('pp-rate').textContent=ppHour!=null?ppHour.toFixed(2):'—';
   el('pp-rate').title='Estimated level % per hour.';
   const savedETA=publicETA(p),eta=p.recent_windows?savedETA?.estimate:m?.eta;
   // What the level planner starts from (static/local/level-plan.js): the shown reading and the rate.
@@ -677,7 +679,7 @@ function renderPlayer() {
     const rollingAge=(performance.now()-rollingReceived)/1000;
     el('tracked-note').textContent=rollingFailed?(rolling?`Saved · updated ${ageText(rollingAge)}`:'History unavailable'):rolling?.status==='history_limit'?'History unavailable':rolling?(rolling.tracked_exp?`${spanText(rolling.coverage_seconds.approximate)} tracked`:'Not enough data'):'Loading history';
     const early=p.early_pace,text=earlyText(p);
-    el('early-value').textContent=pace?pace.label:text ?? (early?.segment?'Paused':'Calculating…');
+    el('early-value').textContent=pace?(pace.label==='Recent pace' && ppHour!=null?'':pace.label):text ?? (early?.segment?'Paused':'Calculating…');
     el('rate-label').textContent=m?.exp_per_hour?'EXP / hour':'% / hour';
     if(!m?.exp_per_hour && m?.percentage_per_hour)amount('rate',`${m.percentage_per_hour.value.approximate.toFixed(2)}%`,`${m.percentage_per_hour.value.approximate.toFixed(2)}%`);
     // No current pace, but an ETA kept from the last time they were seen: the EXP / hour that ETA was estimated at.
@@ -685,6 +687,10 @@ function renderPlayer() {
     if(lastRate) {
       amount('rate',expText(lastRate.rate.approximate,true),expText(lastRate.rate.approximate));
       el('rate-label').textContent='Last EXP / hour';el('rate').dataset.paused='true';
+      // The saved rate has no requirement with it; this level's comes from the EXP table the site already ships.
+      if(!levelNeeds)loadExpTable().then(t=>{levelNeeds=t?.to_next ?? null;});
+      const need=levelNeeds?.[displayLevel(p)?.value];ppHour=need?100*lastRate.rate.approximate/need:null;
+      if(ppHour!=null)el('pp-rate').textContent=ppHour.toFixed(2);
       el('early-value').textContent=`Last seen ${ageText((lastRate.rate_age_seconds ?? lastRate.age)+(performance.now()-receivedAt)/1000)}`;
     }
     el('movement-label').textContent=`${observed?.historical || s.stale && ['completed','interrupted'].includes(p.capture_lifecycle)?'Saved':'Last'} ${windowMinutes} min`;
@@ -693,7 +699,7 @@ function renderPlayer() {
     if(selectedWindow(p)?.eligible && s.metrics?.exp_per_hour)amount('window-rate',`${expText(s.metrics.exp_per_hour.value.approximate,true)}`,el('window-rate').textContent);
     else {delete el('window-rate').dataset.fullNumber;delete el('window-rate').dataset.compactNumber;}
     el('window-rate-label').textContent=`${windowMinutes} min EXP / hour`;
-    el('pp-stat').hidden=!m?.exp_per_hour || !m?.percentage_per_hour;
+    el('pp-stat').hidden=ppHour==null || !m?.exp_per_hour && !lastRate;
     el('eta-stat').hidden=false;
     el('eta-note').textContent=savedETA?(savedETA.historical?`Estimated ${ageText(savedETA.age)} · ${savedETA.window_minutes} min pace`:savedETA.tentative?'Early estimate':`At your ${savedETA.window_minutes} min pace`):eta?`At your ${windowMinutes} min pace`:'Needs recent EXP gains';
     document.querySelectorAll('[data-window]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.window)===windowMinutes)));

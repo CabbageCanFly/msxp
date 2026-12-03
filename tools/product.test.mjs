@@ -594,7 +594,7 @@ test('pooled pace discloses sampled seconds and separate sequences, not the whol
   base.responsive_pace={active:true,tentative:false,age_seconds:1,start:'2026-01-01T00:00:00Z',end:'2026-01-01T00:04:00Z',
     readings:11,span_seconds:{approximate:240},coverage_seconds:{approximate:179.75},interruptions:1,estimates:base.estimates};
   p.render(base);
-  assert.equal(p.elements['early-value'].textContent,'Recent pace');
+  assert.equal(p.elements['early-value'].textContent,'');assert.equal(p.elements['pp-stat'].hidden,false);  // % / hour replaces the label.
   assert.doesNotMatch(p.elements.rate.title,/readings|sampled/);
   assert.doesNotMatch(p.elements['early-value'].textContent,/240s/);
   base.responsive_pace.tentative=true;base.responsive_pace.readings=2;base.responsive_pace.interruptions=0;
@@ -625,7 +625,7 @@ test('endpoint pace discloses elapsed gaps and conditional recovery is never str
     interval_counts:{direct:3,endpoint_supported:2},estimates:base.estimates};
   base.reading={...base.reading,evidence:'conditional_symbol',grammar_policy:'conditional_percent_v1'};
   p.render(base);
-  assert.equal(p.elements['early-value'].textContent,'Recent pace');
+  assert.equal(p.elements['early-value'].textContent,'');assert.equal(p.elements['pp-stat'].hidden,false);  // % / hour replaces the label.
   assert.ok(!p.elements['early-value'].title);
   assert.match(p.elements.rate.title,/Estimated from recent stream updates/);
     assert.ok(!p.elements['segment-note'].title);
@@ -2394,4 +2394,14 @@ test('public and local overlays share palette and URL validation while keeping t
   }
   assert.deepEqual(JSON.parse(p.run('JSON.stringify(THEME_COLORS)')), local.THEME_COLORS);
   assert.equal(local.randomOverlayColors, globalThis.OverlayStyle.randomOverlayColors);
+});
+
+test('a pace across a level-up still shows % / hour, from the EXP rate and this level requirement',()=>{
+  const p=page('player'),base=player();
+  base.estimates={...base.estimates,percentage_per_hour:null,exp_per_hour:{...base.estimates.exp_per_hour,requirement:{to_next:8000}}};
+  base.responsive_pace={active:true,tentative:false,age_seconds:1,estimates:base.estimates};
+  p.render(base);
+  assert.equal(p.elements['pp-rate'].textContent,'25.00');
+  assert.equal(p.elements['pp-stat'].hidden,false);
+  assert.equal(p.elements['early-value'].textContent,'');
 });
