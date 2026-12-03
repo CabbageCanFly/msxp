@@ -609,11 +609,14 @@ function renderPlayer() {
   if(view==='player')syncDailyHistory();
   const p=data?.player,r=p?.reading;
   // The chart opens on the last hour while EXP is being read (46% of profile views, 2026-12-03), else on 30 min bars over
-  // 24h, since the hour ends now and would be empty. 1 min bars, or 5 min when only the % is read (high levels): their EXP
-  // moves in 0.01% steps (~5K at Lv. 92) that a minute holds 0 or 1 of. Decided once per visit; a pressed interval wins.
+  // 24h, since the hour ends now and would be empty. When only the % is read (Lv. 90+, whose EXP outgrows the HUD), EXP moves
+  // in 0.01% steps (~5K at Lv. 92) that a minute holds 0 or 1 of: 5 min bars instead, or 24h once 8 of its 48 bars hold
+  // EXP (4 h; streams last a median 4.3 h). Decided once per visit; a pressed interval wins.
   if(view==='player' && p && !bucketDecided){
     bucketDecided=true;
-    bucketSeconds=!(Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000)?1800:r?.exp==null?300:60;syncBuilder?.();
+    const filled=rollingData && rollingData.character_id===p.character?.id?(rollingData.buckets ?? []).filter(b=>b.chart_value?.approximate>0).length:0;
+    bucketSeconds=!(Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000)?1800:r?.exp!=null?60:filled>=8?1800:300;
+    syncBuilder?.();
   }
   if(view==='player') {
     const uptime=streamUptime(p),label=uptime?`Live for ${uptime}`:'';
