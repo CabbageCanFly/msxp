@@ -707,6 +707,9 @@ function renderPlayer() {
     fitAmounts();
   }
 }
+// An interval longer than about two capture cycles (readings are 20 s apart) spans a capture gap or restart. Its EXP
+// is left out of the 1 and 5 min bars, so the gap shows as blank instead of one tall bar; totals and rates keep it.
+const CHART_GAP_MS=45000;
 function bucketHistory(history,anchor,seconds,rangeSeconds=null) {
   const range=rangeSeconds ?? ({60:1800,300:7200,1800:86400})[seconds];
   if(!range || !Number.isFinite(anchor))return null;
@@ -716,7 +719,7 @@ function bucketHistory(history,anchor,seconds,rangeSeconds=null) {
   for(const row of history) {
     const g=row.gain,a=Date.parse(g?.start),b=Date.parse(g?.end),amount=g?.value?.approximate;
     const rolling=g?.policy==='public_endpoint_window_v2';
-    if(!row.connect_previous || !Number.isFinite(a) || !Number.isFinite(b) || b<=a || b-a>3600000 || a<previousEnd || (rolling?b<start || b-a>range*1000:a<start) || b>anchor || !Number.isFinite(amount) || amount<0 && g.policy!=='public_endpoint_window_v1')continue;
+    if(!row.connect_previous || !Number.isFinite(a) || !Number.isFinite(b) || b<=a || b-a>CHART_GAP_MS || a<previousEnd || (rolling?b<start || b-a>range*1000:a<start) || b>anchor || !Number.isFinite(amount) || amount<0 && g.policy!=='public_endpoint_window_v1')continue;
     previousEnd=b;
     if(rolling || g.policy==='public_endpoint_window_v1') {
       const bin=bins[Math.min(bins.length-1,Math.floor((b-start)/step))];

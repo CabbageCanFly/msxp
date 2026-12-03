@@ -149,3 +149,10 @@ missing endpoints cannot be reconstructed. High-volume histories can hit existin
 bounded replay limits. No Twitch/VPS/live-database operation was performed.
 
 Suggested commit: `fix(accounting): count validated gaps consistently across rolling windows`.
+
+## Update 2026-12-03: minute bars leave capture gaps blank
+
+An unattended-upgrade restart left a 3 min gap whose whole gain landed in one 1 min bar (about 3.5x normal). The 1 and
+5 min bars now leave out any interval longer than 45 s (readings are 20 s apart), so a gap or restart shows as blank
+bars, matching what was observed. A slight undercount in the bars is preferred to a false spike or invented activity.
+Totals, rates and the 30 min bars (built on the server) are unchanged.

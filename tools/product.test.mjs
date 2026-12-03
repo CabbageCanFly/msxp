@@ -938,7 +938,7 @@ test('EXP bars split only valid captured intervals, conserve amounts, and preser
   assert.deepEqual(populated.map(b=>b.value),[50,50,0]);assert.equal(populated.reduce((s,b)=>s+b.covered,0),50);
   assert.ok(chart.bins.some(b=>b.state==='missing' && b.value===null));
   assert.ok(populated.every(b=>b.state==='partial'));
-  p.context.rows=[interval(0,60,0)];
+  p.context.rows=[interval(0,30,0),interval(30,60,0)];
   const zero=JSON.parse(p.run('JSON.stringify(bucketHistory(rows,anchor,60))')).bins.find(b=>b.value===0);
   assert.equal(zero.state,'covered');assert.equal(zero.covered,60);
   assert.equal(p.run('bucketHistory(rows,anchor,5)'),null);
@@ -953,21 +953,24 @@ test('bar lookbacks exclude a whole boundary-crossing interval just like tracked
   assert.ok(p.run('bucketHistory(rows,anchor,60,300).bins.filter(b=>b.value!=null).every(b=>b.state==="partial")'));
 });
 
-test('public endpoint bars record net changes at receipt without spreading capture gaps',()=>{
+test('public endpoint bars record net changes at receipt and leave capture gaps blank',()=>{
   const p=page('player'),base=Date.parse('2026-01-01T00:00:00Z');p.context.anchor=base+300e3;
   const interval=(a,b,value)=>({connect_previous:true,gain:{policy:'public_endpoint_window_v1',
     start:new Date(base+a*1000).toISOString(),end:new Date(base+b*1000).toISOString(),value:{approximate:value}}});
-  p.context.rows=[interval(0,180,5000),interval(180,240,-1000)];
+  p.context.rows=[interval(140,180,5000),interval(200,240,-1000)];
   const chart=JSON.parse(p.run('JSON.stringify(bucketHistory(rows,anchor,60,300))'));
   assert.deepEqual(chart.bins.map(b=>b.value),[null,null,null,5000,-1000]);
   assert.equal(chart.bins.reduce((sum,b)=>sum+(b.value??0),0),4000);
+  // A restart-sized gap (3 min) is left out, not piled into the bar where it ends.
+  p.context.rows=[interval(0,180,5000)];
+  assert.deepEqual(JSON.parse(p.run('JSON.stringify(bucketHistory(rows,anchor,60,300))')).bins.map(b=>b.value),[null,null,null,null,null]);
 });
 
 test('rolling interval bars include qualifying boundary crossings only at real later endpoints',()=>{
   const p=page('player'),anchor=Date.parse('2026-01-01T00:10:00Z');p.context.anchor=anchor;
   const interval=(a,b,value)=>({connect_previous:true,gain:{policy:'public_endpoint_window_v2',
     start:new Date(anchor+a*1000).toISOString(),end:new Date(anchor+b*1000).toISOString(),value:{approximate:value}}});
-  p.context.rows=[interval(-310,-290,100),interval(-290,0,20)];
+  p.context.rows=[interval(-310,-290,100),interval(-30,0,20)];
   const bins=JSON.parse(p.run('JSON.stringify(bucketHistory(rows,anchor,60,300).bins)'));
   assert.deepEqual(bins.map(b=>b.value),[100,null,null,null,20]);
   p.context.rows=[interval(-301,0,100),interval(-60,0,-5)];
@@ -2028,7 +2031,7 @@ test('General overlay shows minute history, preserves missing and zero bins, and
   const p=page('overlay');p.render(player());
   p.context.tracked={as_of:'2026-01-01T01:00:00Z',chart_intervals:[
     {start:'2026-01-01T00:48:30Z',end:'2026-01-01T00:49:00Z',value:{approximate:0},policy:'public_endpoint_window_v2'},
-    {start:'2026-01-01T00:50:00Z',end:'2026-01-01T00:52:00Z',value:{approximate:400},policy:'public_endpoint_window_v2'}]};
+    {start:'2026-01-01T00:51:30Z',end:'2026-01-01T00:52:00Z',value:{approximate:400},policy:'public_endpoint_window_v2'}]};
   p.run('data.tracked_history=tracked;renderPlayer()');
   const bars=p.elements['general-chart'].children;
   assert.equal(bars.length,60);assert.equal(bars.filter(b=>b.attributes.class==='bar').length,2);
@@ -2083,14 +2086,14 @@ test('profile and linked overlay use chart-only bucket values while preserving t
 test('minute bucket rendering rejects observation gaps over an hour without removing the next short interval',()=>{
   const p=page('player');p.context.rows=[
     {connect_previous:true,gain:{start:'2026-01-01T00:00:00Z',end:'2026-01-01T02:00:00Z',value:{approximate:100000},policy:'public_endpoint_window_v2'}},
-    {connect_previous:true,gain:{start:'2026-01-01T02:00:00Z',end:'2026-01-01T02:01:00Z',value:{approximate:150},policy:'public_endpoint_window_v2'}}];
+    {connect_previous:true,gain:{start:'2026-01-01T02:00:30Z',end:'2026-01-01T02:01:00Z',value:{approximate:150},policy:'public_endpoint_window_v2'}}];
   assert.equal(p.run("bucketHistory(rows,Date.parse('2026-01-01T02:01:00Z'),300,86400).bins.reduce((sum,b)=>sum+(b.value??0),0)"),150);
 });
 
 test('EXP bars just over 10K fill the plot and their overlay label stays inside the right edge',()=>{
   const p=page('player');
   p.context.tracked={character_id:1,as_of:'2026-01-01T01:00:00Z',chart_intervals:[
-    {start:'2026-01-01T00:59:00Z',end:'2026-01-01T01:00:00Z',value:{approximate:10600},policy:'public_endpoint_window_v2'}
+    {start:'2026-01-01T00:59:30Z',end:'2026-01-01T01:00:00Z',value:{approximate:10600},policy:'public_endpoint_window_v2'}
   ]};
   p.run("data={player:{character:{id:1}},tracked_history:tracked};rollingData=tracked;bucketSeconds=60;chartWindow=60;drawExpHistory();drawHourChart(el('overlay-chart'),60,3600)");
   const profile=p.elements['history-chart'].children;
@@ -2136,7 +2139,7 @@ test('overlay rates read each lookback window; the last-hour chart keeps untrack
   assert.equal(p.run('publicPace(data.player,15).estimates.exp_per_hour.value.approximate'),1500);
   assert.equal(p.run('publicPace(data.player,60).estimates.exp_per_hour.value.approximate'),6000);
   assert.equal(p.run('publicPace(data.player,30)'),null);
-  p.context.tracked={as_of:'2026-01-01T01:00:00Z',chart_intervals:[{start:'2026-01-01T00:50:00Z',end:'2026-01-01T00:52:00Z',value:{approximate:400},policy:'public_endpoint_window_v2'}]};
+  p.context.tracked={as_of:'2026-01-01T01:00:00Z',chart_intervals:[{start:'2026-01-01T00:51:30Z',end:'2026-01-01T00:52:00Z',value:{approximate:400},policy:'public_endpoint_window_v2'}]};
   p.run('data.tracked_history=tracked;drawHourChart()');
   const shapes=p.elements['overlay-chart'].children,bars=shapes.filter(n=>n.tag==='rect');
   assert.equal(bars.length,12);assert.equal(bars.filter(b=>b.attributes.class==='bar').length,1);
