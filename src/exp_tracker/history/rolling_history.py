@@ -233,6 +233,26 @@ def stamp(row):
     return datetime.fromisoformat(row.get('received_at') or row['attempted_at'])
 
 
+def judge(state,run,rows,*,now,clock):
+    """Both replays' judging of one run batch: barriers, a fresh context unless the run continues the
+    previous one, capture order, level projection and percentage review. Returns the rows and reviews.
+
+    clock: the state's latest-capture key; tracked checkpoints (also saved by retention) keep a datetime there,
+    recent ones ISO text."""
+    from .diagnostics import rotation_link
+    barriers(rows,state['barrier_state'])
+    if (state['previous_run'] or {}).get('run_id')!=run['run_id'] and not rotation_link(state['previous_run'],run):
+        state['level_state']={};state['percentage_state']={}
+    for row in rows:
+        if row.get('reading_invalidated'):continue
+        when=row.get('received_at') or row['attempted_at'];last=state[clock]
+        if clock=='last_time':when=datetime.fromisoformat(when)
+        row['timestamp_ordered']=last is None or when>last
+        state[clock]=max(last,when) if last else when
+    rows=project(rows,state=state['level_state'])
+    return rows,review(rows,[percentage_point(r) for r in rows],now=now,state=state['percentage_state'])
+
+
 def window_rows(rows,start):
     """Checkpointed rows: from the last usable endpoint before start, which a later
     window's boundary-crossing pair begins at, exactly as in a full replay."""
@@ -259,7 +279,6 @@ def recent_snapshot(diagnostic,channel,*,now,_historical=False,eta_cache=None,ch
     """Two hours plus causal warmup for boundary-crossing 60m intervals.
 
     character: an unselected character, read from its latest (historical) session."""
-    from .diagnostics import rotation_link
     base=diagnostic._snapshot(channel,now=now,limit=1,character=character)
     receipt=dict(context_attempts=0,source_bytes=0,run_count=0)
     start=now-timedelta(minutes=125);session=(base['session'] or {}).get('id')
@@ -272,16 +291,8 @@ def recent_snapshot(diagnostic,channel,*,now,_historical=False,eta_cache=None,ch
         if getattr(diagnostic,'_retention_prefix',None) is not None:
             start=datetime.min.replace(tzinfo=timezone.utc)
     def step(state,run,batch):
-        barriers(batch,state['barrier_state'])
         # select_runs already limits every independently bounded session to the selected character.
-        if (state['previous_run'] or {}).get('run_id')!=run['run_id'] and not rotation_link(state['previous_run'],run):state['level_state']={};state['percentage_state']={}
-        for row in batch:
-            if row.get('reading_invalidated'):continue
-            when=row.get('received_at') or row['attempted_at']
-            row['timestamp_ordered']=state['previous_time'] is None or when>state['previous_time']
-            state['previous_time']=max(state['previous_time'],when) if state['previous_time'] else when
-        batch=project(batch,state=state['level_state'])
-        reviewed=review(batch,[percentage_point(r) for r in batch],now=now,state=state['percentage_state'])
+        batch,reviewed=judge(state,run,batch,now=now,clock='previous_time')
         if _historical:
             from .product import observed_display
             for row,decision in zip(batch,reviewed):row['percentage_review']=decision
@@ -376,7 +387,6 @@ def recent_snapshot(diagnostic,channel,*,now,_historical=False,eta_cache=None,ch
 
 def aggregate(diagnostic,channel,*,now,checkpoints=None,character=None):
     """character: an explicit character of this channel (default: the selected one)."""
-    from .diagnostics import rotation_link
     if now.utcoffset() is None:raise ValueError('Aware history clock required')
     now=now.astimezone(timezone.utc);start=now-timedelta(hours=24)
     store=diagnostic.store;streamer=store._channel(channel)
@@ -394,17 +404,7 @@ def aggregate(diagnostic,channel,*,now,checkpoints=None,character=None):
         chart_intervals=[],scope='selected_character_public_observation_endpoints',exclusion_counts={})
     limited=False
     def step(state,run,rows):
-        barriers(rows,state['barrier_state'])
-        if (state['previous_run'] or {}).get('run_id')!=run['run_id'] and not rotation_link(state['previous_run'],run):
-            state['level_state']={};state['percentage_state']={}
-        for row in rows:
-            if row.get('reading_invalidated'):continue
-            when=stamp(row);last=state['last_time']
-            row['timestamp_ordered']=last is None or when>last
-            state['last_time']=max(last,when) if last else when
-        rows=project(rows,state=state['level_state'])
-        evidence=[percentage_point(r) for r in rows]
-        decisions=review(rows,evidence,now=now,state=state['percentage_state'])
+        rows,decisions=judge(state,run,rows,now=now,clock='last_time')
         for row,decision in zip(rows,decisions):
             row['percentage_review']=decision
             level_reading=row.get('experimental_level') or {}
