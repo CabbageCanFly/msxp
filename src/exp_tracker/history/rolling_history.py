@@ -10,7 +10,7 @@ from ..evidence.manual import revision, active
 from ..evidence.invalidations import revision as invalidation_revision, barriers
 from ..evidence.diagnostic_percentage import review
 from ..evidence.diagnostic_progress import percentage_point, rational, elapsed_seconds
-from .product import reading, fraction, WINDOWS, PACE_TREND_SECONDS
+from .product import reading, fraction, card_rows, WINDOWS, PACE_TREND_SECONDS
 from .pace_intervals import collect_observed as collect, endpoint_interval, window_endpoints, usable_endpoint, PUBLIC_POLICY as TRACKED_POLICY
 
 MAX_RUNS=1024
@@ -121,7 +121,8 @@ def replay(diagnostic,channel,*,start,now,receipt,state,step,checkpoints=None,ke
             if older:source=max(older,key=lambda k:k[-1]);saved=checkpoints[source]
     skip=folded(diagnostic,saved,runs,frozen['through_run']) if saved and frozen else 0
     covered=0;resumed=False  # A partial checkpoint may cover no complete run.
-    if saved and skip is not None and now>=saved['now'] and len(saved['runs'])-skip<=len(runs) and all(
+    # Rows before the saved start were dropped: an earlier start (the card window reaching back further) replays.
+    if saved and skip is not None and now>=saved['now'] and start>=saved.get('start',start) and len(saved['runs'])-skip<=len(runs) and all(
             (r['run_id'],r['configuration_json'],r['summary_json'])==f[:3] for r,f in zip(runs,saved['runs'][skip:])):
         kept=saved['runs'][skip:];ids=[f[0] for f in kept]
         counts={row[0]:(row[1],row[2]) for row in diagnostic.db.execute('SELECT run_id,COUNT(*),MAX(id) FROM diagnostic_attempts WHERE run_id IN ('
@@ -156,7 +157,7 @@ def replay(diagnostic,channel,*,start,now,receipt,state,step,checkpoints=None,ke
             # A prefix ending on a decision without a deadline: review() relabels nothing there, so
             # stepping it alone and then the rest equals one step over the whole run.
             decisions+=step(state,run,rows[done:split['rows']]);done=split['rows']
-            save_partial(checkpoints,key,now,fingerprints,receipt,state,keep,run,rows[:done],fingerprint)
+            save_partial(checkpoints,key,now,start,fingerprints,receipt,state,keep,run,rows[:done],fingerprint)
         decisions+=step(state,run,rows[done:])
         # Only a complete, closed (or superseded) run whose last quarantine deadline has
         # passed is final: review() re-labels an unexpired final row from the clock.
@@ -165,7 +166,7 @@ def replay(diagnostic,channel,*,start,now,receipt,state,step,checkpoints=None,ke
                 or now>datetime.fromisoformat(decisions[-1]['verification_deadline'])))
         if checkpoints is not None and len(fingerprints)==i and settled:
             fingerprints.append(fingerprint)
-            value=dict(now=now,runs=list(fingerprints),receipt={k:receipt[k] for k in RECEIPT},state=thaw(keep(state)))
+            value=dict(now=now,start=start,runs=list(fingerprints),receipt={k:receipt[k] for k in RECEIPT},state=thaw(keep(state)))
             with LOCK:
                 if key not in checkpoints and len(checkpoints)>=MAX_CHECKPOINTS:checkpoints.pop(next(iter(checkpoints)))
                 checkpoints[key]=value
@@ -194,9 +195,9 @@ def remember_split(key,run,rows,decisions,done):
         else:SPLITS.pop(key,None)
 
 
-def save_partial(checkpoints,key,now,fingerprints,receipt,state,keep,run,prefix,fingerprint):
+def save_partial(checkpoints,key,now,start,fingerprints,receipt,state,keep,run,prefix,fingerprint):
     """Checkpoint the settled prefix of the open run, after its complete runs."""
-    value=dict(now=now,runs=list(fingerprints),receipt={k:receipt[k] for k in RECEIPT},state=thaw(keep(state)),
+    value=dict(now=now,start=start,runs=list(fingerprints),receipt={k:receipt[k] for k in RECEIPT},state=thaw(keep(state)),
         partial=dict(run=[run['run_id'],run['configuration_json'],run['summary_json']],events=[r['event_id'] for r in prefix],
             counts=[fingerprint[3],fingerprint[5]]))
     with LOCK:
@@ -278,11 +279,22 @@ def tracked_checkpoint(state,start):
 def recent_snapshot(diagnostic,channel,*,now,_historical=False,eta_cache=None,checkpoints=None,character=None):
     """Two hours plus causal warmup for boundary-crossing 60m intervals.
 
+    While the session captured within the two hours, the same replay judges the card's window (card_rows:
+    the session's latest card_rows() captures, however old), so it may begin earlier; observations still
+    cover only the two hours.
     character: an unselected character, read from its latest (historical) session."""
     base=diagnostic._snapshot(channel,now=now,limit=1,character=character)
     receipt=dict(context_attempts=0,source_bytes=0,run_count=0)
-    start=now-timedelta(minutes=125);session=(base['session'] or {}).get('id')
+    start=shown=now-timedelta(minutes=125);session=(base['session'] or {}).get('id')
     owner='session_id=?'
+    card=int(card_rows(base['interval_seconds'])) if session and not _historical else None
+    if card:
+        first,last=diagnostic.db.execute('SELECT MIN(MIN(attempted_at,COALESCE(received_at,attempted_at))),MAX(COALESCE(received_at,attempted_at)) '
+            'FROM (SELECT attempted_at,received_at FROM diagnostic_attempts WHERE session_id=? ORDER BY id DESC LIMIT ?)',(session,card)).fetchone()
+        # Idle for the whole two hours: its card is rebuilt rarely, so it judges its own window instead of
+        # keeping that window's rows in a checkpoint.
+        if last and datetime.fromisoformat(last)>=shown:start=min(start,datetime.fromisoformat(first))
+        else:card=None
     if _historical:
         earliest=diagnostic.db.execute('''SELECT MIN(a.attempted_at) FROM diagnostic_attempts a
             JOIN diagnostic_runs r ON r.run_id=a.run_id WHERE r.character_id=?''',
@@ -290,6 +302,7 @@ def recent_snapshot(diagnostic,channel,*,now,_historical=False,eta_cache=None,ch
         if earliest:start=datetime.fromisoformat(earliest)
         if getattr(diagnostic,'_retention_prefix',None) is not None:
             start=datetime.min.replace(tzinfo=timezone.utc)
+        shown=start
     def step(state,run,batch):
         # select_runs already limits every independently bounded session to the selected character.
         batch,reviewed=judge(state,run,batch,now=now,clock='previous_time')
@@ -349,11 +362,12 @@ def recent_snapshot(diagnostic,channel,*,now,_historical=False,eta_cache=None,ch
                 revision(base['manual_corrections']),base['invalidation_revision'],*(('historical',start.isoformat()) if _historical else ())),character=character)
     except HistoryLimit:
         return dict(base,observations=[],recent_history_status='history_limit',recent_history_receipt=receipt)
-    kept=[(r,d) for r,d in zip(state['rows'],state['decisions']) if stamp(r)>=start]
+    kept=[(r,d) for r,d in zip(state['rows'],state['decisions']) if stamp(r)>=shown]
     rows=[r for r,_ in kept];decisions=[d for _,d in kept]
     data=dict(percentage_reviews=decisions,reason=decisions[-1]['reason'] if decisions else 'no_observations')
     result=dict(base,observations=rows,percentage_progress=data,
         recent_history_status='history_limit' if state.get('history_limited') else 'ready',recent_history_receipt=receipt)
+    if card:result['card_rows']=[r for r in state['rows'] if r['session_id']==session][-card:]
     if _historical:result['historical_display']=state.get('historical_display',{})
     from ..storage.retention import checkpoint
     frozen=checkpoint(diagnostic.store,(base['selected_character'] or {}).get('id'))

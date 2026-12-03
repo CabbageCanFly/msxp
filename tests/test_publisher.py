@@ -431,7 +431,8 @@ def test_changed_channel_cannot_starve_expired_channel(tracking,clock):
 def test_idle_channel_refreshes_every_ten_minutes_while_a_recent_one_refreshes_every_thirty_seconds(tracking,clock):
     path,store,d=tracking;store.add_channel('quiet')
     with server_module.create_server(path,port=0,diagnostic_dashboard=True) as server:
-        p=server.publisher;save(d,'run',1,20,3301);p.settle()
+        # The capture is read after it happened: builds never show captures later than their clock.
+        p=server.publisher;save(d,'run',1,20,3301);clock.at+=timedelta(seconds=20);p.settle()
         quiet,alpha=p.entry('quiet')['built_at'],p.entry('alpha')['built_at']
         clock.at+=timedelta(seconds=publisher_module.TRACKED_SECONDS+1);p.settle()
         assert p.entry('alpha')['built_at']!=alpha and p.entry('quiet')['built_at']==quiet

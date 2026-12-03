@@ -99,6 +99,24 @@ Remaining cards are served as their last completed card, with real ages. Tracked
 packets are computed after `directory_lock` is released, so character pages wait only
 for card rebuilds.
 
+### One judging pass for card and recent history (2026-12-02)
+
+The card no longer judges its own window. Its window is still the session's latest
+`card_rows()` captures (90 minutes at the run's interval, at most 640), but while the session
+captured within the recent replay's two hours, `recent_snapshot` extends that replay back to
+the window's first capture and hands the card those judged rows (`card_rows`), percentage
+reviews included; `progress()` takes the reviews instead of reviewing again. The replay keeps
+its observations at two hours, and its checkpoints record the start they kept rows from: an
+earlier start replays rather than resumes. A channel idle for the whole two hours (rebuilt only
+on revision changes) and a replay that hits its history limit judge the card window directly, as
+before. The per-channel card ledger and its 256 MiB budget are gone. Both replays share one
+judging step (`judge()`); each keeps its own window, checkpoint key and retention state.
+
+Edge differences, all in fields no page shows: after a tracker restart the card's percentage
+reference starts fresh, as the windows always did; a capture timestamped after the build clock
+is ignored, as the replay always did; and level context at the old window's first captures now
+has the earlier captures' context.
+
 ## Parity evidence
 
 Acceptance condition: incremental output **equals** full causal replay for the same

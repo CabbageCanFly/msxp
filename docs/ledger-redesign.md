@@ -1,5 +1,9 @@
 # Publisher CPU: ledger redesign (handoff, 2026-11-17)
 
+> **Superseded 2026-12-02:** the phase 2 card ledger is removed. The card's window is judged by the
+> recent replay it already ran; see [incremental history](incremental-history.md#one-judging-pass-for-card-and-recent-history-2026-12-02).
+> The measurements below are kept as history.
+
 Status and plan for freeing the API's pinned publisher core. Read with
 [background publishing](background-publishing.md) (its "Production CPU pass" section) and
 [incremental history](incremental-history.md).

@@ -24,7 +24,7 @@ restarts. Without those opt-in options, the cold-start behavior below is unchang
 3. builds **at most one** due channel, then loops while work remains; idle, it waits
    ≤1 s or until woken.
 
-A channel's card (`Diagnostics.card`: 640-row snapshot, recent view, `player()`) and its
+A channel's card (`Diagnostics.card`: card-window snapshot judged by the recent replay, recent view, `player()`) and its
 tracked-EXP packet (`rolling_history`, checkpoint resumed) are built **in one read
 transaction at one clock** and published together as one immutable entry:
 `key` (head revision), `built_at`, `card`, `extras` (chart history, lifecycle) and
