@@ -44,14 +44,14 @@ JOBS = {'Alpha': 'Cleric', 'Beta': 'Hunter', 'Gamma': 'Bandit', 'Delta': 'Page',
         'Sigma': 'Spearman', 'Theta': 'Assassin', 'Iota': 'Fighter', 'Kappa': 'Magician', 'Lambda': 'Swordsman', 'Omega': 'Wizard (Ice,Lightning)',
         'Ember': 'Archer', 'Frost': 'Rogue', 'Sprout': 'Beginner', 'Quiet': 'Cleric'}
 CROWD_LIVE = 9  # Live streams among the crowd; the rest ended between an hour and a few days ago.
-CROWD_FIRST = ('Sunny', 'Misty', 'Rusty', 'Lucky', 'Frosty', 'Mossy', 'Dusty', 'Snowy', 'Stormy', 'Cozy', 'Witty', 'Brave', 'Shy', 'Sly')
+CROWD_FIRST = ('Sunny', 'Misty', 'Rusty', 'Lucky', 'Frosty', 'Mossy', 'Dusty', 'Snowy', 'Glimmer', 'Sparkly', 'Witty', 'Brave', 'Shy', 'Sly')
 CROWD_LAST = ('Fox', 'Owl', 'Bean', 'Snail', 'Mush', 'Pig', 'Boar', 'Slime', 'Stump', 'Wolf', 'Drake', 'Moth')
 
 
 def crowd(count):
     """Deterministic fictional streamers that fill the homepage like production: [(channel, ago_minutes, [(name, level, bp)])].
     The last character is the current one; earlier ones are alts. ago 0 means live."""
-    # 168 distinct 5-11 letter names; 7 is coprime to 12, so (j % 14, (j + 5 * (j // 14)) % 12) never repeats.
+    # 168 distinct 5-12 letter names (the longest, like GlimmerSnail, show long-name fitting); 7 is coprime to 12, so (j % 14, (j + 5 * (j // 14)) % 12) never repeats.
     names = (CROWD_FIRST[j % 14] + CROWD_LAST[(j + 5 * (j // 14)) % 12] for j in range(len(CROWD_FIRST) * len(CROWD_LAST)))
     streams = []
     for i in range(count):

@@ -478,7 +478,7 @@ function entry({player:p,value,rank},search='') {
   const badge=node('span','rank',rank??'—');badge.dataset.medal=rank!=null && rank<=3?rank:'';badge.setAttribute('aria-label',rank==null?'Not ranked yet':`Rank ${rank}`);
   const level=levelPill(levelText(p),statusText(p)==='Online',statusText(p));level.title=levelTitle(p);
   const profile=`/stream/${p.channel}`,content=rowContent(row,profile,!!p.previous_usernames?.length);
-  const identity=node('div','identity'),name=node(content===row?'a':'span','character',p.character?.label ?? 'Character not selected');
+  const identity=node('div','identity'),name=fitName(node(content===row?'a':'span','character',p.character?.label ?? 'Character not selected'),p.character?.label ?? '');
   if(content===row)name.href=profile;name.title=name.textContent;
   const found=altMatch(p,search);  // The alt the search found takes the channel's line, so every row keeps one height.
   identity.append(nameLine(name,p.character?.job,content===row),found?altsNote(p,found,content===row):sourceLink(p,profile));
@@ -519,6 +519,20 @@ function touchRow(row) {
   clearTimeout(touchTimer);for(const live of el('entries').children)delete live.dataset.touched;
   touchedRow=row?rowKey(row):null;if(row)row.dataset.touched='';
 }
+// Long names shrink to fit their column (down to 15px, in CSS) instead of being cut off. --fit is 22 / the name's width at
+// 22px, measured from the font once per name without laying out the page; CSS fits it to any column width, so a refresh
+// or a resize costs nothing.
+const NAME_FONT='600 22px Fredoka, Nunito, "Trebuchet MS", system-ui, sans-serif',nameFits=new Map();let nameContext=null;
+function fitName(n,label) {
+  if(!nameFits.has(label)){
+    if(!document.fonts?.check?.(NAME_FONT))return n;  // Until the display font arrives (the list re-renders then), long names keep the ellipsis.
+    nameContext??=document.createElement('canvas').getContext('2d');nameContext.font=NAME_FONT;nameContext.letterSpacing='-0.2px';
+    nameFits.set(label,(22/nameContext.measureText(label).width).toFixed(4));
+  }
+  n.style.setProperty('--fit',nameFits.get(label));return n;
+}
+document.fonts?.load?.(NAME_FONT).then(()=>{if(view==='board' && data)renderBoard();},()=>{});
+
 function renderBoard() {
   const characters=shownMode==='characters';
   const key=JSON.stringify([shownMode,el('character-filter').value.trim().toLowerCase(),presence,jobFilter]);
@@ -564,7 +578,7 @@ function renderCharacters() {
     const badge=node('span','rank',r.rank);badge.dataset.medal=order==='level' && r.rank<=3?r.rank:'';badge.setAttribute('aria-label',`Rank ${r.rank}`);
     const level=levelPill(r.level ?? '—',!!r.online,r.online?'Online':r.current?'Offline':'Not currently tracked');
     const profile=`/stream/${encodeURIComponent(r.channel)}${r.current?'':`?character=${r.id}`}`,content=rowContent(row,profile,!!r.previous_usernames?.length);
-    const identity=node('div','identity'),link=node(content===row?'a':'span','character',r.label);
+    const identity=node('div','identity'),link=fitName(node(content===row?'a':'span','character',r.label),r.label);
     if(content===row)link.href=profile;  // The plain profile shows the current character.
     identity.append(nameLine(link,r.job,content===row),sourceLink({...r,source_kind:r.source_kind ?? 'twitch'},profile));
     // The refresher's saved summary: undefined until it is built, null reading if nothing was ever read.
