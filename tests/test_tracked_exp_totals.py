@@ -9,7 +9,8 @@ import pytest
 
 from exp_tracker.history.diagnostics import Diagnostics
 from exp_tracker.evidence.exp_requirements import requirement
-from exp_tracker.history.pace_intervals import collect,collect_observed,exp_interval,tracked_window
+from exp_tracker.history.pace_intervals import collect,collect_observed
+from tests.strict_intervals import exp_interval,tracked_window
 from exp_tracker.history.product import reading,fraction,player,tracked_statistics
 from exp_tracker.storage.store import Store
 from tests.test_product import tracking,NOW

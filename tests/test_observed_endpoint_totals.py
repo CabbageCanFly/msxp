@@ -6,7 +6,8 @@ import json
 
 import pytest
 
-from exp_tracker.history.pace_intervals import collect,collect_observed,exp_interval,tracked_window
+from exp_tracker.history.pace_intervals import collect,collect_observed
+from tests.strict_intervals import exp_interval,tracked_window
 from exp_tracker.history.product import reading,recent_windows,player,tracked_statistics,fraction,history
 from exp_tracker.api.publisher import board as listed
 from tests.test_endpoint_pace import point,missing,snapshot,NOW

@@ -23,7 +23,6 @@ def card_rows(interval):
     """Captures in the card's window at this capture interval, at most PRODUCT_ROWS."""
     if type(interval) not in (int,float) or not interval>0:return PRODUCT_ROWS
     return max(1,min(PRODUCT_ROWS,-(-CARD_SECONDS//interval)))
-PACE_MIN_SECONDS=5
 PACE_TREND_SECONDS=300
 PACE_HISTORY_SECONDS=1800
 OBSERVED_MAX_GAP_SECONDS=60

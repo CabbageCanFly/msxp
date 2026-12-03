@@ -7,7 +7,8 @@ import pytest
 
 from exp_tracker.ocr.diagnostic_geometry import overlapping_hud_gap
 from exp_tracker.evidence.exp_requirements import requirement
-from exp_tracker.history.pace_intervals import collect,exp_interval
+from exp_tracker.history.pace_intervals import collect
+from tests.strict_intervals import exp_interval
 from exp_tracker.history.product import reading,player,tracked_statistics
 from exp_tracker.ocr.exp_grammar import interpret_exp
 from exp_tracker.evidence.diagnostic_log import observation
