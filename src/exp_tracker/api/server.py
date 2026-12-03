@@ -61,6 +61,7 @@ CACHED_ASSETS = {'/static/steely.png', '/static/sleepywood.webp', '/static/sleep
                  '/static/kerning.webp', '/static/kerning-sky.webp', '/static/forgotten-hollow.webp',
                  '/static/fonts/fredoka-latin.woff2', '/static/fonts/nunito-latin.woff2'} | MOB_ASSETS | JOB_ASSETS
 CHANNEL = re.compile(r"[A-Za-z0-9_]{1,25}")
+REVISION = re.compile(r"[0-9a-f]{16}")  # publisher.revision()
 # Exact browser origins allowed to read responses cross-origin (a separately hosted frontend).
 # https only; plain http only for a local development origin. Never a wildcard.
 LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
@@ -143,10 +144,12 @@ class Handler(BaseHTTPRequestHandler):
                     # Requests only present published state; inline servers settle it first.
                     publisher=self.server.publisher
                     if not publisher.background:publisher.settle()
-                    mode=parse_qs(urlsplit(self.path).query).get('mode', ['streamers'])
+                    query=parse_qs(urlsplit(self.path).query);mode=query.get('mode', ['streamers'])
                     if mode not in (['streamers'], ['characters']):
                         self.reply(400,{'error':'invalid_mode'});return
-                    self.reply(200,publisher.characters() if mode==['characters'] else publisher.homepage())
+                    # since names the list version this page holds; anything unrecognised gets the full list.
+                    since=query.get('since',[''])[0]
+                    self.reply(200,publisher.characters() if mode==['characters'] else publisher.homepage(since if REVISION.fullmatch(since) else None))
                 else:
                     channel=(product_api or product_history or product_daily or product_page)[2 if product_page else 1].lower()
                     if not CHANNEL.fullmatch(channel):self.reply(400,{'error':'invalid_channel'});return

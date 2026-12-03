@@ -1044,6 +1044,13 @@ function drawPercentageHistory() {
 // Rows change about once per capture (~40 s each), so the list refreshes every 4 s, and every 30 s while
 // its tab is hidden (returning refreshes at once). Profiles and OBS overlays keep 2 s; their polls are small.
 function pollDelay() { return view!=='board'?2000:document.hidden?30000:4000; }
+// Rows a Streamers poll left out are as this page holds them apart from their ages, which move on with the clock.
+function aged(value,seconds) {
+  if(Array.isArray(value))value.forEach(v=>aged(v,seconds));
+  else if(value && typeof value==='object')for(const [k,v] of Object.entries(value))
+    if(k.endsWith('age_seconds') && typeof v==='number')value[k]=v+seconds;else aged(v,seconds);
+  return value;
+}
 async function poll() {
   if(activeController)return;
   clearTimeout(pollTimer);
@@ -1057,6 +1064,8 @@ async function poll() {
     const query=new URLSearchParams(held?{history:data.history_revision,tracked:data.tracked_revision}:{});
     if(requestedView)query.set('character',requestedView);
     if(view==='board' && requestedMode==='characters')query.set('mode','characters');
+    // The list version this page holds: the server then sends only the rows that changed (~4 of 144).
+    else if(view==='board' && data?.players_revision && Array.isArray(data.players))query.set('since',data.players_revision);
     const response=await fetch(String(query)?`${endpoint}?${query}`:endpoint,{cache:'no-store',signal:controller.signal});
     const body=await response.json().catch(()=>({}));
     if(!unchanged())return;  // The visitor chose another character or homepage mode meanwhile.
@@ -1083,6 +1092,13 @@ async function poll() {
     // An omitted section is the same revision this page holds; anything else arrives in full.
     if(held && body.history===undefined && body.history_revision===data.history_revision)body.history=data.history;
     if(held && body.tracked_history===undefined && body.tracked_revision===data.tracked_revision)body.tracked_history=data.tracked_history;
+    if(body.since){
+      const fresh=new Map(body.players.map(p=>[p.channel,p])),held=new Map(data.players.map(p=>[p.channel,p]));
+      const elapsed=(requested-receivedAt)/1000,order=body.channels ?? data.players.map(p=>p.channel);
+      // Cannot happen (the server names a version only it and this page hold); the next poll asks for everything.
+      if(body.since!==data.players_revision || order.some(c=>!fresh.has(c) && !held.has(c))){data.players_revision=null;throw new Error();}
+      body.players=order.map(c=>fresh.get(c) ?? aged(held.get(c),elapsed));
+    }
     data=body;receivedAt=requested;failed=false;
     const swap=view==='board' && shownMode!==requestedMode;shownMode=requestedMode;
     if(view==='player' && Array.isArray(data.roster))roster=data.roster;

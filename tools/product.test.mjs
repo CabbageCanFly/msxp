@@ -57,6 +57,27 @@ test('profile chart opens on 1 min bars while EXP is being read, else on 24h, an
   p.render(player({reading:{...player().reading,timestamp:'2025-12-30T00:00:00Z'}}));assert.equal(p.run('bucketSeconds'),300);
 });
 
+test('Streamers polls name the list version held, keep rows left out with their ages advanced, and take the new order',async()=>{
+  const row=(channel,age,changes={})=>player({channel,age_seconds:age,responsive_pace:{age_seconds:age,active:false},...changes});
+  const urls=[],replies=[
+    {players:[row('alpha',10),row('beta',20)],served_at:'2026-01-01T00:00:00Z',players_revision:'aaaaaaaaaaaaaaaa'},
+    {players:[row('beta',1,{stale:true})],since:'aaaaaaaaaaaaaaaa',channels:['beta','alpha'],served_at:'2026-01-01T00:00:04Z',players_revision:'bbbbbbbbbbbbbbbb'},
+    {players:[],since:'0000000000000000',served_at:'2026-01-01T00:00:08Z',players_revision:'cccccccccccccccc'},
+  ];
+  const b=page('board',async url=>{urls.push(String(url));return {ok:true,status:200,json:async()=>replies.shift()};});
+  await new Promise(setImmediate);
+  assert.ok(!urls[0].includes('since='));
+  b.context.performance.now=()=>4000;await b.run('poll()');
+  assert.match(urls[1],/since=aaaaaaaaaaaaaaaa/);
+  const players=b.run('data.players');
+  assert.deepEqual(players.map(p=>p.channel),['beta','alpha']);
+  assert.equal(players[0].stale,true);assert.equal(players[0].age_seconds,1);  // Sent: taken as is.
+  assert.equal(players[1].age_seconds,14);assert.equal(players[1].responsive_pace.age_seconds,14);  // Kept: 4 s older.
+  // A reply for a version this page doesn't hold is never merged; the next poll asks for the full list.
+  b.context.performance.now=()=>8000;await b.run('poll()');
+  assert.equal(b.run('data.players_revision'),null);assert.equal(b.run('data.players.length'),2);
+});
+
 test('profile broadcast uptime ticks through status refresh expiry until the stream is offline',()=>{
   const p=page('player'),now='2026-01-01T12:00:00Z';
   const live={status:'live',started_at:'2026-01-01T09:47:00Z',valid_until:'2026-01-01T12:02:00Z'};

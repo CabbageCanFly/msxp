@@ -710,3 +710,46 @@ def test_publisher_keeps_its_reader_until_the_file_changes_or_an_error(tracking,
         assert p.reader is None  # Dropped after an error; the next step opens a fresh one.
         p.step();assert p.reader is not None and p.reader[0] is not third
     assert server.publisher.reader is None  # Closed with the server (inline mode).
+
+
+def test_streamers_poll_since_a_version_gets_only_rows_that_changed_beyond_their_ages(tracking,clock):
+    path,store,d=tracking
+    store.add_channel('beta');char=store.add_character('beta','Second');store.select_character('beta',char);store.start_session('beta',at=NOW)
+    for run,login in (('one','alpha'),('two','beta')):
+        d.begin(run,login,config(run,interval=20))
+        for i in range(1,5):save(d,run,i,i*20,3300+i*5,source=dict(kind='twitch',channel=login))
+    clock.at=NOW+timedelta(seconds=80)
+    with server_module.create_server(path,port=0,public_only=True) as server:
+        p=server.publisher;p.settle()
+        p.statuses={c:dict(status='offline',checked_at=clock.at.isoformat(),valid_until=(clock.at+timedelta(minutes=2)).isoformat()) for c in ('alpha','beta')}
+        first=json.loads(p.homepage());held={r['channel']:r for r in first['players']}
+        assert set(held)=={'alpha','beta'} and 'since' not in first
+        # Ten seconds and a fresh Twitch check later only ages and status times moved: no rows, same order.
+        clock.at+=timedelta(seconds=10)
+        p.statuses={c:dict(s,checked_at=clock.at.isoformat(),valid_until=(clock.at+timedelta(minutes=2)).isoformat()) for c,s in p.statuses.items()}
+        quiet=json.loads(p.homepage(first['players_revision']))
+        assert quiet['players']==[] and quiet['since']==first['players_revision'] and 'channels' not in quiet
+        assert json.loads(p.homepage())['players'][0]['age_seconds']>held[first['players'][0]['channel']]['age_seconds']
+        # beta goes live: only its row, exactly as the full list now has it.
+        clock.at+=timedelta(seconds=2);p.statuses['beta']=dict(p.statuses['beta'],status='live',started_at=clock.at.isoformat())
+        live=json.loads(p.homepage(quiet['players_revision']));full=json.loads(p.homepage())
+        assert [r['channel'] for r in live['players']]==['beta']
+        assert live['players'][0]==next(r for r in full['players'] if r['channel']=='beta')
+        assert live['players_revision']==full['players_revision']!=quiet['players_revision']
+        # A streamer leaving the list changes the order; an unknown or evicted version gets everything.
+        clock.at+=timedelta(seconds=2)
+        with p.lock:p.directory_logins.discard('beta')
+        p.generation+=1
+        gone=json.loads(p.homepage(live['players_revision']))
+        assert gone['players']==[] and gone['channels']==['alpha']
+        # A streamer joining arrives whole with the new order: open pages need no reload.
+        clock.at+=timedelta(seconds=2)
+        with p.lock:p.directory_logins.add('beta')
+        p.generation+=1
+        back=json.loads(p.homepage(gone['players_revision']))
+        assert [r['channel'] for r in back['players']]==['beta'] and back['channels']==['alpha','beta']
+        assert len(json.loads(p.homepage('0'*16))['players'])==2 and 'since' not in json.loads(p.homepage('0'*16))
+        for i in range(publisher_module.BOARD_SNAPSHOTS):
+            p.board_snapshots[f'{i:016x}']=((),{})
+        clock.at+=timedelta(seconds=2)  # The next build keeps only the newest BOARD_SNAPSHOTS.
+        assert 'since' not in json.loads(p.homepage(first['players_revision']))

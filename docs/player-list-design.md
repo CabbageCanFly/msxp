@@ -64,6 +64,22 @@ site were offline (last updated 8 h to 2 d earlier).
    800 px (`MOOSEMUNCHER` needs 14 px there). So a refresh or a resize runs no code and the row height never changes.
    A measure-on-render version worked (2-4 ms per refresh for 144 rows) but was dropped for this.
 
+6. **Polls send only the rows that changed.** Every reply carries `players_revision`; the next poll
+   names it as `?since=`, and the server answers with the rows that differ from that version, plus
+   `channels` (the order) when a streamer joined, left or moved. "Differ" means anything except the
+   ages (`*age_seconds`, which the page already advances by the time since its last reply) and the
+   Twitch status times `checked_at`/`valid_until`, which no page reads. So a streamer going live,
+   a new reading, the 24 h bars, 24 h EXP, a pace window ageing out, a job or a new or hidden
+   streamer is sent in the next poll, as before; only unchanged rows stay home. The server builds and
+   fingerprints the list once per presentation (~10 ms for 144 rows), whoever asks, and remembers the
+   last 120 versions (about 2 minutes); an older or unknown version, an API restart, or a page that
+   doesn't send `since` gets the full list. Old pages and the old API work with either side.
+   Measured on production (2026-12-03, 45 polls 4 s apart): 4.4 of 144 rows changed per poll
+   (3.8 live, 0.6 not live, through `day_buckets` and `tracked_windows`): 3.5 KB instead of
+   62.5 KB gzipped per poll. The day before, Streamers polls were 350 MB of the API's 0.63 GB.
+   Paging or sorting on the server was rejected: more work per request, slower search and sort,
+   and rows jumping between pages.
+
 ## Trying it
 
 `msxp demo` now adds 80 fictional streamers (`crowd_*`, 9 live, ~130 characters with alts) so
@@ -74,7 +90,6 @@ demo; `--crowd N` takes 0-100. The crowd has no daily history and does not updat
 
 ## Not measured / follow-ups
 
-- Paging renders at most ~50 rows, but the client still downloads the full list every 4 s.
-  Server-side paging would cut the 64 KB gzip poll, at the cost of client-side search and job
-  counts; worth measuring before doing.
+- Not yet measured on production after the change: the share of polls that fall back to the full
+  list, and the presentation time on the VPS (the publisher's `present_seconds` stat).
 - No usage data yet on whether visitors use `/`, alts search or "Show more".
