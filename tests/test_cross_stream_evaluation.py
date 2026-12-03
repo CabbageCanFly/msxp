@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from PIL import Image
 import pytest
 
-from exp_tracker.models import Region
+from exp_tracker.ocr.models import Region
 
 
 @pytest.fixture

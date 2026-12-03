@@ -8,11 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.exp_requirements import community_table
-from exp_tracker.store import Store
-from exp_tracker.video import Source
-from exp_tracker import twitch_auth
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.evidence.exp_requirements import community_table
+from exp_tracker.storage.store import Store
+from exp_tracker.runtime.video import Source
+from exp_tracker.twitch import twitch_auth
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def multi(tmp_path,monkeypatch):
     monkeypatch.setattr(twitch_auth,'AppTokens',lambda **kwargs:tokens(
         **{**kwargs,'environ':{},'env_file':tmp_path/'no-twitch.env'}))
     monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    module=importlib.import_module('exp_tracker.coordinator')
+    module=importlib.import_module('exp_tracker.runtime.coordinator')
     monkeypatch.setattr(module.capture,'ROOT',tmp_path)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(module,'configure_tesseract',lambda:None)
@@ -122,7 +122,7 @@ def test_capture_failures_do_not_starve_other_lane_and_no_overlap(multi,monkeypa
 
 def test_due_time_skips_backlog_and_never_replays_old_frames(multi):
     module,_,_,_,_=multi
-    original=importlib.import_module('exp_tracker.coordinator').schedule
+    original=importlib.import_module('exp_tracker.runtime.coordinator').schedule
     # Fixture scheduler wraps the original with a virtual clock.
     lanes=[dict(channel=c,args=SimpleNamespace(count=2,interval=15,start=100),source=Source('file','unused')) for c in ('alpha','beta')]
     seeks=[]
@@ -222,7 +222,7 @@ def test_live_check_needs_no_separate_flag_and_does_not_connect_or_write(multi,m
 
 
 def test_coordinator_never_prunes_but_owns_its_logs_for_the_separate_worker(multi,monkeypatch):
-    from exp_tracker import retention
+    from exp_tracker.storage import retention
     module,path,_,calls,_=multi
     monkeypatch.setattr(retention,'prune',lambda *a,**k:pytest.fail('capture must not run retention inline'))
     assert main(multi,'--continuous','--retention-24h','--max-attempts','2')==1  # Refused before any capture.

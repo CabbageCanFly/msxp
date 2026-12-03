@@ -51,7 +51,7 @@ The value above is a dummy example. Keep the file private. No extra path or capt
 flag is needed. Run this offline check; it prints only whether a token is present:
 
 ```powershell
-.\.venv\Scripts\python -c "from exp_tracker.streamlink_playback import playback_token; print('Playback token configured:', bool(playback_token()))"
+.\.venv\Scripts\python -c "from exp_tracker.twitch.streamlink_playback import playback_token; print('Playback token configured:', bool(playback_token()))"
 ```
 
 Then run your normal authorized capture command in that terminal. Stop the existing
@@ -65,7 +65,7 @@ command writes at most 20 seconds of playback into ignored private storage. Pick
 currently live channel selected for tracking. It does not start a coordinator:
 
 ```powershell
-New-Item -ItemType Directory -Force private/streamlink | Out-Null; .\.venv\Scripts\python -m exp_tracker.streamlink_playback --no-config --no-plugin-cache --no-plugin-sideloading --webbrowser false --loglevel error --http-timeout 10 --stream-timeout 15 --stream-segment-timeout 10 --stream-segment-attempts 2 --stream-segment-threads 1 --stream-segmented-duration 20 --output private/streamlink/turbo-trial.ts https://www.twitch.tv/streamer_g worst
+New-Item -ItemType Directory -Force private/streamlink | Out-Null; .\.venv\Scripts\python -m exp_tracker.twitch.streamlink_playback --no-config --no-plugin-cache --no-plugin-sideloading --webbrowser false --loglevel error --http-timeout 10 --stream-timeout 15 --stream-segment-timeout 10 --stream-segment-attempts 2 --stream-segment-threads 1 --stream-segmented-duration 20 --output private/streamlink/turbo-trial.ts https://www.twitch.tv/streamer_g worst
 ```
 
 Do not add `--force`; use a new output filename for another trial. If it stalls,
@@ -96,7 +96,7 @@ From `/opt/msxp/app`, this read-only check verifies presence without printing it
 opening a connection (the service's startup preflight also validates token syntax):
 
 ```bash
-sudo -u msxp env PYTHONPATH=src .venv/bin/python -c "from exp_tracker.twitch_auth import credentials; print('Playback token configured:', bool(credentials('/etc/msxp/msxp.env', keys=('TWITCH_PLAYBACK_TOKEN',))['TWITCH_PLAYBACK_TOKEN']))"
+sudo -u msxp env PYTHONPATH=src .venv/bin/python -c "from exp_tracker.twitch.twitch_auth import credentials; print('Playback token configured:', bool(credentials('/etc/msxp/msxp.env', keys=('TWITCH_PLAYBACK_TOKEN',))['TWITCH_PLAYBACK_TOKEN']))"
 ```
 
 At a planned restart, run `sudo systemctl restart msxp-tracker`, then follow

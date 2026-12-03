@@ -5,9 +5,9 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from exp_tracker import coordinator as multi_alpha
-from exp_tracker import streamer_roster as roster
-from exp_tracker.store import Store
+from exp_tracker.runtime import coordinator as multi_alpha
+from exp_tracker.storage import streamer_roster as roster
+from exp_tracker.storage.store import Store
 
 
 def main(argv=None):

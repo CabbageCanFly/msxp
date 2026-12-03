@@ -3,11 +3,11 @@ from datetime import timedelta
 
 import pytest
 
-from exp_tracker import rolling_history
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.product import player
-from exp_tracker.retention import prune,checkpoint
-from exp_tracker.store import Store
+from exp_tracker.history import rolling_history
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.history.product import player
+from exp_tracker.storage.retention import prune,checkpoint
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking,NOW
 from tests.test_diagnostic_history import config
 from tests.test_tracked_exp_totals import save
@@ -17,7 +17,7 @@ def test_checkpoint_serialization_keeps_primitive_subclasses_and_typed_container
     from collections import deque
     from datetime import datetime
     from fractions import Fraction
-    from exp_tracker.retention import dumps,loads,pack
+    from exp_tracker.storage.retention import dumps,loads,pack
     class Number(int):pass
     class Text(str):pass
     value=dict(primitives=[None,True,False,0,123,-2,1.5,'text',Number(7),Text('subclass')],
@@ -77,7 +77,7 @@ def test_retention_parity_rotation_levelup_restart_and_inactivity(tracking):
 
 
 def test_checkpoint_is_atomic_on_failure(tracking,monkeypatch):
-    from exp_tracker import retention
+    from exp_tracker.storage import retention
     _,store,d=tracking;now=chain(d)
     before=store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts').fetchone()[0]
     apply=retention._apply
@@ -97,7 +97,7 @@ def test_checkpoint_is_atomic_on_failure(tracking,monkeypatch):
 
 def test_corrections_and_invalidation_audit_survive_expiry(tracking):
     from tests.test_invalidations import apply,single
-    from exp_tracker.invalidations import Invalidations
+    from exp_tracker.evidence.invalidations import Invalidations
     _,store,d=tracking;now=chain(d)
     old=store.correct_manual('alpha','old',1,level=64,current_exp=1000,
         effective_at=NOW+timedelta(seconds=300),kind='point',target_kind='diagnostic',target_event_id='chain0:2')
@@ -149,7 +149,7 @@ def test_active_runs_are_not_pruned(tracking):
 def test_artifact_cleanup_is_owned_bounded_and_preserves_active_and_unknown_files(tracking,tmp_path):
     import os
     import json
-    from exp_tracker.retention_files import own,cleanup,register,OperatorLog
+    from exp_tracker.storage.retention_files import own,cleanup,register,OperatorLog
     path,store,d=tracking
     root=tmp_path/'logs';directory=root/'process';directory.mkdir(parents=True)
     own(directory,path)
@@ -176,8 +176,8 @@ def test_artifact_cleanup_is_owned_bounded_and_preserves_active_and_unknown_file
 
 def test_dry_run_cli_refuses_schema_seven_without_migrating(tmp_path,capsys):
     import sqlite3
-    from exp_tracker import schema
-    from exp_tracker.retention import main
+    from exp_tracker.storage import schema
+    from exp_tracker.storage.retention import main
     path=tmp_path/'old.sqlite3'
     with sqlite3.connect(path) as db:
         for statement in (*schema.STATEMENTS,*schema.MIGRATION_2,*schema.MIGRATION_3,*schema.MIGRATION_4,
@@ -299,7 +299,7 @@ def test_new_reading_does_not_revive_an_expired_transition_hint(tracking):
 
 def test_mixed_expired_batch_disables_whole_restore_and_keeps_individual_restore(tracking):
     from tests.test_invalidations import apply,single
-    from exp_tracker.invalidations import Invalidations
+    from exp_tracker.evidence.invalidations import Invalidations
     _,store,d=tracking
     save(d,'run',1,0,3300);save(d,'run',2,20,3305)
     d.append('run',dict(type='summary',trusted=False,attempts=2,interrupted=False))

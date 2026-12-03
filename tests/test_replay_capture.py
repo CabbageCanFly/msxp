@@ -3,7 +3,7 @@ import json
 from PIL import Image
 import pytest
 
-from exp_tracker.models import Recognition
+from exp_tracker.ocr.models import Recognition
 from tools import replay_capture_crops as replay
 
 

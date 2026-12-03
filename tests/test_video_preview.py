@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from exp_tracker.store import Store
+from exp_tracker.storage.store import Store
 from tools import product_updates_fixture as preview
 
 
@@ -30,8 +30,8 @@ def log(tmp_path, monkeypatch):
 
 
 def test_forward_prefixes_keep_future_evidence_out_of_database(log, monkeypatch):
-    import exp_tracker.diagnostics as diagnostics
-    import exp_tracker.server as server
+    import exp_tracker.history.diagnostics as diagnostics
+    import exp_tracker.api.server as server
     before = (server.datetime, diagnostics.datetime)
     database = Path('private/preview.sqlite3')
     class HTTP:

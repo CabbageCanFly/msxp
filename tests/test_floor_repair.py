@@ -8,13 +8,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from exp_tracker import floor_repair as repair
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.manual_admin import main
-from exp_tracker.product import player
-from exp_tracker.retention import prune
-from exp_tracker.store import Store, utc
-from exp_tracker.writer_lock import writer_lease
+from exp_tracker.identity import floor_repair as repair
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.manual_admin import main
+from exp_tracker.history.product import player
+from exp_tracker.storage.retention import prune
+from exp_tracker.storage.store import Store, utc
+from exp_tracker.storage.writer_lock import writer_lease
 from tests.test_autonomous_characters import AT, auto, config, record, sequence, named_low_exp_record  # noqa: F401
 
 SINCE = AT + timedelta(seconds=45)

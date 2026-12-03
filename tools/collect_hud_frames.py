@@ -14,7 +14,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 
-from exp_tracker.video import CaptureError, MAX_PIXELS, MAX_PNG_BYTES, Source, VideoSession
+from exp_tracker.runtime.video import CaptureError, MAX_PIXELS, MAX_PNG_BYTES, Source, VideoSession
 
 MAX_ATTEMPTS = 10
 MAX_SECONDS = 60

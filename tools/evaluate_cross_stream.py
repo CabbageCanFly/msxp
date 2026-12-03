@@ -139,11 +139,11 @@ def provisional_metrics(result, expected, levels):
 
 
 def evaluate(args):
-    from exp_tracker.hud_locator import locate, level_reading
+    from exp_tracker.ocr.hud_locator import locate, level_reading
     from exp_digits import load_bank, recognize, bank_source
     import grayscale_digits
     from level_digits import load_profile, read_level
-    from exp_tracker.metrics import ResourceMonitor
+    from exp_tracker.runtime.metrics import ResourceMonitor
     os.environ.setdefault('OMP_THREAD_LIMIT', '1')
     directory = args.manifest.parent
     data = json.loads(args.manifest.read_text(encoding='utf-8'))

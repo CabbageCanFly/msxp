@@ -5,9 +5,9 @@ import sqlite3
 
 import pytest
 
-from exp_tracker.publication_cache import PublicationCache,encoded,decoded
-from exp_tracker.server import create_server
-from exp_tracker.store import Store
+from exp_tracker.api.publication_cache import PublicationCache,encoded,decoded
+from exp_tracker.api.server import create_server
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking,NOW
 from tests.test_publisher import clock,published,reference
 from tests.test_tracked_exp_totals import save
@@ -48,7 +48,7 @@ def test_restart_restores_dated_publication_and_exact_typed_checkpoints(tracking
 
 @pytest.mark.parametrize('change',('code','payload','owner','correction','invalidation','retention','clock','corrupt'))
 def test_restart_withholds_invalid_or_incompatible_cached_results(tracking,clock,tmp_path,monkeypatch,change):
-    from exp_tracker import publication_cache
+    from exp_tracker.api import publication_cache
     path,store,d=tracking;prepare(d);clock.at=NOW+timedelta(seconds=60);cache=tmp_path/'warm.sqlite3'
     with create_server(path,port=0,public_only=True,publication_cache=cache) as server:server.publisher.settle()
     if change=='code':monkeypatch.setattr(publication_cache,'code_revision',lambda:'new-policy')
@@ -62,7 +62,7 @@ def test_restart_withholds_invalid_or_incompatible_cached_results(tracking,clock
         store.correct_manual('alpha','manual',store.state('alpha')['selected_character_id'],level=64,current_exp=1000,
             effective_at=clock.at,reason='reviewed correction')
     elif change=='invalidation':
-        from exp_tracker.invalidations import Invalidations
+        from exp_tracker.evidence.invalidations import Invalidations
         service=Invalidations(store);cid=store.state('alpha')['selected_character_id']
         spec=dict(action='invalidate',kind='diagnostic',identity='run:1',timestamp=NOW.isoformat())
         preview=service.preview('alpha',cid,spec)
@@ -130,7 +130,7 @@ def test_corrupt_cache_database_falls_back_to_a_cold_api(tracking,clock,tmp_path
 
 
 def test_heartbeat_expiry_is_presented_even_without_another_history_build(tracking,clock,tmp_path):
-    from exp_tracker.publication_cache import identity
+    from exp_tracker.api.publication_cache import identity
     path,_,d=tracking;prepare(d);clock.at=NOW+timedelta(seconds=60)
     runtime=tmp_path/'runtime.json'
     runtime.write_text(json.dumps(dict(format=1,database=identity(path),written_at=clock.at.isoformat(),

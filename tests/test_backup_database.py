@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 from tools.backup_database import backup
-from exp_tracker.store import Store
+from exp_tracker.storage.store import Store
 
 
 def test_backup_includes_committed_wal_while_writer_stays_open(tmp_path,monkeypatch):

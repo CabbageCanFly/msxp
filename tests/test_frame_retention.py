@@ -1,10 +1,10 @@
 """Synthetic fingerprint history only; never opens production data."""
 from datetime import timedelta
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.pace_intervals import collect,FRAME_HISTORY_SECONDS
-from exp_tracker.retention import checkpoint,dumps,loads,prune
-from exp_tracker.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.history.pace_intervals import collect,FRAME_HISTORY_SECONDS
+from exp_tracker.storage.retention import checkpoint,dumps,loads,prune
+from exp_tracker.storage.store import Store
 from tests.test_endpoint_pace import missing
 from tests.test_product import tracking,NOW
 from tests.test_retention import chain,metrics
@@ -113,7 +113,7 @@ def test_multi_day_pruning_bounds_real_checkpoint_and_preserves_all_windows(trac
 
 
 def test_duplicate_conditional_frame_survives_rotation_pruning_and_restart(tracking,monkeypatch):
-    import exp_tracker.pace_intervals as intervals
+    import exp_tracker.history.pace_intervals as intervals
     path,store,d=tracking
     d.append('run',dict(type='summary',trusted=False,attempts=0,interrupted=True))
     duplicate=f'{580:064x}'

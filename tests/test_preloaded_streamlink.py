@@ -13,8 +13,8 @@ import threading
 
 import pytest
 
-from exp_tracker import preloaded_streamlink as preload
-from exp_tracker.video import CaptureError, Source, VideoSession
+from exp_tracker.twitch import preloaded_streamlink as preload
+from exp_tracker.runtime.video import CaptureError, Source, VideoSession
 
 
 @pytest.fixture
@@ -78,7 +78,7 @@ def test_raw_hls_bytes_and_concurrent_children_match_the_ordinary_cli(launcher):
 
 
 def test_authenticated_cli_uses_each_attempts_environment_without_leaking_it(launcher,monkeypatch):
-    probe=[sys.executable,'-m','exp_tracker.streamlink_playback','--no-config','--no-plugin-cache',
+    probe=[sys.executable,'-m','exp_tracker.twitch.streamlink_playback','--no-config','--no-plugin-cache',
         '--no-plugin-sideloading','--webbrowser','false','--loglevel','error',
         '--can-handle-url-no-redirect','https://www.twitch.tv/streamer_a']
     pids=[]
@@ -139,7 +139,7 @@ def test_non_linux_preload_is_refused(monkeypatch):
 def test_dead_forkserver_cannot_leave_a_playback_child_running(tmp_path):
     script=tmp_path/'failure.py'
     script.write_text('''import sys,subprocess,psutil
-from exp_tracker.preloaded_streamlink import PreloadedStreamlink
+from exp_tracker.twitch.preloaded_streamlink import PreloadedStreamlink
 if __name__=='__main__':
     launcher=PreloadedStreamlink()
     process=launcher([sys.executable,'-m','streamlink','--no-config','--no-plugin-cache',
@@ -231,8 +231,8 @@ def test_invalid_preload_environment_is_rejected(multi,monkeypatch):
 
 
 def test_empty_database_roster_preloads_for_future_streamers_without_writing(multi,monkeypatch):
-    from exp_tracker import streamer_roster
-    from exp_tracker.store import Store
+    from exp_tracker.storage import streamer_roster
+    from exp_tracker.storage.store import Store
     module,path,_,_,_=multi
     database=path.parent/'empty.sqlite3';streamer_roster.create(database)
     with Store(database,read_only=True) as store:before=streamer_roster.database_digest(store)

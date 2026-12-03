@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import full_reading,project
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.product import history,responsive_pace
+from exp_tracker.evidence.diagnostic_evidence import full_reading,project
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.history.product import history,responsive_pace
 from tests.test_exp_level_inference import pair,only,display,wrapped
 from tests.test_endpoint_pace import snapshot
 from tests.test_diagnostic_progress import NOW
@@ -118,8 +118,8 @@ def test_complete_recovery_can_confirm_loss_without_counting_the_boundary():
 
 
 def test_background_publisher_and_public_routes_include_unique_recovery(tracking,monkeypatch):
-    import exp_tracker.server as server_module
-    import exp_tracker.diagnostics as diagnostics_module
+    import exp_tracker.api.server as server_module
+    import exp_tracker.history.diagnostics as diagnostics_module
     from tests.test_exp_level_product import attempt
     from tests.test_publisher import wait_for,current
     from tests.test_server import request

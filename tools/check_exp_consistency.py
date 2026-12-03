@@ -13,7 +13,7 @@ from pathlib import Path
 from benchmark_rapidocr import interpret
 
 
-from exp_tracker.exp_consistency import MODES, assess
+from exp_tracker.evidence.exp_consistency import MODES, assess
 
 
 def evaluate(records, levels, requirements, engine, mode, scale=2):
@@ -49,8 +49,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.output.exists():
         parser.error('Refusing to overwrite an existing artifact; choose a new output path')
-    paths = [args.readings,args.levels,args.requirements,Path(__file__),Path(__file__).parents[1]/'src/exp_tracker/diagnostic_ocr.py',
-             Path(__file__).parents[1]/'src/exp_tracker/parsing.py']
+    paths = [args.readings,args.levels,args.requirements,Path(__file__),Path(__file__).parents[1]/'src/exp_tracker/ocr/diagnostic_ocr.py',
+             Path(__file__).parents[1]/'src/exp_tracker/ocr/parsing.py']
     hashes = {str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     table = json.loads(args.requirements.read_text(encoding='utf-8'))
     result = evaluate(json.loads(args.readings.read_text(encoding='utf-8'))['records'],

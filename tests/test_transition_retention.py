@@ -6,12 +6,12 @@ import sys
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import (TRANSITION_SAMPLES,_chain,_established,_wrap,
+from exp_tracker.evidence.diagnostic_evidence import (TRANSITION_SAMPLES,_chain,_established,_wrap,
     _transition_step,_reader_step,level_context,project)
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.product import player
-from exp_tracker.retention import checkpoint,dumps,loads,prune
-from exp_tracker.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.history.product import player
+from exp_tracker.storage.retention import checkpoint,dumps,loads,prune
+from exp_tracker.storage.store import Store
 from tests.test_product import NOW,tracking
 from tests.test_exp_level_inference import wrapped,only
 from tests.test_diagnostic_history import config

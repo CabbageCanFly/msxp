@@ -8,8 +8,8 @@ fixture, benchmark, evaluation and browser-test utilities. Production imports do
 
 | Previous invocation | Current invocation |
 | --- | --- |
-| `python tools/multi_alpha.py ...` | `python -m exp_tracker.coordinator ...` (normally `msxp tracker`) |
-| `python tools/shadow_capture.py ...` | `python -m exp_tracker.capture ...` (bounded capture evidence) |
+| `python tools/multi_alpha.py ...` | `python -m exp_tracker.runtime.coordinator ...` (normally `msxp tracker`) |
+| `python tools/shadow_capture.py ...` | `python -m exp_tracker.runtime.capture ...` (bounded capture evidence) |
 | `python tools/character_name_ocr.py ...` | `python tools/evaluate_character_names.py ...` |
 | `python tools/adaptive_hud.py ... --bank ...` | `python tools/evaluate_profile_hud.py ... --bank ...` |
 | `python tools/local_alpha.py ...` | `msxp setup`, add one streamer, then `msxp tracker` |
@@ -43,7 +43,7 @@ automatically; an older read-only open says to do that once. Production is alrea
 Do not deploy this source while leaving `ExecStart` or `ExecStartPre` pointing to deleted scripts.
 Before the next approved restart, update every installed tracker unit/drop-in using the checked-in
 `deploy/msxp-tracker.service`, roster override and capture-only override as applicable. Both start
-and preflight commands must use `.venv/bin/python -m exp_tracker.coordinator`. Preserve the current
+and preflight commands must use `.venv/bin/python -m exp_tracker.runtime.coordinator`. Preserve the current
 roster, environment files, worker count, cadence, ownership markers and split API/capture settings.
 The service's existing editable installation resolves the package from `/opt/msxp/app/src`; verify
 that import before restarting. Reload systemd only as part of the approved deployment procedure.

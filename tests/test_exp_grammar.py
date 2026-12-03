@@ -1,7 +1,7 @@
 
 import pytest
 
-from exp_tracker.exp_grammar import MAX_EDITS, propose_full_exp
+from exp_tracker.ocr.exp_grammar import MAX_EDITS, propose_full_exp
 
 
 @pytest.mark.parametrize('raw,expected,edits', [
@@ -48,7 +48,7 @@ def test_bounded_missing_inputs(raw):
 
 
 def test_grammar_proposals_do_not_change_the_strict_parser():
-    from exp_tracker.diagnostic_ocr import bracketed_pair, interpret
+    from exp_tracker.ocr.diagnostic_ocr import bracketed_pair, interpret
     assert not propose_full_exp('170 57%1')['proposals']
     for raw in ('485,273[32.40%]', '494.098[32.99%]', 'EXP: 123 (12.34%)',
                 '0[0.00%]', ' 4,059 [25.17%] ', '0[1.00%]', '123[100.00%]',
@@ -82,7 +82,7 @@ def test_syntax_does_not_verify_numeric_identity_or_clipping():
 
 
 def test_repaired_values_cannot_enter_strict_percentage_progress():
-    from exp_tracker.diagnostic_progress import percentage_point
+    from exp_tracker.evidence.diagnostic_progress import percentage_point
     raw = '485,273132.40%1'
     result = propose_full_exp(raw)
     assert result['proposals']

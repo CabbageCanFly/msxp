@@ -5,13 +5,13 @@ import json
 
 import pytest
 
-from exp_tracker.diagnostic_geometry import overlapping_hud_gap
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.pace_intervals import collect,exp_interval
-from exp_tracker.product import reading,player,tracked_statistics
-from exp_tracker.exp_grammar import interpret_exp
-from exp_tracker.diagnostic_log import observation
-from exp_tracker.publisher import board as listed
+from exp_tracker.ocr.diagnostic_geometry import overlapping_hud_gap
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.history.pace_intervals import collect,exp_interval
+from exp_tracker.history.product import reading,player,tracked_statistics
+from exp_tracker.ocr.exp_grammar import interpret_exp
+from exp_tracker.evidence.diagnostic_log import observation
+from exp_tracker.api.publisher import board as listed
 from tests.test_endpoint_pace import point,missing,snapshot
 from tests.test_exp_level_inference import display
 from tests.test_hud_dedup import candidates,SIZE
@@ -187,7 +187,7 @@ def saved_replay(store):
 
 
 def test_saved_streamer_a_boundary_and_recovered_gains_and_unchanged_source_records(tracking,monkeypatch):
-    import exp_tracker.server as server_module
+    import exp_tracker.api.server as server_module
     from tests.test_server import request
     path,store,_=tracking;d,now=saved_replay(store)
     raw=[r[0] for r in store.db.execute('select payload_json from diagnostic_attempts order by id')]

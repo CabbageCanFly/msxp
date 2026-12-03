@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from exp_tracker.glyphs import GlyphProfile, SYMBOLS, mask
+from exp_tracker.ocr.glyphs import GlyphProfile, SYMBOLS, mask
 
 
 def train(annotation: Path, output: Path):

@@ -11,7 +11,7 @@ import time
 from PIL import Image
 
 from benchmark_rapidocr import timing
-from exp_tracker.neural_level import VARIANTS, numeric_level, preprocess
+from exp_tracker.ocr.neural_level import VARIANTS, numeric_level, preprocess
 from review_ocr import dump_new, private
 
 

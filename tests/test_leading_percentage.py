@@ -7,15 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import project
-from exp_tracker.diagnostic_percentage import review
-from exp_tracker.diagnostic_progress import percentage_point
-from exp_tracker.product import reading,history
-from exp_tracker.exp_grammar import interpret_exp,propose_full_exp
-from exp_tracker.diagnostic_types import parse_percentage_only
-from exp_tracker.store import Store
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.retention import dumps,loads
+from exp_tracker.evidence.diagnostic_evidence import project
+from exp_tracker.evidence.diagnostic_percentage import review
+from exp_tracker.evidence.diagnostic_progress import percentage_point
+from exp_tracker.history.product import reading,history
+from exp_tracker.ocr.exp_grammar import interpret_exp,propose_full_exp
+from exp_tracker.ocr.diagnostic_types import parse_percentage_only
+from exp_tracker.storage.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.retention import dumps,loads
 from tests.test_diagnostic_progress import row,NOW
 from tests.test_numerical_windows import false_pair
 from private_data import recorded
@@ -152,7 +152,7 @@ def test_bracket_recovery_does_not_bypass_decrease_or_large_jump_quarantine(raw)
 
 
 def test_saved_interrupted_run_preserves_raw_evidence_and_causal_results():
-    from exp_tracker.diagnostic_log import observation
+    from exp_tracker.evidence.diagnostic_log import observation
     path=recorded('private/test-fixtures/runs/20261020T214039Z-1781b4bb/streamer_a/01f9f3a2328e42128e182408ffae84ff/capture.jsonl')
     if not path.exists():pytest.skip('Private saved source unavailable')
     digest=hashlib.sha256(path.read_bytes()).hexdigest()
@@ -207,7 +207,7 @@ def test_saved_run_public_availability_and_causal_prefixes(tmp_path):
 
 def test_remembered_points_reread_leading_bracket_rows_and_hand_out_copies():
     """percentage_review, set after the first check, changes leading-bracket points: they are never remembered."""
-    from exp_tracker.diagnostic_progress import remembered_points
+    from exp_tracker.evidence.diagnostic_progress import remembered_points
     leading=project([hypothesis(1,'155.64%1')])[0];ordinary=project([strict(2,'55.70')])[0]
     with remembered_points():
         before=percentage_point(leading)[0]
@@ -221,7 +221,7 @@ def test_remembered_points_reread_leading_bracket_rows_and_hand_out_copies():
 
 
 def test_remembered_readings_follow_a_later_review_and_hand_out_copies():
-    from exp_tracker.diagnostic_progress import remembered_points
+    from exp_tracker.evidence.diagnostic_progress import remembered_points
     value=project([strict(3,'55.70')])[0]
     fresh=reading(value)
     with remembered_points():
@@ -237,7 +237,7 @@ def test_remembered_readings_follow_a_later_review_and_hand_out_copies():
 
 @pytest.mark.parametrize('raw,pct',[('[43.25%】','43.25'),('[43.30%】','43.30')])
 def test_unicode_closer_preserves_digits_and_reaches_public_reading(raw,pct):
-    from exp_tracker.diagnostic_log import raw_text
+    from exp_tracker.evidence.diagnostic_log import raw_text
     assert raw_text(raw)==raw
     parsed=interpret_exp(raw)
     assert parsed['strict_percentage_only'] is None

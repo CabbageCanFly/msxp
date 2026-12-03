@@ -10,10 +10,10 @@ import subprocess
 from PIL import Image
 import pytest
 
-from exp_tracker.glyphs import GlyphProfile
-from exp_tracker.models import Region
-from exp_tracker.recognition import recognize
-from exp_tracker.store import Store
+from exp_tracker.ocr.glyphs import GlyphProfile
+from exp_tracker.ocr.models import Region
+from exp_tracker.ocr.recognition import recognize
+from exp_tracker.storage.store import Store
 from private_data import require_live_crops
 from tools.replay_capture_crops import read_records, recognize_saved, restore_frame
 

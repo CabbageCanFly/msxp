@@ -4,11 +4,11 @@ import json
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import full_reading,project
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.parsing import parse_exp
-from exp_tracker.product import history,responsive_pace
-from exp_tracker.exp_grammar import interpret_exp
+from exp_tracker.evidence.diagnostic_evidence import full_reading,project
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.ocr.parsing import parse_exp
+from exp_tracker.history.product import history,responsive_pace
+from exp_tracker.ocr.exp_grammar import interpret_exp
 from tests.test_endpoint_pace import point,snapshot
 from tests.test_exp_level_inference import display
 from tests.test_exp_level_product import attempt
@@ -142,8 +142,8 @@ def test_public_projection_and_rolling_history_resume_without_trusted_writes(tra
 
 def test_saved_streamer_a_first_new_level_and_two_punctuation_recoveries(tracking):
     from tests.test_cross_level_product import replay,SAVED
-    from exp_tracker.product import player
-    from exp_tracker.server import create_server
+    from exp_tracker.history.product import player
+    from exp_tracker.api.server import create_server
     from tests.test_server import request
     folder='20261019T080326Z-f4f3d659';rid='764dc5b622f54861bfb90a43168330c4'
     if not (SAVED/folder/'streamer_a'/rid/'capture.jsonl').is_file():pytest.skip('private CharA capture unavailable')

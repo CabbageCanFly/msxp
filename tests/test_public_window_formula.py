@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.product import recent_windows,player,tracked_statistics,reading,fraction
-from exp_tracker.publisher import board as listed
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.history.product import recent_windows,player,tracked_statistics,reading,fraction
+from exp_tracker.api.publisher import board as listed
 from tests.test_endpoint_pace import point,missing,snapshot,NOW
 from tests.test_observed_endpoint_totals import numeric
 from tests.test_product import tracking
@@ -29,7 +29,7 @@ def test_numeric_endpoints_ignore_acquisition_and_process_metadata(change):
 
 
 def percentage(index,seconds,bp,level=69,**change):
-    from exp_tracker.diagnostic_types import parse_percentage_only
+    from exp_tracker.ocr.diagnostic_types import parse_percentage_only
     r=point(index,seconds,0,f'{bp//100}.{bp%100:02}',level=level,**change)
     r.update(candidate=None,raw_text=f'[{bp//100}.{bp%100:02}%]',status='diagnostic_percentage_only')
     r['percentage_only_candidate']=parse_percentage_only(r['raw_text'])
@@ -108,7 +108,7 @@ def test_current_level_only_follows_the_visible_possible_level_without_changing_
     ('2026-10-19T11:28:56.524233+00:00',['20261019T103818Z-62816188','20261019T112644Z-9a0733f3','20261019T112802Z-be8257c7'],16977+1275,1275),
     ('2026-10-19T10:40:56.881611+00:00',['20261019T095936Z-ef8a3750','20261019T103818Z-62816188'],17175+987,987)])
 def test_exact_real_windows_public_cards_api_and_selected_graph(tracking,monkeypatch,clock,folders,expected,boundary_gain):
-    import exp_tracker.server as http
+    import exp_tracker.api.server as http
     from tests.test_server import request
     if any(not (SAVED/folder/'streamer_a/capture.jsonl').exists() for folder in folders):pytest.skip('Private saved capture unavailable')
     path,store,_=tracking;now=datetime.fromisoformat(clock);d,_=replay(store,'streamer_a',folders,as_of=now)

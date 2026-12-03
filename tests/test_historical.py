@@ -3,10 +3,10 @@ import json
 
 import pytest
 
-from exp_tracker.daily_snapshots import save
-from exp_tracker.historical import daily_history
-from exp_tracker.server import create_server
-from exp_tracker.store import Store
+from exp_tracker.history.daily_snapshots import save
+from exp_tracker.history.historical import daily_history
+from exp_tracker.api.server import create_server
+from exp_tracker.storage.store import Store
 from tests.test_server import request
 
 

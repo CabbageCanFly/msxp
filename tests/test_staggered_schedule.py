@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from exp_tracker.store import Store
+from exp_tracker.storage.store import Store
 from tests.test_capture_performance import attempt, lanes, schedule  # noqa: F401  (fixture reuse)
 from tests.test_coordinator import main as run_main, multi, record  # noqa: F401  (fixture reuse)
 
@@ -216,7 +216,7 @@ def test_widest_gap_folds_slower_lanes_onto_a_faster_resumed_lane(schedule):
 
 
 from tests.test_automatic_adoption import legacy  # noqa: E402,F401  (fixture reuse)
-from exp_tracker import streamer_roster as roster  # noqa: E402
+from exp_tracker.storage import streamer_roster as roster  # noqa: E402
 from tests.test_db_streamer_roster import change, managed, run_db, running_roster  # noqa: E402,F401
 
 

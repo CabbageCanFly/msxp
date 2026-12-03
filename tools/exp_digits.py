@@ -13,7 +13,7 @@ import re
 
 from PIL import Image
 
-from exp_tracker.glyphs import GlyphProfile, mask
+from exp_tracker.ocr.glyphs import GlyphProfile, mask
 from level_digits import bits
 
 

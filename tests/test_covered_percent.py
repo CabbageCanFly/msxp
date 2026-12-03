@@ -1,8 +1,8 @@
 """An overlay over the EXP field's end hides '%]' (or half of '%', read as a digit): arithmetic at an
 independently read level must accept the pair, as for an ungrouped opener."""
 import pytest
-from exp_tracker.product import reading
-from exp_tracker.exp_grammar import interpret_exp
+from exp_tracker.history.product import reading
+from exp_tracker.ocr.exp_grammar import interpret_exp
 from tests.test_endpoint_pace import point, snapshot
 
 

@@ -9,11 +9,11 @@ import sqlite3
 
 import pytest
 
-from exp_tracker.character_automation import AutonomousCharacters
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.retention import prune
-from exp_tracker.store import Store
+from exp_tracker.identity.character_automation import AutonomousCharacters
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.storage.retention import prune
+from exp_tracker.storage.store import Store
 from tests.test_identity_coordinator import coordinator  # noqa: F401
 from tests.test_coordinator import multi  # noqa: F401
 from tests.test_identity_coordinator import SCHEDULE
@@ -426,7 +426,7 @@ def test_missing_exp_requirement_needs_two_frames_with_two_agreeing_level_reader
 
 
 def test_schema9_reader_refuses_and_writer_migrates_atomically(tmp_path):
-    from exp_tracker import schema
+    from exp_tracker.storage import schema
     path=tmp_path/'legacy9.sqlite3'
     with sqlite3.connect(path) as db:
         for statement in (*schema.STATEMENTS,*schema.MIGRATION_2,*schema.MIGRATION_3,*schema.MIGRATION_4,
@@ -505,7 +505,7 @@ def test_percentage_levelup_preserves_agreement_across_incomplete_level_reads(au
     dict(character_name=dict(evidence=dict(status='unreadable_or_conflicting'))),
 ])
 def test_percentage_levelup_unsafe_gap_clears_agreement(auto,changes):
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     _,store,policy=auto
     sequence(auto,['Alpha','Alpha'],levels=[57,57])
     policy.append('first',percentage_levelup_record(3,45,58),'unused3',config())
@@ -519,7 +519,7 @@ def test_percentage_levelup_unsafe_gap_clears_agreement(auto,changes):
 
 
 def test_percentage_levelup_does_not_reuse_agreement_from_ended_session(auto):
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     _,store,policy=auto
     sequence(auto,['Alpha','Alpha'],levels=[57,57])
     policy.append('first',percentage_levelup_record(3,45,58),'unused3',config())
@@ -568,7 +568,7 @@ def test_named_neural_percentage_confirms_after_five_votes_and_thirty_seconds(au
     dict(current=False,status='unavailable',reasons=['missing_hud'],localization=dict(count=0)),
 ])
 def test_named_neural_percentage_unsafe_frame_resets_streak(auto,changes):
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     _,store,_=auto;sequence(auto,['Alpha','Alpha'],levels=[57,57])
     cid=store._channel('alpha')['selected_character_id']
     for i in range(4):guard_level(store,cid,percentage_levelup_record(i+3,45+i*20))
@@ -586,7 +586,7 @@ def test_named_neural_percentage_unsafe_frame_resets_streak(auto,changes):
 ])
 def test_named_neural_percentage_agreeing_frame_keeps_streak(auto,changes,votes):
     # Production 2026-11-26: frames at .98 and '[44.42%1' texts wiped every skip chain before five votes.
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     _,store,_=auto;sequence(auto,['Alpha','Alpha'],levels=[57,57])
     cid=store._channel('alpha')['selected_character_id']
     for i in range(4):guard_level(store,cid,percentage_levelup_record(i+3,45+i*20))
@@ -598,7 +598,7 @@ def test_named_neural_percentage_agreeing_frame_keeps_streak(auto,changes,votes)
 
 @pytest.mark.parametrize('case',['duplicate','out_of_order','gap','total_span','session','missing_name','jump','bootstrap','mixed_agreement'])
 def test_named_neural_percentage_cannot_confirm_from_invalid_streak(auto,case):
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     _,store,_=auto
     if case!='bootstrap':sequence(auto,['Alpha','Alpha'],levels=[57,57])
     cid=store._channel('alpha')['selected_character_id']
@@ -632,7 +632,7 @@ def skip_record(index,seconds,level=60,reads=('60','1','60','')):
 
 @pytest.mark.parametrize('case',['confirmed','no_reads','one_read','other_level','mixed_levels'])
 def test_named_neural_percentage_skips_levels_only_with_tesseract_corroboration(auto,case):
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     _,store,_=auto;sequence(auto,['Alpha','Alpha'],levels=[57,57])
     cid=store._channel('alpha')['selected_character_id']
     reads={'no_reads':(),'one_read':('60','1'),'other_level':('60','60','61')}.get(case,('60','1','60',''))
@@ -647,7 +647,7 @@ def test_named_neural_percentage_skips_levels_only_with_tesseract_corroboration(
 @pytest.mark.parametrize('skip',[False,True])
 def test_neural_percentage_votes_accept_leading_one_brackets(auto,text,confirmed,skip):
     # Production 2026-11-26: a percentage-only HUD read '[38.54%]' as '138.54%1' on 88 of 90 frames.
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     _,store,_=auto;sequence(auto,['Alpha','Alpha'],levels=[57,57])
     cid=store._channel('alpha')['selected_character_id']
     values=[skip_record(i+3,45+i*20) if skip else percentage_levelup_record(i+3,45+i*20) for i in range(5)]
@@ -660,7 +660,7 @@ def test_neural_percentage_votes_accept_leading_one_brackets(auto,text,confirmed
 @pytest.mark.parametrize('between,confirmed',[(('7',),True),(('7','61'),False)])
 def test_skip_vote_chain_survives_agreeing_frames_without_votes(auto,between,confirmed):
     # Tesseract read 77 as '7' in most frames of a percentage-only stream; those frames must not reset the votes.
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     _,store,_=auto;sequence(auto,['Alpha','Alpha'],levels=[57,57])
     cid=store._channel('alpha')['selected_character_id']
     values=[skip_record(i+3,45+i*20,reads=('60',) if i%2==0 else between) for i in range(9)]
@@ -672,7 +672,7 @@ def test_skip_vote_chain_survives_agreeing_frames_without_votes(auto,between,con
 def test_skip_vote_chain_survives_agreement_frames_and_slow_captures(auto):
     # Production 2026-11-25: captures 37 s apart, every other frame without a vote, and confident
     # Tesseract agreement frames used to erase the chain; the 5-minute window now slides.
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     _,store,_=auto;sequence(auto,['Alpha','Alpha'],levels=[57,57])
     cid=store._channel('alpha')['selected_character_id']
     floors=[]
@@ -857,7 +857,7 @@ def test_persisted_level_context_never_upgrades_weak_invalid_or_clipped_current_
 
 
 def test_untrusted_payload_cannot_supply_its_own_validated_level_context(auto):
-    from exp_tracker.diagnostic_log import observation
+    from exp_tracker.evidence.diagnostic_log import observation
     _,store,policy=auto
     sequence(auto,['Alpha','Alpha'],levels=[56,56],bps=[9900,9985])
     value=stationary_levelup_record(3)
@@ -876,8 +876,8 @@ def test_wider_crop_retry_does_not_count_as_a_second_levelup_frame(auto,monkeypa
     from types import SimpleNamespace
     from PIL import Image
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/'tools'))
-    protocol=importlib.import_module('exp_tracker.ocr_protocol')
-    worker=importlib.import_module('exp_tracker.neural_worker')
+    protocol=importlib.import_module('exp_tracker.ocr.ocr_protocol')
+    worker=importlib.import_module('exp_tracker.ocr.neural_worker')
     crop=Image.new('RGB',(37,24),(80,80,80))
     crop.paste(Image.new('RGB',(23,13),(240,120,20)),(2,5))
     outputs=iter([('1,437[0.14%]',.99),('57',.84),('57',.99)])
@@ -1128,7 +1128,7 @@ def test_cached_name_votes_cannot_clear_conflict_or_establish_switch(auto):
 
 
 def test_offline_audited_floor_repair_recipe_is_atomic_and_preserves_history(auto):
-    from exp_tracker.invalidations import Invalidations
+    from exp_tracker.evidence.invalidations import Invalidations
     path,store,policy=auto
     sequence(auto,['Alpha']*4,levels=[67,67,70,70])
     cid=store._channel('alpha')['selected_character_id']
@@ -1267,7 +1267,7 @@ def test_a_job_read_on_a_frame_named_for_another_character_is_not_counted(auto):
 
 
 def test_a_failing_job_record_never_blocks_the_capture(auto, monkeypatch, capsys):
-    import exp_tracker.character_automation as automation
+    import exp_tracker.identity.character_automation as automation
     _, store, policy = auto; run = 'first'
     monkeypatch.setattr(automation, 'confirm_job', lambda *a: (_ for _ in ()).throw(RuntimeError('broken')))
     for i in (1, 2):
@@ -1277,7 +1277,7 @@ def test_a_failing_job_record_never_blocks_the_capture(auto, monkeypatch, capsys
 
 
 def test_run_writer_metadata_matches_committed_runs_without_per_attempt_reload(coordinator,monkeypatch):
-    from exp_tracker.run_writer import RunWriter
+    from exp_tracker.runtime.run_writer import RunWriter
     module,path=coordinator[:2]
     seen=[]
     automatic=RunWriter.automatic

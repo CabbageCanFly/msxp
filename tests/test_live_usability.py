@@ -3,10 +3,10 @@ from datetime import timedelta
 
 import pytest
 
-from exp_tracker.diagnostics import operation
-from exp_tracker.product import refresh
-from exp_tracker.exp_grammar import interpret_exp
-from exp_tracker.diagnostic_types import parse_percentage_only
+from exp_tracker.history.diagnostics import operation
+from exp_tracker.history.product import refresh
+from exp_tracker.ocr.exp_grammar import interpret_exp
+from exp_tracker.ocr.diagnostic_types import parse_percentage_only
 from tests.test_product import NOW, append, get, tracking
 
 

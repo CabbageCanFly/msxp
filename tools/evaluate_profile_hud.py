@@ -7,11 +7,11 @@ import os
 from pathlib import Path
 import time
 from PIL import Image
-from exp_tracker.glyphs import GlyphProfile, match_exp
-from exp_tracker.models import Reading, Recognition, reading_errors
-from exp_tracker.parsing import parse_exp
-from exp_tracker.glyphs import guard_unverified_exp
-from exp_tracker.hud_locator import locate, level_reading
+from exp_tracker.ocr.glyphs import GlyphProfile, match_exp
+from exp_tracker.ocr.models import Reading, Recognition, reading_errors
+from exp_tracker.ocr.parsing import parse_exp
+from exp_tracker.ocr.glyphs import guard_unverified_exp
+from exp_tracker.ocr.hud_locator import locate, level_reading
 
 
 def recognize_fields(image, candidate, bank):

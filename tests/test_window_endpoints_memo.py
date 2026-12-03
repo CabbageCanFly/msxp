@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from exp_tracker.pace_intervals import window_endpoints
+from exp_tracker.history.pace_intervals import window_endpoints
 from tests.test_product import tracking  # noqa: F401
 
 START=datetime(2026,1,1,tzinfo=timezone.utc)
@@ -34,7 +34,7 @@ def test_shared_memo_matches_independent_calls():
 
 
 def test_tracked_packet_matches_fresh_window_calculations_as_time_advances(tracking,monkeypatch):
-    from exp_tracker import rolling_history,pace_intervals
+    from exp_tracker.history import rolling_history, pace_intervals
     from tests.test_incremental_history import build
     _,store,diagnostic=tracking;checkpoints={}
     last=build(store,diagnostic,checkpoints,compare=False)
@@ -51,7 +51,7 @@ def test_tracked_packet_matches_fresh_window_calculations_as_time_advances(track
 
 
 def test_remembered_intervals_match_fresh_ones_across_rebuilds(monkeypatch):
-    from exp_tracker import pace_intervals
+    from exp_tracker.history import pace_intervals
     monkeypatch.setattr(pace_intervals,'PAIR_SLOTS',pace_intervals.OrderedDict())
     computed=[];real=pace_intervals.endpoint_interval
     monkeypatch.setattr(pace_intervals,'endpoint_interval',lambda a,b:computed.append(1) or real(a,b))
@@ -73,7 +73,7 @@ def test_remembered_intervals_match_fresh_ones_across_rebuilds(monkeypatch):
 
 
 def test_remembered_intervals_drop_unused_pairs_and_stay_within_budget(monkeypatch):
-    from exp_tracker import pace_intervals
+    from exp_tracker.history import pace_intervals
     monkeypatch.setattr(pace_intervals,'PAIR_SLOTS',pace_intervals.OrderedDict())
     def rebuild(slot,points,now):
         memo=pace_intervals.window_memo(slot,now)
@@ -93,7 +93,7 @@ def test_remembered_intervals_drop_unused_pairs_and_stay_within_budget(monkeypat
 @pytest.mark.parametrize('seed',range(6))
 def test_persistent_window_index_matches_the_walk_across_rebuilds(monkeypatch,seed):
     """Readings leave the front, arrive at the back, change at the tail (pencil verdicts) and rarely mid-way."""
-    from exp_tracker import pace_intervals
+    from exp_tracker.history import pace_intervals
     monkeypatch.setattr(pace_intervals,'PAIR_SLOTS',pace_intervals.OrderedDict())
     monkeypatch.setattr(pace_intervals,'INDEX_MIN_PAIRS',8);monkeypatch.setattr(pace_intervals,'COMPACT_HEAD',20)
     rng=random.Random(seed);serial=[0];seconds=[0]

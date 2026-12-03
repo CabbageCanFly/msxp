@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import project
-from exp_tracker.diagnostic_progress import percentage_point
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.product import player,recent_windows,refresh,history,window_comparisons
-from exp_tracker.exp_grammar import interpret_exp
-from exp_tracker.diagnostic_types import parse_percentage_only
-from exp_tracker.store import Store
+from exp_tracker.evidence.diagnostic_evidence import project
+from exp_tracker.evidence.diagnostic_progress import percentage_point
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.history.product import player,recent_windows,refresh,history,window_comparisons
+from exp_tracker.ocr.exp_grammar import interpret_exp
+from exp_tracker.ocr.diagnostic_types import parse_percentage_only
+from exp_tracker.storage.store import Store
 from tests.test_endpoint_pace import point,missing,snapshot
 from tests.test_product import tracking,NOW
 from tests.test_numerical_windows import saved_attempt,false_pair
@@ -216,7 +216,7 @@ def test_empty_restart_with_changed_source_does_not_restore_another_sources_eta(
 
 
 def test_eta_history_work_limit_is_explicit_and_does_not_affect_trusted_state(tracking,monkeypatch):
-    from exp_tracker import rolling_history
+    from exp_tracker.history import rolling_history
     _,store,d=tracking
     for i in range(1,4):saved_attempt(d,'run',i,(i-1)*20,3300+i*5)
     monkeypatch.setattr(rolling_history,'MAX_EVENTS',2)
@@ -246,7 +246,7 @@ def test_single_fresh_endpoint_after_long_gap_cannot_erase_the_previous_eta(trac
 
 
 def test_historical_eta_replay_prunes_only_after_supported_intervals(tracking,monkeypatch):
-    from exp_tracker import rolling_history,diagnostics
+    from exp_tracker.history import rolling_history, diagnostics
     _,_,d=tracking
     now=NOW+timedelta(seconds=4200*20)
     runs=[dict(run_id=f'run-{n}',session_id=1,configuration_json='{}',summary_json='{}') for n in range(70)]

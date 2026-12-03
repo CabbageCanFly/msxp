@@ -6,13 +6,13 @@ import time
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.manual_admin import main
-from exp_tracker.product import player
-from exp_tracker.publisher import board as listed
-from exp_tracker.schema import STATEMENTS,MIGRATION_2,MIGRATION_3,MIGRATION_4,VERSION
-from exp_tracker.server import create_server
-from exp_tracker.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.manual_admin import main
+from exp_tracker.history.product import player
+from exp_tracker.api.publisher import board as listed
+from exp_tracker.storage.schema import STATEMENTS,MIGRATION_2,MIGRATION_3,MIGRATION_4,VERSION
+from exp_tracker.api.server import create_server
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking,NOW
 from tests.test_diagnostic_history import config
 from tests.test_tracked_exp_totals import save
@@ -130,8 +130,8 @@ def test_correction_boundary_preserves_old_and_new_gains_without_artificial_gain
              neural_level=dict(level=level,text=str(level),status='numeric_candidate',score=.99))
     result=d.rolling_history('alpha',now=at(60),checkpoints=checkpoints)
     snap=d.snapshot('alpha',now=at(60));after=[r for r in snap['observations'] if r['manual_epoch']]
-    from exp_tracker.product import reading as public_reading
-    from exp_tracker.pace_intervals import endpoint_interval
+    from exp_tracker.history.product import reading as public_reading
+    from exp_tracker.history.pace_intervals import endpoint_interval
     expected=before+endpoint_interval(public_reading(after[0]),public_reading(after[1]))[0]['value']['approximate']
     assert result['tracked_exp']['approximate']==expected
     assert result['coverage_seconds']['approximate']==40
@@ -265,7 +265,7 @@ def test_current_level_filter_uses_manual_level_immediately_without_capture(trac
 
 
 def test_manual_boundaries_exclude_resets_and_losses_from_earned_gain():
-    from exp_tracker.pace_intervals import window_endpoints
+    from exp_tracker.history.pace_intervals import window_endpoints
     # A loss interval and a correction both start new earned-EXP baselines.
     points=[]
     for index,exp in enumerate((600000,599900,700000,700300)):

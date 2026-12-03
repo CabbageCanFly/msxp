@@ -10,8 +10,8 @@ from pathlib import Path
 from PIL import Image
 import pytest
 
-from exp_tracker.models import Region
-from exp_tracker.video import Frame
+from exp_tracker.ocr.models import Region
+from exp_tracker.runtime.video import Frame
 from tests.test_hud_locator import hud,anchors
 from tests.test_obscured_hud import modules,forbidden  # noqa: F401 (pytest fixture)
 from tests.test_product import tracking,NOW,get  # noqa: F401 (pytest fixture)

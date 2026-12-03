@@ -10,13 +10,13 @@ from urllib.request import urlopen
 
 import pytest
 
-import exp_tracker.publisher as publisher_module
-import exp_tracker.server as server_module
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.jobs import table
-from exp_tracker.publisher import PRIVATE_FIELDS, public, public_character, public_roster
-from exp_tracker.retention import prune
-from exp_tracker.store import Store
+import exp_tracker.api.publisher as publisher_module
+import exp_tracker.api.server as server_module
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.identity.jobs import table
+from exp_tracker.api.publisher import PRIVATE_FIELDS, public, public_character, public_roster
+from exp_tracker.storage.retention import prune
+from exp_tracker.storage.store import Store
 import tests.test_capture_identity  # noqa: F401  (puts tools/ on sys.path)
 from tests.test_server import request
 import character_demo as demo
@@ -564,7 +564,7 @@ def test_invalidating_selected_character_selects_last_seen_valid_character_and_d
         store.invalidate_character(CHANNEL,ALPHA,reason='Unrelated character')
         assert store.state(CHANNEL)['selected_character_id']==BETA
         latest=datetime.fromisoformat(store.db.execute('SELECT MAX(attempted_at) FROM diagnostic_attempts').fetchone()[0])
-        from exp_tracker.character_automation import AutonomousCharacters
+        from exp_tracker.identity.character_automation import AutonomousCharacters
         run=demo.latest_run(store,CHANNEL)
         record=demo.attempt(store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts WHERE run_id=?',(run,)).fetchone()[0]+1,
             'Alpha',67,6000,latest+timedelta(seconds=demo.INTERVAL),'Alpha')

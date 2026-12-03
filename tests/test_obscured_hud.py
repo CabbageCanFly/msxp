@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image
 import pytest
 
-from exp_tracker.video import Frame
+from exp_tracker.runtime.video import Frame
 from tests.test_hud_locator import anchors
 from tests.test_exp_level_inference import display
 from tests.test_product import tracking, NOW, get  # noqa: F401 (pytest fixture)
@@ -18,7 +18,7 @@ from tests.test_product import tracking, NOW, get  # noqa: F401 (pytest fixture)
 @pytest.fixture
 def modules(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/'tools'))
-    return importlib.import_module('exp_tracker.hud_locator'),importlib.import_module('exp_tracker.capture')
+    return importlib.import_module('exp_tracker.ocr.hud_locator'),importlib.import_module('exp_tracker.runtime.capture')
 
 
 def frame(index=1):

@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import project
-from exp_tracker.diagnostic_progress import percentage_point
-from exp_tracker.product import player,reading,history,recent_windows,window_comparisons
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.store import Store
-from exp_tracker.diagnostics import Diagnostics
+from exp_tracker.evidence.diagnostic_evidence import project
+from exp_tracker.evidence.diagnostic_progress import percentage_point
+from exp_tracker.history.product import player,reading,history,recent_windows,window_comparisons
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.storage.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
 from tests.test_endpoint_pace import point,snapshot,missing
 from tests.test_product import tracking,NOW
 from tests.test_diagnostics import attempt
@@ -225,7 +225,7 @@ def test_directory_ages_selected_samples_and_expires_them_without_new_attempts(t
 
 
 def test_recent_history_limit_fails_closed(tracking,monkeypatch):
-    from exp_tracker import rolling_history
+    from exp_tracker.history import rolling_history
     _,_,d=tracking
     for i in range(1,4):saved_attempt(d,'run',i,i*20,3300+i*5)
     monkeypatch.setattr(rolling_history,'MAX_EVENTS',2)
@@ -275,7 +275,7 @@ def test_saved_live_failure_checkpoints_are_causal_read_only_regressions(tmp_pat
         raw=[dict(r,run_interrupted=False) for r in raw if r['run_id']==run]
         stop=24 if channel=='streamer_a' else 42
         raw=raw[:stop];end=datetime.fromisoformat(raw[-1]['received_at'])
-        from exp_tracker.diagnostic_progress import progress
+        from exp_tracker.evidence.diagnostic_progress import progress
         rows=project(raw);data=progress(rows,now=end,stale_after_seconds=60,current_run_id=run)
         for r,decision in zip(rows,data['percentage_reviews']):r['percentage_review']=decision
         if channel=='streamer_a':

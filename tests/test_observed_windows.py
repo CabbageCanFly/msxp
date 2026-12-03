@@ -6,8 +6,8 @@ import pytest
 
 from tests.test_recent_windows import history,windows
 from tests.test_product import tracking,append,get,NOW
-from exp_tracker.product import refresh
-from exp_tracker.diagnostic_types import parse_percentage_only
+from exp_tracker.history.product import refresh
+from exp_tracker.ocr.diagnostic_types import parse_percentage_only
 
 
 def observed(rows,minutes='5',now=None):
@@ -83,9 +83,9 @@ def test_sqlite_read_time_summary_pauses_and_survives_restart_without_trusted_wr
     assert old['windows']['5']['observed']['age_seconds']==200
     assert not old['windows']['5']['eligible'] and not store.db.execute('select 1 from observations').fetchone()
     assert not old['windows']['5']['eligibility_checks']['fresh']
-    from exp_tracker.store import Store
-    from exp_tracker.diagnostics import Diagnostics
-    from exp_tracker.product import player
+    from exp_tracker.storage.store import Store
+    from exp_tracker.history.diagnostics import Diagnostics
+    from exp_tracker.history.product import player
     with Store(path,read_only=True) as restarted:
         now=NOW+timedelta(seconds=315)
         assert player(Diagnostics(restarted).snapshot('alpha',now=now),now=now)['windows']==p['windows']
@@ -109,9 +109,9 @@ def test_false_decrease_recovery_never_includes_the_excluded_interval(tracking):
 
 
 def test_sqlite_rotation_is_comparable_but_restart_is_a_new_baseline(tmp_path):
-    from exp_tracker.store import Store
-    from exp_tracker.diagnostics import Diagnostics
-    from exp_tracker.product import player,PRODUCT_ROWS
+    from exp_tracker.storage.store import Store
+    from exp_tracker.history.diagnostics import Diagnostics
+    from exp_tracker.history.product import player,PRODUCT_ROWS
     from tests.test_diagnostic_history import config,fill,rotate
     with Store(tmp_path/'rotations.sqlite3') as store:
         store.add_channel('alpha');cid=store.add_character('alpha','Main');store.select_character('alpha',cid);store.start_session('alpha')

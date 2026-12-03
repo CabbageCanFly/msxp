@@ -5,13 +5,13 @@ import sqlite3
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.manual_admin import main,timestamp
-from exp_tracker.product import player,history
-from exp_tracker.schema import STATEMENTS,MIGRATION_2,MIGRATION_3,MIGRATION_4,MIGRATION_5,VERSION
-from exp_tracker.server import create_server
-from exp_tracker.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.storage.manual_admin import main,timestamp
+from exp_tracker.history.product import player,history
+from exp_tracker.storage.schema import STATEMENTS,MIGRATION_2,MIGRATION_3,MIGRATION_4,MIGRATION_5,VERSION
+from exp_tracker.api.server import create_server
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking,NOW
 from tests.test_tracked_exp_totals import save
 from tests.test_server import request

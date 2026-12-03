@@ -11,10 +11,10 @@ import threading
 
 import pytest
 
-from exp_tracker import server
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.schema import STATEMENTS, VERSION
-from exp_tracker.store import Store
+from exp_tracker.api import server
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.schema import STATEMENTS, VERSION
+from exp_tracker.storage.store import Store
 from private_data import private_name
 
 

@@ -6,12 +6,25 @@ The README's [Next improvements](../README.md#next-improvements) is the single s
 Current runtime modules live under `src/exp_tracker/`; `tools/` contains standalone maintenance,
 evaluation and development commands. See [production organization and migration](production-consolidation.md).
 
+| Folder in `src/exp_tracker/` | Owns |
+| --- | --- |
+| `runtime/` | The capture coordinator, scheduling, one capture attempt, run logs and console reports |
+| `ocr/` | HUD location, Tesseract and neural workers, EXP/level/name text recognition |
+| `identity/` | Character names, automatic switching, level guards and jobs |
+| `evidence/` | Decoding stored attempts, level/percentage interpretation, manual corrections, invalidations |
+| `history/` | Card snapshots, rolling 24 h history, pace windows, player presentation, daily history |
+| `storage/` | SQLite store and schema, roster, retention and operator CLIs that edit the database |
+| `api/` | Read-only HTTP server, publisher and its cache, the private admin server |
+| `twitch/` | Twitch authentication, live-status probes and Streamlink playback |
+
+`msxp.py` (the `msxp` command), `alerts.py` and `legacy.py` (persisted compatibility names) stay at the top.
+
 ## How a reading reaches the screen
 
 | When investigating | Start here | What crosses the boundary |
 | --- | --- | --- |
-| A stream is missing or late | `exp_tracker/msxp.py` launches `src/exp_tracker/coordinator.py`. In the split VPS installation the capture unit invokes the latter directly. `exp_tracker/capture_schedule.py` owns deadlines, worker completion and HUD backoff. `roster_runtime.Reconciler` applies database roster changes on that thread. `src/exp_tracker/run_writer.py` owns run logs, rotation rollback and committed identity-switch receipts. | Workers acquire and recognize frames. The coordinator owns the capture writer lease and commits completed attempts. Check the requested cadence, category status, missing-HUD backoff and worker timings before changing concurrency. |
-| A digit, level or name looks wrong | `src/exp_tracker/capture.py` calls the video decoder, HUD locator and OCR workers. `src/exp_tracker/tesseract_worker.py` and `src/exp_tracker/neural_worker.py` are runtime processes. `exp_tracker/diagnostic_ocr.py` interprets raw EXP text and `neural_level.py` prepares and parses the level field. | Inspect the raw line, confidence, candidate, frame age and identity hold together. A strict numeric pair can still be wrong. Character attribution uses separate name evidence. |
+| A stream is missing or late | `exp_tracker/msxp.py` launches `src/exp_tracker/runtime/coordinator.py`. In the split VPS installation the capture unit invokes the latter directly. `exp_tracker/runtime/capture_schedule.py` owns deadlines, worker completion and HUD backoff. `roster_runtime.Reconciler` applies database roster changes on that thread. `src/exp_tracker/runtime/run_writer.py` owns run logs, rotation rollback and committed identity-switch receipts. | Workers acquire and recognize frames. The coordinator owns the capture writer lease and commits completed attempts. Check the requested cadence, category status, missing-HUD backoff and worker timings before changing concurrency. |
+| A digit, level or name looks wrong | `src/exp_tracker/runtime/capture.py` calls the video decoder, HUD locator and OCR workers. `src/exp_tracker/ocr/tesseract_worker.py` and `src/exp_tracker/ocr/neural_worker.py` are runtime processes. `exp_tracker/ocr/diagnostic_ocr.py` interprets raw EXP text and `neural_level.py` prepares and parses the level field. | Inspect the raw line, confidence, candidate, frame age and identity hold together. A strict numeric pair can still be wrong. Character attribution uses separate name evidence. |
 | A reading appears in one view but not another | `diagnostics.py` persists diagnostic attempts and reconstructs observations. `diagnostic_evidence.py` and `diagnostic_percentage.py` govern eligibility. `store.py` owns streamers, characters, sessions and manual corrections. | Follow streamer, character, session, run and timestamp through the replay. Quarantine, invalidation and gaps can leave the last reading visible while pace or ETA becomes unavailable. |
 | A card is stale or totals disagree | `rolling_history.py`, `pace_intervals.py` and `product.py` build the history and public values. `publisher.py` builds and projects the packets served by `server.py`. | The homepage is a compact projection. Its displayed reading has a timestamp. The detail response also includes the latest attempt, which may have produced no reading. |
 | History changes after retention or restart | `retention.py` checkpoints eligible history and prunes in transactions. The API owns a separate disposable publication cache. `publication_cache.code_revision()` fingerprints backend Python and data. | Keep the tracking database and its ownership marker together. A code update can force cold publication. Restored cards carry their original computation and reading times. See [restart recovery](restart-recovery.md) and [retention](24h-retention.md). |
@@ -19,7 +32,7 @@ evaluation and development commands. See [production organization and migration]
 | The personal tracker disagrees with a stream card | `web/local/app.js` owns the shared-window session. `reader.js` reads the HUD, `exp.js` evaluates progress, and pickup processing uses its own worker. `store.js` owns IndexedDB. | The browser computes and stores its own observations. The pop-out consumes local state. Saved Safari pixels exercise the readers and vendored WASM engine; interactive capture also depends on browser permission and window selection. |
 
 Python package paths above are relative to `src/` or `src/exp_tracker/`. `legacy.py` keeps persisted coordinator identifiers and old diagnostic URL aliases;
-current capture commands use `python -m exp_tracker.coordinator`. Existing installed
+current capture commands use `python -m exp_tracker.runtime.coordinator`. Existing installed
 units require the [entry-point migration](production-consolidation.md#existing-vps-installations). The split service commands and ownership boundaries are in the
 [VPS roster runbook](vps-roster-rollout.md) and [split-service guide](restart-recovery.md).
 The archived investigations below record the workload and revision behind each measurement.

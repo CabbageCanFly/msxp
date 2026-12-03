@@ -2,8 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from exp_tracker.models import Reading
-from exp_tracker.validation import Observation, validate_transition
+from exp_tracker.ocr.models import Reading
+from exp_tracker.identity.validation import Observation, validate_transition
 
 START = datetime(2026, 1, 1, tzinfo=timezone.utc)
 

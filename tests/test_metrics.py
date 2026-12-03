@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from exp_tracker.metrics import ResourceMonitor
+from exp_tracker.runtime.metrics import ResourceMonitor
 
 
 def test_exited_children_are_retired_without_unbounded_pid_history(monkeypatch):
@@ -12,7 +12,7 @@ def test_exited_children_are_retired_without_unbounded_pid_history(monkeypatch):
         def children(self,recursive): return children
     root=Process(1,0)
     children=[]
-    monkeypatch.setattr('exp_tracker.metrics.psutil.Process',lambda _:root)
+    monkeypatch.setattr('exp_tracker.runtime.metrics.psutil.Process',lambda _:root)
     monitor=ResourceMonitor(sample_interval=10)
     monitor.close()  # Deterministic manual samples; no competing monitor thread.
     for i in range(200):

@@ -22,11 +22,11 @@ from urllib.request import urlopen
 
 import psutil
 
-from exp_tracker.capture import private_path
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.server import create_server
-from exp_tracker.store import Store
+from exp_tracker.runtime.capture import private_path
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.api.server import create_server
+from exp_tracker.storage.store import Store
 
 STEP=20
 

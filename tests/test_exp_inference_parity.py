@@ -6,9 +6,9 @@ import re
 
 import pytest
 
-from exp_tracker import diagnostic_evidence
-from exp_tracker.exp_consistency import MODES,assess,infer_levels
-from exp_tracker.exp_requirements import community_table
+from exp_tracker.evidence import diagnostic_evidence
+from exp_tracker.evidence.exp_consistency import MODES,assess,infer_levels
+from exp_tracker.evidence.exp_requirements import community_table
 from tests.test_cross_level_product import SAVED
 
 

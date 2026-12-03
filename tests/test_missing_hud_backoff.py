@@ -3,7 +3,7 @@ from copy import deepcopy
 
 import pytest
 
-from exp_tracker.video import Source
+from exp_tracker.runtime.video import Source
 from tests.test_capture_performance import lanes, schedule  # noqa: F401
 
 

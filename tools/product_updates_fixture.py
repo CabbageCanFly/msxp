@@ -10,15 +10,15 @@ import sys
 import threading
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
-from exp_tracker.store import Store
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.server import create_server
+from exp_tracker.storage.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.api.server import create_server
 
 
 def log_trial(database,port,path,*,commands=None):
     """Step forward through one saved log; future rows never enter the preview DB."""
-    from exp_tracker.diagnostic_log import DiagnosticLog,MAX_LINE
-    from exp_tracker.diagnostics import MAX_REPLAY_BYTES
+    from exp_tracker.evidence.diagnostic_log import DiagnosticLog,MAX_LINE
+    from exp_tracker.history.diagnostics import MAX_REPLAY_BYTES
     path=DiagnosticLog(path).validate_path()
     with path.open('rb') as handle:payload=handle.read(MAX_REPLAY_BYTES+1)
     lines=payload.splitlines()
@@ -33,8 +33,8 @@ def log_trial(database,port,path,*,commands=None):
     seconds=[r['source']['requested_video_offset_seconds'] for r in rows]
     if any(type(t) not in (int,float) or not 0<=t<=86400 for t in seconds) or seconds!=sorted(set(seconds)):
         raise ValueError('Expected distinct increasing video offsets')
-    import exp_tracker.server as server_module
-    import exp_tracker.diagnostics as diagnostic_module
+    import exp_tracker.api.server as server_module
+    import exp_tracker.history.diagnostics as diagnostic_module
     previous=(server_module.datetime,diagnostic_module.datetime)
     class Clock(datetime):
         at=datetime.fromisoformat(rows[0]['received_at'])
@@ -82,8 +82,8 @@ def window_trial(database,port):
         paths=list((root/channel).rglob('capture.jsonl'))
         logs[channel]=sorted(([json.loads(s) for s in p.read_text().splitlines()] for p in paths),
             key=lambda records:next(r['attempted_at'] for r in records if r['type']=='attempt'))[:2]
-    import exp_tracker.server as server_module
-    import exp_tracker.diagnostics as diagnostic_module
+    import exp_tracker.api.server as server_module
+    import exp_tracker.history.diagnostics as diagnostic_module
     class ReviewClock(datetime):
         at=None
         @classmethod
@@ -136,8 +136,8 @@ def rolling_trial(database,port):
         records={r['run_id']:[json.loads(a[0]) for a in source.db.execute('select payload_json from diagnostic_attempts where run_id=? order by attempt_index',(r['run_id'],))] for r in runs}
     second='d747b5b42eef47bd843ce2fa4bf82748'
     assert runs[-1]['run_id']==second and len(records[second])==10
-    import exp_tracker.server as server_module
-    import exp_tracker.diagnostics as diagnostic_module
+    import exp_tracker.api.server as server_module
+    import exp_tracker.history.diagnostics as diagnostic_module
     class ReviewClock(datetime):
         at=None
         @classmethod
@@ -169,8 +169,8 @@ def rolling_trial(database,port):
 def historical_trial(database,port):
     root=Path('private/multi-alpha/runs/20261018T043432Z-c0b93f52')
     records={c:[[json.loads(s) for s in p.read_text().splitlines()] for p in sorted((root/c).rglob('capture.jsonl'),key=lambda p:len(p.parts))] for c in ('streamer_a','streamer_b')}
-    import exp_tracker.server as server_module
-    import exp_tracker.diagnostics as diagnostic_module
+    import exp_tracker.api.server as server_module
+    import exp_tracker.history.diagnostics as diagnostic_module
     class ReviewClock(datetime):
         at=None
         @classmethod
@@ -208,10 +208,10 @@ def historical_trial(database,port):
 def resilience_trial(database,port):
     """Frozen actual observations; simulated coordinator/Helix evidence, no network."""
     import os
-    import exp_tracker.server as server_module
-    import exp_tracker.diagnostics as diagnostic_module
-    from exp_tracker.twitch_probe import StreamAvailability
-    from exp_tracker.twitch_auth import AppTokens
+    import exp_tracker.api.server as server_module
+    import exp_tracker.history.diagnostics as diagnostic_module
+    from exp_tracker.twitch.twitch_probe import StreamAvailability
+    from exp_tracker.twitch.twitch_auth import AppTokens
     root=Path('private/multi-alpha/runs/20261018T070644Z-33a2d9e1')
     records={c:[json.loads(s) for s in (root/c/'capture.jsonl').read_text().splitlines()] for c in ('streamer_a','streamer_b')}
     class ReviewClock(datetime):
@@ -269,8 +269,8 @@ def numerical_window_trial(database,port):
     saved={c:sorted(([json.loads(s) for s in p.read_text().splitlines()] for p in (root/c).rglob('capture.jsonl')),
         key=lambda records:next(r['attempted_at'] for r in records if r['type']=='attempt')) for c in ('streamer_a','streamer_b')}
     target=next(records for records in saved['streamer_a'] if records[0]['run_id']=='096543bcaabb45f18f07f30eebc4111e')
-    import exp_tracker.server as server_module
-    import exp_tracker.diagnostics as diagnostic_module
+    import exp_tracker.api.server as server_module
+    import exp_tracker.history.diagnostics as diagnostic_module
     class Clock(datetime):
         at=None
         @classmethod
@@ -325,8 +325,8 @@ def eta_followup_trial(database,port):
     paths=sorted(target.parent.parent.rglob('capture.jsonl'),key=lambda p:next(
         json.loads(s)['attempted_at'] for s in p.read_text().splitlines() if json.loads(s)['type']=='attempt'))
     saved={c:[json.loads(s) for s in p.read_text().splitlines()] for c,p in (('streamer_e',streamer_e),('streamer_a',target))}
-    import exp_tracker.server as server_module
-    import exp_tracker.diagnostics as diagnostic_module
+    import exp_tracker.api.server as server_module
+    import exp_tracker.history.diagnostics as diagnostic_module
     class Clock(datetime):
         at=None
         @classmethod
@@ -383,8 +383,8 @@ def cross_level_trial(database,port):
     root=Path('private/multi-alpha/runs')
     saved={c:[json.loads(s) for s in (root/'20261019T003226Z-cbe9ba29'/c/'capture.jsonl').read_text().splitlines()]
         for c in ('streamer_a','streamer_e')}
-    import exp_tracker.server as server_module
-    import exp_tracker.diagnostics as diagnostic_module
+    import exp_tracker.api.server as server_module
+    import exp_tracker.history.diagnostics as diagnostic_module
     class Clock(datetime):
         at=None
         @classmethod
@@ -432,8 +432,8 @@ def tracked_exp_trial(database,port):
     root=Path('private/multi-alpha/runs')
     paths=sorted([p for folder in ('20261019T001842Z-5817cb05','20261019T001945Z-65cc75a7','20261019T003226Z-cbe9ba29')
         for p in (root/folder/'streamer_f').rglob('capture.jsonl')],key=lambda p:json.loads(p.read_text().splitlines()[1])['attempted_at'])
-    import exp_tracker.server as server_module
-    import exp_tracker.diagnostics as diagnostic_module
+    import exp_tracker.api.server as server_module
+    import exp_tracker.history.diagnostics as diagnostic_module
     class Clock(datetime):
         at=datetime.fromisoformat('2026-10-19T01:03:54.273738+00:00')
         @classmethod
@@ -531,8 +531,8 @@ def main():
         root=Path('private/multi-alpha/runs')/('20261018T001050Z-b970792e' if args.level_up else '20261017T232522Z-d1ee1838')
         saved={c:[json.loads(s) for s in (root/c/'capture.jsonl').read_text().splitlines()] for c in logs}
         # As-of inspection only: original timestamps/payloads remain untouched.
-        import exp_tracker.server as server_module
-        import exp_tracker.diagnostics as diagnostic_module
+        import exp_tracker.api.server as server_module
+        import exp_tracker.history.diagnostics as diagnostic_module
         class ReviewClock(datetime):
             at=None
             @classmethod

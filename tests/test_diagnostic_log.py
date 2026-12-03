@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from exp_tracker.diagnostic_log import MAX_BYTES, MAX_LINE, MAX_ROWS, DiagnosticLog
+from exp_tracker.evidence.diagnostic_log import MAX_BYTES, MAX_LINE, MAX_ROWS, DiagnosticLog
 
 NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 

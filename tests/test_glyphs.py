@@ -6,9 +6,9 @@ import json
 from PIL import Image
 import pytest
 
-from exp_tracker.glyphs import GlyphProfile, SYMBOLS, mask, match_exp
-from exp_tracker import recognition
-from exp_tracker.models import Region
+from exp_tracker.ocr.glyphs import GlyphProfile, SYMBOLS, mask, match_exp
+from exp_tracker.ocr import recognition
+from exp_tracker.ocr.models import Region
 
 
 @pytest.fixture

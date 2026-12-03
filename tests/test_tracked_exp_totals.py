@@ -7,11 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.pace_intervals import collect,collect_observed,exp_interval,tracked_window
-from exp_tracker.product import reading,fraction,player,tracked_statistics
-from exp_tracker.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.history.pace_intervals import collect,collect_observed,exp_interval,tracked_window
+from exp_tracker.history.product import reading,fraction,player,tracked_statistics
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking,NOW
 from tests.test_diagnostics import attempt
 from tests.test_diagnostic_history import config,rotate
@@ -103,9 +103,9 @@ def test_public_boundaries_and_missed_captures_match_causal_replay(tracking,kind
     rows=[]
     for rid, in store.db.execute('select run_id from diagnostic_runs order by rowid'):
         rows+=d._snapshot('alpha',now=now,session_id=store.db.execute('select session_id from diagnostic_runs where run_id=?',(rid,)).fetchone()[0],run_id=rid,limit=60,_rows_only=True)
-    from exp_tracker.diagnostic_evidence import project
-    from exp_tracker.diagnostic_percentage import review
-    from exp_tracker.diagnostic_progress import percentage_point
+    from exp_tracker.evidence.diagnostic_evidence import project
+    from exp_tracker.evidence.diagnostic_percentage import review
+    from exp_tracker.evidence.diagnostic_progress import percentage_point
     rows=project(rows);decisions=review(rows,[percentage_point(r) for r in rows],now=now)
     for r,decision in zip(rows,decisions):r['percentage_review']=decision
     edges=collect_observed(dict(observations=rows,percentage_progress=dict(percentage_reviews=decisions)),now=now,read=reading,max_interval_seconds=300)['intervals']
@@ -205,7 +205,7 @@ def test_current_level_filter_uses_supported_level_even_when_its_percentage_is_u
 
 
 def test_http_totals_share_one_asof_packet_through_cache_and_clock_expiry(tracking,monkeypatch):
-    import exp_tracker.server as module
+    import exp_tracker.api.server as module
     from tests.test_server import request
     class Clock(datetime):
         at=NOW+timedelta(minutes=35)
@@ -232,7 +232,7 @@ def test_http_totals_share_one_asof_packet_through_cache_and_clock_expiry(tracki
 
 
 def test_rebuilding_one_published_channel_keeps_the_other_channels_entry(tracking,monkeypatch):
-    import exp_tracker.server as module
+    import exp_tracker.api.server as module
     class Clock(datetime):
         @classmethod
         def now(cls,tz=None):return NOW+timedelta(seconds=60)

@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from PIL import Image
 
-from exp_tracker.badge_digits import GATE, feature, probabilities, tiles
+from exp_tracker.ocr.badge_digits import GATE, feature, probabilities, tiles
 
 GRID, INK, SCALE = 12, .45, 12
 
@@ -60,7 +60,7 @@ def train(examples, *, epochs=60, rate=.05, l2=1e-3, seed=0):
 
 
 def score(rows, data, gate=GATE):
-    from exp_tracker import badge_digits
+    from exp_tracker.ocr import badge_digits
     tally = dict(correct=0, wrong=0, unread=0, unreadable_accepted=0, unreadable_rejected=0)
     original = badge_digits.model
     badge_digits.model = lambda: data

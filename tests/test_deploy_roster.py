@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from exp_tracker import streamer_roster as roster
-from exp_tracker.store import Store
-from exp_tracker.writer_lock import writer_lease
+from exp_tracker.storage import streamer_roster as roster
+from exp_tracker.storage.store import Store
+from exp_tracker.storage.writer_lock import writer_lease
 from tests.test_automatic_adoption import legacy, multi  # noqa: F401
 from tests.test_db_streamer_roster import managed, legacy10  # noqa: F401
 
@@ -42,7 +42,7 @@ def preflight(managed,monkeypatch):
     def pool(command,workers):
         pools.append(workers)
         return SimpleNamespace(check=lambda **kwargs:dict(version='test',model_sha256='a'*64),close=lambda:None)
-    monkeypatch.setattr(importlib.import_module('exp_tracker.tesseract_worker'),'TesseractPool',pool)
+    monkeypatch.setattr(importlib.import_module('exp_tracker.ocr.tesseract_worker'),'TesseractPool',pool)
     monkeypatch.setattr(module,'available_port',lambda port,**kwargs:None)
     def forbidden(*args,**kwargs):raise AssertionError('Preflight must not connect or capture')
     monkeypatch.setattr(module.capture,'capture_attempt',forbidden)
@@ -78,7 +78,7 @@ def test_service_is_opt_in_bounded_and_retention_free():
 def test_retention_is_a_separate_opt_in_bounded_pass():
     service=(DEPLOY/'msxp-retention.service').read_text();timer=(DEPLOY/'msxp-retention.timer').read_text()
     start=shlex.split(next(l for l in service.splitlines() if l.startswith('ExecStart=')).split('=',1)[1])
-    assert start[1:4]==['-m','exp_tracker.retention','--db'] and '--apply' in start
+    assert start[1:4]==['-m','exp_tracker.storage.retention','--db'] and '--apply' in start
     assert start[start.index('--log-root')+1]=='${MSXP_LOG_ROOT}' and float(start[start.index('--max-seconds')+1])<=900
     assert 'Type=oneshot' in service and 'User=msxp' in service and 'ProtectSystem=strict' in service
     assert 'PYTHONPATH=/opt/msxp/app/src' in service  # Like msxp-api: `-m exp_tracker...` needs this checkout's src.
@@ -144,7 +144,7 @@ def test_capture_only_rejects_missing_heartbeat_and_http_options(preflight,extra
 
 
 def test_capture_only_coexists_with_api_without_starting_a_second_publisher(managed,monkeypatch):
-    from exp_tracker.server import create_server
+    from exp_tracker.api.server import create_server
     module,_,_,path,_=managed;runtime=path.parent/'runtime.json'
     def forbidden(*args,**kwargs):raise AssertionError('Capture-only must not create HTTP or probe its port')
     monkeypatch.setattr(module,'create_server',forbidden)
@@ -167,7 +167,7 @@ def test_capture_only_coexists_with_api_without_starting_a_second_publisher(mana
 
 def test_split_services_are_opt_in_and_restart_independently():
     api=(DEPLOY/'msxp-api.service').read_text();capture=(DEPLOY/'msxp-tracker-capture-only.conf').read_text()
-    assert '-m exp_tracker.server' in api and '--port 8765' in api
+    assert '-m exp_tracker.api.server' in api and '--port 8765' in api
     assert '--publication-cache' in api and '--runtime-state' in api and '--public-only' in api
     assert '--cors-origin ${MSXP_FRONTEND_ORIGIN}' in api and 'EnvironmentFile=/etc/msxp/msxp.env' in api
     assert 'PartOf=' not in api and 'Requires=msxp-tracker' not in api

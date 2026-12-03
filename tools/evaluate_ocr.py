@@ -20,10 +20,10 @@ import time
 
 from PIL import Image
 
-from exp_tracker.glyphs import GlyphProfile, match_exp
-from exp_tracker.models import Reading, Region
-from exp_tracker.parsing import parse_exp
-from exp_tracker.recognition import recognize
+from exp_tracker.ocr.glyphs import GlyphProfile, match_exp
+from exp_tracker.ocr.models import Reading, Region
+from exp_tracker.ocr.parsing import parse_exp
+from exp_tracker.ocr.recognition import recognize
 
 
 def load_crops(manifest: Path, item: dict, data: dict):
@@ -51,7 +51,7 @@ def load_crops(manifest: Path, item: dict, data: dict):
 
 
 def main(argv=None):
-    from exp_tracker.metrics import ResourceMonitor
+    from exp_tracker.runtime.metrics import ResourceMonitor
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--engine", choices=("baseline", "hybrid", "pixel-exp"), default="baseline")

@@ -5,8 +5,8 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from exp_tracker import automatic_adoption as adoption
-from exp_tracker.store import Store
+from exp_tracker.identity import automatic_adoption as adoption
+from exp_tracker.storage.store import Store
 
 
 def main(argv=None):

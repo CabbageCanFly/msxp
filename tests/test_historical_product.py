@@ -1,7 +1,7 @@
 from datetime import timedelta
 
-from exp_tracker.product import player
-from exp_tracker.diagnostics import operation
+from exp_tracker.history.product import player
+from exp_tracker.history.diagnostics import operation
 from tests.test_product import tracking,append,NOW
 
 

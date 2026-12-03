@@ -4,7 +4,7 @@ from fractions import Fraction
 
 import pytest
 
-from exp_tracker.product import history,fraction,exp_change
+from exp_tracker.history.product import history,fraction,exp_change
 from tests.test_product import tracking,append,get,NOW
 
 

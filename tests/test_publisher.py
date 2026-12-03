@@ -11,14 +11,14 @@ from urllib.error import HTTPError
 
 import pytest
 
-import exp_tracker.server as server_module
-import exp_tracker.publisher as publisher_module
-import exp_tracker.diagnostics as diagnostics_module
-from exp_tracker.diagnostics import Diagnostics,operation
-from exp_tracker.product import refresh,tracked_statistics
-from exp_tracker.publisher import PRIVATE_FIELDS,broadcast,encode,public,public_character,public_roster,revision
-from exp_tracker.store import Store,utc
-from exp_tracker.twitch_probe import StreamAvailability
+import exp_tracker.api.server as server_module
+import exp_tracker.api.publisher as publisher_module
+import exp_tracker.history.diagnostics as diagnostics_module
+from exp_tracker.history.diagnostics import Diagnostics,operation
+from exp_tracker.history.product import refresh,tracked_statistics
+from exp_tracker.api.publisher import PRIVATE_FIELDS,broadcast,encode,public,public_character,public_roster,revision
+from exp_tracker.storage.store import Store,utc
+from exp_tracker.twitch.twitch_probe import StreamAvailability
 from tests.test_product import tracking,NOW
 from tests.test_diagnostic_history import config
 from tests.test_tracked_exp_totals import save,nested
@@ -181,7 +181,7 @@ def test_background_publication_matches_reference_through_rotation_restart_loss_
                 server.publisher.wake.set();wait_for(lambda:current(server,store,'alpha'))
                 assert published(server,'alpha')==reference(store,server,'alpha',clock.at);compared+=1
         last=clock.at;rebuilt=set()
-        from exp_tracker.diagnostics import HISTORY_REFRESH_SECONDS as refresh
+        from exp_tracker.history.diagnostics import HISTORY_REFRESH_SECONDS as refresh
         for delta in (refresh+1,2*refresh+2,3901,90001):  # Time-only expiry without new captures.
             clock.at=last+timedelta(seconds=delta);server.publisher.wake.set()
             wait_for(lambda:server.publisher.entry('alpha')['built_at']==clock.at.isoformat())
@@ -218,8 +218,8 @@ def test_homepage_mini_chart_omits_long_gap_gain_but_keeps_recent_gain_and_daily
 @pytest.mark.parametrize('delta',[0,61,901])
 @pytest.mark.parametrize('status',['live','offline','unknown'])
 def test_homepage_matches_card_presentation_without_mutating_publications(tracking,clock,delta,status):
-    from exp_tracker.diagnostics import present_card
-    from exp_tracker.publisher import board
+    from exp_tracker.history.diagnostics import present_card
+    from exp_tracker.api.publisher import board
     path,_,d=tracking;d.begin('one','alpha',config('one',interval=20))
     for i in range(1,5):save(d,'one',i,i*20,3300+i*5)
     clock.at=NOW+timedelta(seconds=80)
@@ -443,7 +443,7 @@ def test_new_capture_is_published_before_time_only_expiry(tracking,clock,monkeyp
     path,store,d=tracking;store.add_channel('aaa')  # Sorts first, so only the rank can put alpha ahead.
     with server_module.create_server(path,port=0,diagnostic_dashboard=True) as server:
         p=server.publisher;p.settle();before=p.entry('aaa')['built_at']
-        monkeypatch.setattr('exp_tracker.publisher.due',lambda *a:True)  # Every rolling window has aged.
+        monkeypatch.setattr('exp_tracker.api.publisher.due',lambda *a:True)  # Every rolling window has aged.
         clock.at+=timedelta(seconds=11)
         save(d,'run',1,20,3301)
         p.step()
@@ -637,7 +637,7 @@ def test_public_responses_omit_private_fields_while_internal_state_keeps_them(tr
     save(d,'one',8,160,3340,missing=True)
     clock.at=NOW+timedelta(seconds=165)
     from tests.test_server import request
-    from exp_tracker.publisher import CHARACTER_ONLY,board
+    from exp_tracker.api.publisher import CHARACTER_ONLY,board
     def keys(value,found):
         if isinstance(value,dict):
             for k,v in value.items():found.add(k);keys(v,found)

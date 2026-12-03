@@ -41,8 +41,8 @@ Writable entry points audited for this boundary:
 
 - `manual_admin.writable_store` (also used by the admin portal), tracking CLI,
   diagnostic replay CLI and retention `--apply`: ordinary Store writers.
-- `exp_tracker.profile_capture`, `exp_tracker.capture`, `tools/replay_capture_crops.py`
-  and JSON-mode `src/exp_tracker/coordinator.py` (initialization,
+- `exp_tracker.profile_capture`, `exp_tracker.runtime.capture`, `tools/replay_capture_crops.py`
+  and JSON-mode `src/exp_tracker/runtime/coordinator.py` (initialization,
   capture and replay): ordinary writers, or the existing stricter no-migration mode.
 - Automatic-adoption and floor-repair previews: ordinary writers on disposable
   snapshots; their apply paths explicitly preserve schema 10/11 and never apply 11.
@@ -139,11 +139,11 @@ $confirm = 'bootstrap-roster:' + $review.fingerprint.Substring(0,16)
 & $python tools/db_streamer_roster.py --db $copy inspect
 
 # No capture, network, DB writes or model initialization. Uses a separate test port.
-& $python -m exp_tracker.coordinator --db-roster $copy --port 8879 --continuous `
+& $python -m exp_tracker.runtime.coordinator --db-roster $copy --port 8879 --continuous `
   --ocr-python $ocr --workers 3 --check
 
 # Optional UI-only rehearsal; no coordinator/capture is started by this command.
-& $python -m exp_tracker.admin_server --db $copy --port 8890
+& $python -m exp_tracker.api.admin_server --db $copy --port 8890
 # Open http://127.0.0.1:8890/ in a browser. Ctrl+C stops only this admin process.
 ```
 
@@ -191,11 +191,11 @@ during development. Keep any existing public-only, CORS and Twitch-status flags.
 ```powershell
 Set-Location $main
 $env:PYTHONPATH = "$main\src"
-& $python -m exp_tracker.coordinator --db-roster $db --port 8766 --continuous `
+& $python -m exp_tracker.runtime.coordinator --db-roster $db --port 8766 --continuous `
   --ocr-python $ocr --workers 3 --check
 
 # LIVE: only with operator authorization; short verification first, retention off.
-& $python -m exp_tracker.coordinator --db-roster $db --port 8766 --continuous `
+& $python -m exp_tracker.runtime.coordinator --db-roster $db --port 8766 --continuous `
   --ocr-python $ocr --workers 3 --max-attempts 6 --exit-after-capture
 ```
 
@@ -212,7 +212,7 @@ rollback/promotion requires separate operator review and is never automatic.
 Start the protected admin portal on its own loopback port, separate from capture:
 
 ```powershell
-& $python -m exp_tracker.admin_server --db $db --port 8890
+& $python -m exp_tracker.api.admin_server --db $db --port 8890
 ```
 
 In **Streamers**, choose **Add streamer**, enter its Twitch login and enable tracking. Automatic names are selected for new streamers;
@@ -271,7 +271,7 @@ then follow the [retention dry-run/copy rehearsal](existing-tracker-auto-adoptio
 before explicitly enabling it. Once approved:
 
 ```powershell
-& $python -m exp_tracker.coordinator --db-roster $db --port 8766 --continuous `
+& $python -m exp_tracker.runtime.coordinator --db-roster $db --port 8766 --continuous `
   --ocr-python $ocr --workers 3 --retention-24h
 ```
 

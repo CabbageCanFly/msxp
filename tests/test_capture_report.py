@@ -1,14 +1,14 @@
 """Capture logs preserve held readings, eligibility and freshness."""
 from datetime import datetime, timezone
 import pytest
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.store import Store
 
 
 @pytest.fixture
 def log_store(tmp_path):
     from datetime import timedelta
-    from exp_tracker import capture_report as module
+    from exp_tracker.runtime import capture_report as module
     database=tmp_path/'report.sqlite3'
     database.parent.mkdir(parents=True,exist_ok=True)
     with Store(database) as store:
@@ -46,8 +46,8 @@ def test_capture_log_reports_recovered_exp_and_freshness_instead_of_old_strict_o
 @pytest.mark.parametrize('kind',['level','identity','nested'])
 def test_capture_log_shows_held_hud_levels_and_reason_without_publishing_them(log_store,kind):
     from tests.test_autonomous_characters import record as capture
-    from exp_tracker.character_automation import level_held
-    from exp_tracker.diagnostics import identity_held
+    from exp_tracker.identity.character_automation import level_held
+    from exp_tracker.history.diagnostics import identity_held
     module,database,diagnostics=log_store
     current=capture(1,level=39,at=datetime.now(timezone.utc))
     current['neural_level']=dict(status='numeric_candidate',text='39',level=39,score=.99,preprocessing='neutral4',trusted=False)

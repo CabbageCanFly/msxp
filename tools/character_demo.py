@@ -18,13 +18,13 @@ import sys
 import threading
 import time
 
-from exp_tracker.character_automation import PLACEHOLDER_CHARACTER, AutonomousCharacters, name_evidence
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.pace_intervals import collect_observed, usable_endpoint
-from exp_tracker.product import reading
-from exp_tracker.rolling_history import recent_snapshot
-from exp_tracker.store import Store
+from exp_tracker.identity.character_automation import PLACEHOLDER_CHARACTER, AutonomousCharacters, name_evidence
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.history.pace_intervals import collect_observed, usable_endpoint
+from exp_tracker.history.product import reading
+from exp_tracker.history.rolling_history import recent_snapshot
+from exp_tracker.storage.store import Store
 
 ROOT = Path(__file__).resolve().parents[1] / 'private' / 'character-demo'
 DATABASE = ROOT / 'demo.sqlite3'
@@ -151,7 +151,7 @@ def create(*, now, path=DATABASE, characters=2, streamers=1, history=False):
             if [r[3] for r in rows] != sorted(r[3] for r in rows):raise ValueError(f'{channel}: earlier sessions overlap its recent readings')
             start(store, channel, 'synthetic-start' if channel == CHANNEL else f'synthetic-start-{channel}', rows[0][3])
             switches += append(store, rows, channel)
-        from exp_tracker.daily_snapshots import save as save_daily
+        from exp_tracker.history.daily_snapshots import save as save_daily
         for char in store.db.execute('SELECT c.id,c.label,c.streamer_id FROM characters c WHERE c.label!=?',('PendingOCR',)).fetchall():
             first=next((r for _,rows in streams for r in rows if r[0]==char['label']),None)
             if first is None:continue
@@ -284,7 +284,7 @@ def main(argv=None):
             if args.offline is not None:
                 offline = set(args.offline) if args.offline else known & set(OFFLINE)
                 if offline - known:raise ValueError(f'Unknown demo streams: {", ".join(sorted(offline - known))}')
-            from exp_tracker.server import create_server
+            from exp_tracker.api.server import create_server
             with create_server(DATABASE, port=args.port, public_only=True, background=True) as server:
                 demo_twitch(server, known, offline=offline)
                 if offline:print(f'Offline on Twitch: {", ".join(sorted(offline))}', flush=True)

@@ -1,7 +1,7 @@
 """The closed job list: exact reads, snapped near-misses, and everything else rejected."""
 import pytest
 
-from exp_tracker.jobs import match, min_level, next_level, table, tier
+from exp_tracker.identity.jobs import match, min_level, next_level, table, tier
 
 
 @pytest.mark.parametrize('text,job', [

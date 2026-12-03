@@ -113,7 +113,7 @@ def test_missing_crops_have_no_inference_time(bench):
 
 @pytest.mark.parametrize('padding,expected', [(0,(2,2,6,5)), (2,(0,0,8,7)), (4,(0,0,10,8))])
 def test_context_uses_original_floor_ceil_pixels_and_clamps_edges(bench, padding, expected):
-    from exp_tracker.models import Region
+    from exp_tracker.ocr.models import Region
     from PIL import Image
     region = Region(.21,.26,.51,.61)
     assert bench.context_box(region,(10,8),padding) == expected
@@ -128,14 +128,14 @@ def test_context_uses_original_floor_ceil_pixels_and_clamps_edges(bench, padding
 
 @pytest.mark.parametrize('padding,size', [(-2,(10,8)),(3,(10,8)),(8,(10,8)),(True,(10,8)),(2,(0,8))])
 def test_context_rejects_unplanned_padding_and_empty_frames(bench, padding, size):
-    from exp_tracker.models import Region
+    from exp_tracker.ocr.models import Region
     with pytest.raises(ValueError):
         bench.context_box(Region(0,0,1,1),size,padding)
 
 
 @pytest.mark.parametrize('padding,expected', [(2,(3,3,17,17)),(4,(1,1,19,19))])
 def test_context_expands_an_interior_region_exactly(bench, padding, expected):
-    from exp_tracker.models import Region
+    from exp_tracker.ocr.models import Region
     assert bench.context_box(Region(.25,.25,.75,.75),(20,20),padding) == expected
 
 

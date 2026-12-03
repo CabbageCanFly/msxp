@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-from exp_tracker.pace_intervals import collect,collect_observed,exp_interval,tracked_window
-from exp_tracker.product import reading,recent_windows,player,tracked_statistics,fraction,history
-from exp_tracker.publisher import board as listed
+from exp_tracker.history.pace_intervals import collect,collect_observed,exp_interval,tracked_window
+from exp_tracker.history.product import reading,recent_windows,player,tracked_statistics,fraction,history
+from exp_tracker.api.publisher import board as listed
 from tests.test_endpoint_pace import point,missing,snapshot,NOW
 from tests.test_product import tracking
 from tests.test_cross_level_product import replay
@@ -16,7 +16,7 @@ from tests.test_cross_level_product import replay
 
 def numeric(index,seconds,exp):
     from tests.test_exp_level_inference import display
-    from exp_tracker.exp_requirements import requirement
+    from exp_tracker.evidence.exp_requirements import requirement
     return point(index,seconds,exp,display(exp,requirement(69)['to_next']),level=69,source_identity='a'*64)
 
 
@@ -42,8 +42,8 @@ def inferred_dip():
 @pytest.mark.parametrize('level,misread,exp',[(40,10,265000),(41,1,72400)])
 @pytest.mark.parametrize('batch_size',[1,3])
 def test_contradicted_reader_agreement_cannot_become_a_gain_baseline(level,misread,exp,batch_size):
-    from exp_tracker.exp_requirements import requirement
-    from exp_tracker.pace_intervals import endpoint_interval,usable_endpoint,window_endpoints
+    from exp_tracker.evidence.exp_requirements import requirement
+    from exp_tracker.history.pace_intervals import endpoint_interval,usable_endpoint,window_endpoints
     from tests.test_exp_level_inference import display
     total=requirement(level)['to_next']
     rows=[point(i,20*(i-1),n,display(n,total),level=shown)
@@ -74,7 +74,7 @@ def test_contradicted_reader_agreement_cannot_become_a_gain_baseline(level,misre
 
 @pytest.mark.parametrize('batch_size',(1,3,7))
 def test_inferred_level_dip_cannot_create_a_false_cross_level_gain(batch_size):
-    from exp_tracker.pace_intervals import window_endpoints
+    from exp_tracker.history.pace_intervals import window_endpoints
     rows=inferred_dip()
     original=deepcopy(rows);snap=snapshot(rows,120)
     assert snap['observations'][3]['experimental_level']['value']==51
@@ -105,8 +105,8 @@ def test_inferred_dip_guard_respects_explicit_boundaries_and_reader_evidence(bou
 
 
 def test_inferred_dip_is_excluded_from_rolling_bars_and_cold_rebuild(tracking):
-    from exp_tracker.store import Store
-    from exp_tracker.diagnostics import Diagnostics
+    from exp_tracker.storage.store import Store
+    from exp_tracker.history.diagnostics import Diagnostics
     from tests.test_product import append
     path,store,d=tracking
     for r in inferred_dip():
@@ -157,7 +157,7 @@ def test_restart_first_failed_capture_does_not_clear_bound_numeric_endpoint():
 
 @pytest.mark.parametrize('boundary',['source','character','session','unbound_restart','file_restart','loss','incompatible','level'])
 def test_connection_metadata_preserves_gains_within_character_and_session_scope(boundary):
-    from exp_tracker.pace_intervals import window_endpoints
+    from exp_tracker.history.pace_intervals import window_endpoints
     rows=[numeric(1,0,10000),numeric(2,20,11000),numeric(3,40,13000),numeric(4,60,14000)]
     if boundary in ('source','character','session'):
         field={'source':'source_identity','character':'character_id','session':'session_id'}[boundary]
@@ -213,7 +213,7 @@ def test_public_gain_and_pace_share_selected_character_segments(tracking,switch_
     ('2026-10-19T11:28:56.524233+00:00',['20261019T103818Z-62816188','20261019T112644Z-9a0733f3','20261019T112802Z-be8257c7'],18252,10375,549538,567790),
     ('2026-10-19T10:40:56.881611+00:00',['20261019T095936Z-ef8a3750','20261019T103818Z-62816188'],18162,17175,370489,388651)])
 def test_saved_windows_and_public_api_share_numeric_totals(tracking,monkeypatch,as_of,folders,expected,strict_expected,first_exp,last_exp):
-    import exp_tracker.server as server_module
+    import exp_tracker.api.server as server_module
     from tests.test_server import request
     path,store,_=tracking;now=datetime.fromisoformat(as_of);d,_=replay(store,'streamer_a',folders,as_of=now)
     raw=[r[0] for r in store.db.execute('select payload_json from diagnostic_attempts order by id')]

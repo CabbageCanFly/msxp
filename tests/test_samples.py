@@ -6,8 +6,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 import pytest
 
-from exp_tracker.models import Reading, Region
-from exp_tracker.recognition import recognize
+from exp_tracker.ocr.models import Reading, Region
+from exp_tracker.ocr.recognition import recognize
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = {1: Reading(60, 71441, 5.90), 2: Reading(56, 641122, 65.59)}
@@ -36,7 +36,7 @@ def test_calibrated_sample(number):
 
 @pytest.mark.parametrize("number", [1, 2])
 def test_original_samples_with_live_font_profile(number):
-    from exp_tracker.glyphs import GlyphProfile
+    from exp_tracker.ocr.glyphs import GlyphProfile
     path = ROOT / "private/ocr-evaluation/glyph-profile.json"
     if not path.exists():
         pytest.skip("Private live-font calibration is intentionally excluded from Git")

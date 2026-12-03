@@ -4,10 +4,10 @@ from datetime import timedelta
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import project
-from exp_tracker.diagnostic_progress import percentage_point,progress
-from exp_tracker.product import refresh,window_comparisons
-from exp_tracker.exp_grammar import interpret_exp
+from exp_tracker.evidence.diagnostic_evidence import project
+from exp_tracker.evidence.diagnostic_progress import percentage_point,progress
+from exp_tracker.history.product import refresh,window_comparisons
+from exp_tracker.ocr.exp_grammar import interpret_exp
 from tests.test_diagnostic_evidence import neural
 from tests.test_diagnostic_progress import NOW
 from tests.test_hud_resilience import at,present
@@ -110,7 +110,7 @@ def test_context_state_is_identical_across_streamed_pages():
 
 
 def test_context_cannot_complete_a_strict_window_or_mask_a_level_up():
-    from exp_tracker.product import level_events
+    from exp_tracker.history.product import level_events
     rows=supported()+[example(3,'402.319[22.89%]',visual=None,level=57,score=.7)]
     rows += [example(i,'403,270[22.94%]') for i in range(4,22)]
     rows=project(rows);now=NOW+timedelta(seconds=300)

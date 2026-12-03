@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from .msxp import ROOT, path, settings
-from .store import Store
+from .storage.store import Store
 
 USABLE = ('diagnostic_pair', 'diagnostic_percentage_only')
 EDGE = timedelta(minutes=5)  # Recent captures and a pre-window capture establish coverage to this precision.
@@ -81,7 +81,7 @@ def summary(rows, now, window, overrides=None):
 
 def recovered_readings(store, found, now):
     """Before alerting, consult the same judged reading used by the website."""
-    from .diagnostics import Diagnostics
+    from .history.diagnostics import Diagnostics
     diagnostics = Diagnostics(store)
     for login, result in found.items():
         if not result['stuck']:continue

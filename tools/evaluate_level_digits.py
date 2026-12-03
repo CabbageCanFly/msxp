@@ -28,7 +28,7 @@ def classify(level, expected):
 
 
 def main(argv=None):
-    from exp_tracker.metrics import ResourceMonitor
+    from exp_tracker.runtime.metrics import ResourceMonitor
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest',type=Path)
     parser.add_argument('--profile',type=Path)
@@ -44,14 +44,14 @@ def main(argv=None):
     profile=load_profile(args.profile) if args.profile else None
     if args.profile:files.append(args.profile)
     if args.engine=='tesseract':
-        from exp_tracker.hud_locator import level_reading
-        from exp_tracker.recognition import configure_tesseract
+        from exp_tracker.ocr.hud_locator import level_reading
+        from exp_tracker.ocr.recognition import configure_tesseract
         configure_tesseract()
         files.append(Path(__file__).with_name('hud_locator.py'))
     prepared=[]
     if args.adaptive_results:
         from evaluate_adaptive_hud import frame_at
-        from exp_tracker.models import Region
+        from exp_tracker.ocr.models import Region
         files.append(args.adaptive_results)
         cached=json.loads(args.adaptive_results.read_text())
         rows={r['expected']['id']:r for r in cached['records']}

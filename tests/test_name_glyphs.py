@@ -5,8 +5,8 @@ import json
 from PIL import Image, ImageDraw
 import pytest
 
-from exp_tracker import name_glyphs as glyphs
-from exp_tracker.character_automation import name_evidence
+from exp_tracker.ocr import name_glyphs as glyphs
+from exp_tracker.identity.character_automation import name_evidence
 from tests.test_autonomous_characters import auto, sequence, record, config  # noqa: F401
 
 
@@ -76,7 +76,7 @@ def test_missing_bank_keeps_baseline(calibrated,monkeypatch):
 
 @pytest.mark.parametrize('reference',[None,'Ax00'])
 def test_capture_retains_raw_and_skips_unneeded_known_name_retry(calibrated,monkeypatch,reference):
-    from exp_tracker import capture_identity as character_identity
+    from exp_tracker.identity import capture_identity as character_identity
     from tests.test_capture_identity import make_frame, candidate, response
     monkeypatch.setattr(character_identity,'name_region',lambda *_:dict(box=[10,10,196,35]))
     state = character_identity.IdentityCapture('alpha',confirmed=reference)

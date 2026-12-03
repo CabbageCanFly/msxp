@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.server import create_server
-from exp_tracker.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.api.server import create_server
+from exp_tracker.storage.store import Store
 from tests.test_character_profiles import db, clock, CHANNEL, ALPHA, BETA, NOW, snapshot
 from tests.test_server import request
 
@@ -114,7 +114,7 @@ def test_changed_source_or_operator_revision_withholds_persisted_summary(db, clo
     with Store(db) as store:
         if change == 'clear':store.correct_manual(CHANNEL, 'clear-beta', BETA, clear=True, effective_at=NOW-timedelta(minutes=30))
         elif change == 'invalidation':
-            from exp_tracker.invalidations import Invalidations
+            from exp_tracker.evidence.invalidations import Invalidations
             row = store.db.execute('SELECT a.run_id,a.attempt_index,a.attempted_at FROM diagnostic_attempts a JOIN diagnostic_runs r ON r.run_id=a.run_id WHERE r.character_id=? LIMIT 1', (BETA,)).fetchone()
             spec = dict(action='invalidate', kind='diagnostic', identity=f'{row[0]}:{row[1]}', timestamp=row[2])
             service = Invalidations(store); preview = service.preview(CHANNEL, BETA, spec)
@@ -125,7 +125,7 @@ def test_changed_source_or_operator_revision_withholds_persisted_summary(db, clo
             payload = json.loads(row[1]);payload['current'] = False
             store.db.execute('UPDATE diagnostic_attempts SET payload_json=? WHERE id=?', (json.dumps(payload), row[0]))
         else:
-            import exp_tracker.publication_cache as module
+            import exp_tracker.api.publication_cache as module
             monkeypatch.setattr(module, 'code_revision', lambda: 'new-policy')
     with create_server(db, port=0, public_only=True, publication_cache=cache) as server:
         assert (CHANNEL, BETA) not in server.publisher.summaries

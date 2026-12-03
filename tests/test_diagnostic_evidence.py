@@ -3,14 +3,14 @@ from datetime import timedelta
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import consistency,project
-from exp_tracker.diagnostic_progress import progress
-from exp_tracker.product import reading
+from exp_tracker.evidence.diagnostic_evidence import consistency,project
+from exp_tracker.evidence.diagnostic_progress import progress
+from exp_tracker.history.product import reading
 from tests.test_diagnostic_progress import row,NOW
 
 
 def neural(index, text='713,015[45.13%]', level=65, score=.96, visual=63, **changes):
-    from exp_tracker.exp_grammar import interpret_exp
+    from exp_tracker.ocr.exp_grammar import interpret_exp
     parsed=interpret_exp(text)
     full=parsed['strict_full']
     return row(index, raw_text=text, candidate={k:full[k] for k in ('exp','percentage')} if full else None,
@@ -127,7 +127,7 @@ def test_historical_single_frame_level_errors_are_not_silently_corrected():
 
 @pytest.mark.parametrize('level', range(90, 100))
 def test_updated_requirements_validate_full_pairs_and_veto_bad_integers(level):
-    from exp_tracker.exp_requirements import requirement
+    from exp_tracker.evidence.exp_requirements import requirement
     exp = requirement(level)['to_next'] * 2438 // 10000
     assert consistency(dict(exp=str(exp), percentage='24.38'), level)['status'] == 'consistent'
     assert consistency(dict(exp='2458', percentage='45.09'), level)['status'] == 'invalid'

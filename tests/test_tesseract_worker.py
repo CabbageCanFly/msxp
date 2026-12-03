@@ -11,9 +11,9 @@ import pytest
 import pytesseract
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from exp_tracker import tesseract_worker as native  # noqa: E402
-from exp_tracker import recognition  # noqa: E402
-from exp_tracker.video import CaptureError  # noqa: E402
+from exp_tracker.ocr import tesseract_worker as native  # noqa: E402
+from exp_tracker.ocr import recognition  # noqa: E402
+from exp_tracker.runtime.video import CaptureError  # noqa: E402
 
 DICT = pytesseract.Output.DICT
 
@@ -185,7 +185,7 @@ def test_missing_native_library_fails_clearly_at_preflight(fake, monkeypatch):
 
 def test_engine_is_scoped_to_one_capture_attempt_and_its_thread(monkeypatch):
     monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    from exp_tracker import capture as shadow
+    from exp_tracker.runtime import capture as shadow
     from types import SimpleNamespace
 
     class Pool:
@@ -271,7 +271,7 @@ def test_worker_tsv_matches_pytesseract_and_settings_do_not_leak(real):
 @pytest.mark.parametrize('rows', [[60], [60, 470]], ids=['one_hud', 'two_huds'])
 def test_hud_localization_and_level_reading_are_identical_through_the_pool(real, rows, monkeypatch):
     monkeypatch.syspath_prepend(str(Path('tools').resolve()))
-    from exp_tracker import hud_locator as hud
+    from exp_tracker.ocr import hud_locator as hud
     pool, _ = real
     image = hud_frame(rows)
     def read():
@@ -305,7 +305,7 @@ def test_version_mismatch_is_refused():
 from tests.test_coordinator import main as run_main, multi, record  # noqa: E402,F401  (fixture reuse)
 from tests.test_automatic_adoption import legacy  # noqa: E402,F401
 from tests.test_db_streamer_roster import change, managed, run_db, running_roster  # noqa: E402,F401
-from exp_tracker.store import Store  # noqa: E402
+from exp_tracker.storage.store import Store  # noqa: E402
 
 
 class FakePool:
@@ -385,7 +385,7 @@ def test_db_roster_attempts_share_the_pool_across_an_identity_switch(running_ros
     assert set(map(id, pools)) == {id(made[1])} and made[1].size == 3 and made[1].closed
     assert counters['newcaster'] == 3
     with Store(path, read_only=True) as store:
-        from exp_tracker import streamer_roster as roster
+        from exp_tracker.storage import streamer_roster as roster
         newcaster = next(row for row in roster.status(store) if row['channel'] == 'newcaster')
         assert newcaster['character']['label'] == 'Alpha'
         assert not store.db.execute('PRAGMA foreign_key_check').fetchall()

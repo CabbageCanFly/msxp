@@ -5,11 +5,11 @@ import json
 from pathlib import Path
 import threading
 
-from exp_tracker.admin_server import AdminServer
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.server import create_server
-from exp_tracker.store import Store
+from exp_tracker.api.admin_server import AdminServer
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.api.server import create_server
+from exp_tracker.storage.store import Store
 
 
 def main():

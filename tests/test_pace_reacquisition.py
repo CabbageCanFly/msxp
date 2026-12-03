@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from exp_tracker.product import history,responsive_pace,window_comparisons
+from exp_tracker.history.product import history,responsive_pace,window_comparisons
 from tests.test_product import NOW,append,get,tracking
 
 
@@ -58,8 +58,8 @@ def test_matching_reacquisition_pools_only_valid_integer_edges(tracking):
 
 @pytest.mark.parametrize('kind',['conflict','level','loss','quarantine','duplicate','stale','crop','source','session','restart'])
 def test_hard_boundaries_block_crossing_and_keep_unrelated_same_context_intervals(tracking,kind):
-    from exp_tracker.pace_intervals import collect
-    from exp_tracker.product import reading
+    from exp_tracker.history.pace_intervals import collect
+    from exp_tracker.history.product import reading
     _,_,d=tracking
     seed(d);missing(d);full(d,5,497281,33.20);full(d,6,498030,33.25);full(d,7,498779,33.30)
     snap=d.snapshot('alpha',now=NOW+timedelta(seconds=90));row=snap['observations'][4]
@@ -93,7 +93,7 @@ def test_pool_ages_without_new_captures_and_expired_history_is_not_current(track
     old=get(d,601)
     assert old['responsive_pace']['recent_pool_expired']
     assert not old['responsive_pace']['active'] and old['responsive_pace']['retained_history']
-    from exp_tracker.product import refresh
+    from exp_tracker.history.product import refresh
     shown=refresh(old,now=NOW+timedelta(seconds=601),activity=dict(state='waiting'))
     assert shown['responsive_pace']['presentation']['state']=='historical'
     assert shown['responsive_pace']['presentation']['estimates']['exp_per_hour']
@@ -145,7 +145,7 @@ def test_clean_rotation_and_same_assignment_twitch_restart_retain_numeric_pool(t
     _,_,d=tracking
     seed(d);missing(d);full(d,5,497281,33.20);full(d,6,498030,33.25);full(d,7,498779,33.30)
     snap=d.snapshot('alpha',now=NOW+timedelta(seconds=90))
-    import exp_tracker.product as module
+    import exp_tracker.history.product as module
     from unittest.mock import patch
     for row in snap['observations']:
         row.update(source_identity='a'*64,coordinator_instance='b'*32)

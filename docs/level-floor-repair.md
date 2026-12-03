@@ -23,9 +23,9 @@ version only repairs the explicitly selected character. These are examples for a
 
 ```powershell
 $env:PYTHONPATH=(Resolve-Path src).Path # Use this checkout, including with the shared OCR virtualenv.
-python -m exp_tracker.manual_admin --db private/recovery/disposable.sqlite3 --channel alpha inspect
+python -m exp_tracker.storage.manual_admin --db private/recovery/disposable.sqlite3 --channel alpha inspect
 
-python -m exp_tracker.manual_admin --db private/recovery/disposable.sqlite3 --channel alpha repair-floor preview `
+python -m exp_tracker.storage.manual_admin --db private/recovery/disposable.sqlite3 --channel alpha repair-floor preview `
   --character-id 1 --character Alpha --since "2026-10-19T12:00:45Z" `
   --at "2026-10-19T12:02:00Z" --level 67 --exp 1000 `
   --reason "Reviewed original footage: repeated 87 OCR was actually level 67." `
@@ -51,7 +51,7 @@ now. It is not an earned-EXP observation.
 Review the full JSON. Then paste the **actual printed token**, quoting its `>`:
 
 ```powershell
-python -m exp_tracker.manual_admin --db private/recovery/disposable.sqlite3 --channel alpha repair-floor apply `
+python -m exp_tracker.storage.manual_admin --db private/recovery/disposable.sqlite3 --channel alpha repair-floor apply `
   --character-id 1 --character Alpha --preview private/recovery/repair.json `
   --confirm "repair:alpha:1:87->67:PRINTED_HASH" `
   --backup private/recovery/before-repair.sqlite3

@@ -7,8 +7,8 @@ import time
 
 from PIL import Image
 
-from exp_tracker.models import Region
-from exp_tracker.recognition import recognize
+from exp_tracker.ocr.models import Region
+from exp_tracker.ocr.recognition import recognize
 
 root = Path(__file__).resolve().parents[1]
 for number in (1, 2):

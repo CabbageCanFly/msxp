@@ -5,8 +5,8 @@ import sqlite3
 
 import pytest
 
-from exp_tracker import streamer_aliases as aliases, streamer_merge as merge, streamer_roster as roster
-from exp_tracker.store import Store, utc
+from exp_tracker.storage import streamer_aliases as aliases, streamer_merge as merge, streamer_roster as roster
+from exp_tracker.storage.store import Store, utc
 
 
 def change(store,login,**settings):
@@ -183,7 +183,7 @@ def test_repeated_username_changes_flatten_previous_links(fixture):
 
 
 def test_public_redirects_profiles_metadata_and_daily_history(fixture):
-    from exp_tracker.server import create_server
+    from exp_tracker.api.server import create_server
     from tests.test_server import request
     from tests.test_character_profiles import get
     path,old,alt,new,other=fixture

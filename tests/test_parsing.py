@@ -2,8 +2,8 @@ import math
 
 import pytest
 
-from exp_tracker.models import Reading, Region, reading_errors
-from exp_tracker.parsing import parse_exp, parse_level
+from exp_tracker.ocr.models import Reading, Region, reading_errors
+from exp_tracker.ocr.parsing import parse_exp, parse_level
 
 
 @pytest.mark.parametrize("text,expected", [

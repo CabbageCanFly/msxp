@@ -2,10 +2,10 @@
 
 import pytest
 
-from exp_tracker.exp_requirements import community_table, requirement
-from exp_tracker.models import Reading, reading_errors
-from exp_tracker.exp_grammar import interpret_exp, propose_full_exp
-from exp_tracker.diagnostic_types import parse_percentage_only
+from exp_tracker.evidence.exp_requirements import community_table, requirement
+from exp_tracker.ocr.models import Reading, reading_errors
+from exp_tracker.ocr.exp_grammar import interpret_exp, propose_full_exp
+from exp_tracker.ocr.diagnostic_types import parse_percentage_only
 
 
 @pytest.mark.parametrize('raw,full,percentage', [
@@ -100,7 +100,7 @@ def test_new_shadow_default_is_portable_public_data_not_a_recognition_cap(monkey
     import json
     from pathlib import Path
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/'tools'))
-    shadow = importlib.import_module('exp_tracker.capture')
+    shadow = importlib.import_module('exp_tracker.runtime.capture')
     args = shadow.parser().parse_args(['--file', 'synthetic.mp4', '--output', 'private/new.jsonl'])
     assert args.requirements.is_file() and 'private' not in args.requirements.parts
     data = json.loads(args.requirements.read_text())
@@ -110,5 +110,5 @@ def test_new_shadow_default_is_portable_public_data_not_a_recognition_cap(monkey
     assert result['relation'] == 'agreement_not_verification' and result['trusted'] is False
     assert shadow.level_evidence([100, 1.0], 200, levels)['relation'] == 'unsupported_visual_level'
     # This archived relation concerns table availability; visual level 200 remains valid.
-    from exp_tracker.diagnostic_log import observation
+    from exp_tracker.evidence.diagnostic_log import observation
     assert observation(dict(visual_level=200))['visual_level'] == 200

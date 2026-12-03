@@ -5,10 +5,10 @@ import sqlite3
 
 import pytest
 
-from exp_tracker.admin_server import AdminServer, Handler
-from exp_tracker.schema import STATEMENTS, MIGRATION_2, MIGRATION_3
-from exp_tracker.server import create_server
-from exp_tracker.store import Store
+from exp_tracker.api.admin_server import AdminServer, Handler
+from exp_tracker.storage.schema import STATEMENTS, MIGRATION_2, MIGRATION_3
+from exp_tracker.api.server import create_server
+from exp_tracker.storage.store import Store
 from tests.test_manual_admin import at, current
 from tests.test_product import tracking
 from tests.test_server import MemorySocket, request as public_request

@@ -12,8 +12,8 @@ from PIL import Image, ImageDraw
 
 from check_exp_consistency import MODES, assess
 from evaluate_live_grammar import agreement
-from exp_tracker.exp_requirements import community_table
-from exp_tracker.exp_grammar import interpret_exp, propose_full_exp
+from exp_tracker.evidence.exp_requirements import community_table
+from exp_tracker.ocr.exp_grammar import interpret_exp, propose_full_exp
 from review_ocr import private, read_run, read_sealed, digest, dump_new
 
 

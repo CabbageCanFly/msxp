@@ -1,5 +1,5 @@
-from exp_tracker.glyphs import guard_unverified_exp as _guard_unverified_exp
-from exp_tracker.models import Reading, Recognition
+from exp_tracker.ocr.glyphs import guard_unverified_exp as _guard_unverified_exp
+from exp_tracker.ocr.models import Reading, Recognition
 import json
 import pytest
 

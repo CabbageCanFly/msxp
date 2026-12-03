@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from exp_tracker import rolling_history
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.product import player
-from exp_tracker.store import Store
+from exp_tracker.history import rolling_history
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.history.product import player
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking,NOW
 from tests.test_diagnostic_history import config,rotate
 from tests.test_tracked_exp_totals import save
@@ -204,8 +204,8 @@ def test_saved_logs_match_full_replay_while_streamed(tmp_path,channel):
 
 
 def test_homepage_and_character_api_share_one_card_computation_per_revision(tracking,monkeypatch):
-    import exp_tracker.diagnostics as diagnostics_module
-    import exp_tracker.server as server_module
+    import exp_tracker.history.diagnostics as diagnostics_module
+    import exp_tracker.api.server as server_module
     from tests.test_server import request
     class Clock(datetime):
         at=NOW+timedelta(seconds=100)

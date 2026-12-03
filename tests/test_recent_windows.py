@@ -4,10 +4,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from exp_tracker.diagnostic_progress import progress
-from exp_tracker.product import window_comparisons, player, PRODUCT_ROWS
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.store import Store
+from exp_tracker.evidence.diagnostic_progress import progress
+from exp_tracker.history.product import window_comparisons, player, PRODUCT_ROWS
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.store import Store
 from tests.test_diagnostic_progress import row, NOW
 from tests.test_diagnostic_history import config, fill, rotate
 from tests.test_diagnostics import configured
@@ -110,10 +110,10 @@ def test_sqlite_product_history_spans_clean_rotations_but_advanced_pages_stay_bo
         assert snap['coverage']['history_limit']==PRODUCT_ROWS
         assert not store.db.execute('select 1 from observations').fetchone()
         # Both real HTTP paths consume the same bounded SQLite projection.
-        import exp_tracker.server as http
-        import exp_tracker.diagnostics as persistence
+        import exp_tracker.api.server as http
+        import exp_tracker.history.diagnostics as persistence
         from tests.test_server import request
-        from exp_tracker.publisher import board as listed,public
+        from exp_tracker.api.publisher import board as listed,public
         import json
         class Clock(datetime):
             @classmethod

@@ -21,10 +21,10 @@ private config and explicit character assignments.
 
 ```powershell
 # Read-only verification: OAuth + Helix only; no Streamlink, video or thumbnails.
-.\.venv\Scripts\python -m exp_tracker.twitch_probe --status-only streamer_a streamer_b
+.\.venv\Scripts\python -m exp_tracker.twitch.twitch_probe --status-only streamer_a streamer_b
 
 # Read-only website over the existing DB; this starts no capture.
-.\.venv\Scripts\python -m exp_tracker.server --db private/multi-alpha/live-local.sqlite3 --diagnostic-dashboard --twitch-status
+.\.venv\Scripts\python -m exp_tracker.api.server --db private/multi-alpha/live-local.sqlite3 --diagnostic-dashboard --twitch-status
 
 # Preflight your existing multi-stream config; no Twitch connections.
 .\.venv\Scripts\python tools/multi_alpha.py --config private/multi-alpha/config.json --check --twitch-status
@@ -132,7 +132,7 @@ succeeded with managed app credentials: Streamer_A live, CharB offline. The enti
 command took 0.81s on this workstation; this is one observation, not a latency
 guarantee. Expiry, revocation and 401/429 behavior used mocks, not forced live faults.
 
-Changed implementation: `src/exp_tracker/twitch_auth.py`, `twitch_probe.py`,
+Changed implementation: `src/exp_tracker/twitch/twitch_auth.py`, `twitch_probe.py`,
 `server.py`; `.env.example`; focused tests in `tests/test_twitch_auth.py`,
 `test_twitch_probe.py`, `test_hud_resilience.py`; isolated browser fixture in
 `tools/product_updates_fixture.py`; README, this guide and the status guide.

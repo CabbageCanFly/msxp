@@ -9,13 +9,13 @@ import time
 
 import pytest
 
-from exp_tracker import automatic_adoption as adoption
-from exp_tracker.character_automation import AutonomousCharacters, original
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.store import Store
-from exp_tracker.retention import prune
-from exp_tracker.invalidations import Invalidations
-from exp_tracker.writer_lock import writer_lease
+from exp_tracker.identity import automatic_adoption as adoption
+from exp_tracker.identity.character_automation import AutonomousCharacters, original
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.store import Store
+from exp_tracker.storage.retention import prune
+from exp_tracker.evidence.invalidations import Invalidations
+from exp_tracker.storage.writer_lock import writer_lease
 from tests.test_autonomous_characters import record, config as header, AT
 from tests.test_coordinator import multi  # noqa: F401
 from tests.test_identity_coordinator import SCHEDULE
@@ -302,7 +302,7 @@ def test_adoption_preserves_compacted_checkpoints_and_daily_snapshots(legacy):
 
 
 def test_public_and_obs_selection_stays_channel_scoped_after_adoption(legacy):
-    from exp_tracker.server import create_server
+    from exp_tracker.api.server import create_server
     from tests.test_server import request
     from tests.test_character_profiles import get
     _,_,_,db,mappings=legacy

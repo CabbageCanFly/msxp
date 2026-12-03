@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from exp_tracker.schema import STATEMENTS, VERSION
-from exp_tracker.store import Store
+from exp_tracker.storage.schema import STATEMENTS, VERSION
+from exp_tracker.storage.store import Store
 
 
 START = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -27,7 +27,7 @@ def store(tmp_path):
 
 @pytest.mark.parametrize('allow_migration',[True,False])
 def test_fresh_store_initializes_schema11_without_bootstrapping_roster(tmp_path,allow_migration):
-    from exp_tracker.streamer_roster import ready
+    from exp_tracker.storage.streamer_roster import ready
     path=tmp_path/'new.sqlite3'
     with Store(path,allow_migration=allow_migration) as store:
         assert store.schema_version==11 and not ready(store)

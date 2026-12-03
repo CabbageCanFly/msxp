@@ -19,9 +19,9 @@ import time
 
 # The experiment environment need not install the production project's dependencies.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from exp_tracker.diagnostic_geometry import context_box
-from exp_tracker.diagnostic_ocr import NUMBER, PERCENT, interpret
-from exp_tracker.models import Region
+from exp_tracker.ocr.diagnostic_geometry import context_box
+from exp_tracker.ocr.diagnostic_ocr import NUMBER, PERCENT, interpret
+from exp_tracker.ocr.models import Region
 
 
 def digit_edits(observed, expected):

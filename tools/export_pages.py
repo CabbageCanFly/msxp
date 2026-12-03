@@ -28,7 +28,7 @@ WEB = ROOT / 'src' / 'exp_tracker' / 'web'
 DEFAULT_OUT = ROOT / 'dist' / 'pages'
 # Lets a rerun replace its own previous output, and nothing else.
 MARKER = '.msxp-pages-export'
-# Same exact-origin rule as exp_tracker.server.ORIGIN (a test keeps them identical): https, or http only for localhost.
+# Same exact-origin rule as exp_tracker.api.server.ORIGIN (a test keeps them identical): https, or http only for localhost.
 LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 ORIGIN = re.compile(rf"https://{LABEL}(?:\.{LABEL})+(?::[0-9]{{1,5}})?|http://(?:localhost|127\.0\.0\.1)(?::[0-9]{{1,5}})?")
 

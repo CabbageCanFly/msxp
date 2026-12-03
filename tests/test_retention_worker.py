@@ -6,9 +6,9 @@ import sqlite3
 
 import pytest
 
-from exp_tracker import retention
-from exp_tracker.retention import live_runs, maintenance_pass, prune, checkpoint
-from exp_tracker.store import Store
+from exp_tracker.storage import retention
+from exp_tracker.storage.retention import live_runs, maintenance_pass, prune, checkpoint
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking, NOW  # noqa: F401
 from tests.test_diagnostic_history import config
 from tests.test_retention import chain, metrics
@@ -108,7 +108,7 @@ def test_pass_is_bounded_reports_and_is_idempotent(tracking, tmp_path):
 
 
 def test_cli_refuses_overlap_and_dry_run_writes_nothing(tracking, capsys):
-    from exp_tracker.writer_lock import writer_lease
+    from exp_tracker.storage.writer_lock import writer_lease
     path, store, d = tracking; chain(d); store.db.close()
     before = path.read_bytes()
     assert retention.main(['--db', str(path)]) == 0
@@ -122,7 +122,7 @@ def test_cli_refuses_overlap_and_dry_run_writes_nothing(tracking, capsys):
 
 def test_file_cleanup_keeps_live_logs_the_open_operator_log_and_files_in_use(tracking, tmp_path, monkeypatch):
     from pathlib import Path
-    from exp_tracker.retention_files import cleanup, current_operator_log, own
+    from exp_tracker.storage.retention_files import cleanup, current_operator_log, own
     path, store, d = tracking; chain(d)
     root = tmp_path / 'logs'; old = NOW.timestamp()
     def directory(name):

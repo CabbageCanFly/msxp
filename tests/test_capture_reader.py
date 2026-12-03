@@ -12,14 +12,14 @@ from types import SimpleNamespace
 from PIL import Image
 import pytest
 
-from exp_tracker.models import Region
-from exp_tracker.video import CaptureError, Frame, Source
+from exp_tracker.ocr.models import Region
+from exp_tracker.runtime.video import CaptureError, Frame, Source
 
 
 @pytest.fixture
 def shadow(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / 'tools'))
-    return importlib.import_module('exp_tracker.capture')
+    return importlib.import_module('exp_tracker.runtime.capture')
 
 
 @pytest.fixture
@@ -116,7 +116,7 @@ def test_stale_frame_never_runs_locator(shadow, frame):
     (OSError('private path'),None),
 ])
 def test_localization_failure_retains_only_allowlisted_worker_reason(shadow,frame,failure,safe_reason):
-    from exp_tracker.diagnostic_log import observation
+    from exp_tracker.evidence.diagnostic_log import observation
     def broken(image):raise failure
     result=analyze(shadow,frame,locator=broken)
     assert result['status']=='unavailable' and not result['current']

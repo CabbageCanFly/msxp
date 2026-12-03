@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from exp_tracker.character_automation import original
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.store import Store
+from exp_tracker.identity.character_automation import original
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.store import Store
 from tests.test_identity_coordinator import coordinator, payloads, BASE  # noqa: F401
 from tests.test_coordinator import multi  # noqa: F401
 

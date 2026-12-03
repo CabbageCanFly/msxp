@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-from exp_tracker import streamlink_playback as playback, twitch_auth
-from exp_tracker.video import Source
+from exp_tracker.twitch import streamlink_playback as playback, twitch_auth
+from exp_tracker.runtime.video import Source
 
 
 @pytest.fixture(autouse=True)
@@ -19,7 +19,7 @@ def private_credentials(tmp_path, monkeypatch):
 def test_dotenv_token_and_environment_precedence(monkeypatch):
     twitch_auth.DEFAULT_ENV_FILE.write_text('TWITCH_CLIENT_SECRET="unrelated bad value"\nTWITCH_PLAYBACK_TOKEN=fileToken123\n')
     assert playback.playback_token() == 'fileToken123'
-    assert Source('twitch', 'example').streamlink_command()[2] == 'exp_tracker.streamlink_playback'
+    assert Source('twitch', 'example').streamlink_command()[2] == 'exp_tracker.twitch.streamlink_playback'
     assert 'TWITCH_PLAYBACK_TOKEN' not in os.environ
     monkeypatch.setenv('TWITCH_PLAYBACK_TOKEN', 'environmentToken456')
     assert playback.playback_token() == 'environmentToken456'

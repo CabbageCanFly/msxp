@@ -4,11 +4,11 @@ import json
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.publisher import public
-from exp_tracker.rolling_history import recent_snapshot
-from exp_tracker.server import create_server
-from exp_tracker.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.api.publisher import public
+from exp_tracker.history.rolling_history import recent_snapshot
+from exp_tracker.api.server import create_server
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking, NOW, get
 from tests.test_publisher import clock
 from tests.test_diagnostic_history import config
@@ -72,7 +72,7 @@ def test_character_sighting_ignores_failed_stale_missing_and_held_frames(trackin
 
 
 def test_retained_sighting_uses_observed_display_time_not_last_failed_poll(tracking):
-    from exp_tracker.retention import prune
+    from exp_tracker.storage.retention import prune
     _, store, d = tracking
     for i in range(1, 4):save(d, 'run', i, (i-1)*20, 3300+i*5)
     save(d, 'run', 4, 80, 0, missing=True)

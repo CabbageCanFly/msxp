@@ -7,7 +7,7 @@ from pathlib import Path
 import statistics
 import time
 
-from exp_tracker.exp_grammar import propose_full_exp
+from exp_tracker.ocr.exp_grammar import propose_full_exp
 from review_ocr import private, read_run, read_sealed, digest, dump_new
 
 

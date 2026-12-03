@@ -11,7 +11,7 @@ import subprocess
 from PIL import Image
 import pytest
 
-from exp_tracker.video import CaptureError, Frame, VideoSession
+from exp_tracker.runtime.video import CaptureError, Frame, VideoSession
 
 
 @pytest.fixture

@@ -6,16 +6,16 @@ import os
 from PIL import Image
 import pytest
 
-from exp_tracker.twitch_probe import capture_paused, outside_maplestory, inspect_thumbnail, main, thumbnail_url
-from exp_tracker.twitch_probe import MAX_STREAM_PAGES,StreamAvailability,helix
+from exp_tracker.twitch.twitch_probe import capture_paused, outside_maplestory, inspect_thumbnail, main, thumbnail_url
+from exp_tracker.twitch.twitch_probe import MAX_STREAM_PAGES,StreamAvailability,helix
 
 
 @pytest.fixture(autouse=True)
 def isolated_manual_auth(monkeypatch,tmp_path):
     # Legacy status/pagination tests must never load the operator's real .env.
-    monkeypatch.setattr('exp_tracker.twitch_auth.DEFAULT_ENV_FILE',tmp_path/'absent.env')
+    monkeypatch.setattr('exp_tracker.twitch.twitch_auth.DEFAULT_ENV_FILE',tmp_path/'absent.env')
     monkeypatch.delenv('TWITCH_CLIENT_SECRET',raising=False)
-    monkeypatch.setattr('exp_tracker.twitch_auth.oauth_json',lambda request:
+    monkeypatch.setattr('exp_tracker.twitch.twitch_auth.oauth_json',lambda request:
         dict(client_id=os.environ.get('TWITCH_CLIENT_ID'),expires_in=7200))
 
 
@@ -236,7 +236,7 @@ def test_helix_encodes_multiple_logins_and_bounds_response(monkeypatch):
         assert 'user_login=alpha&user_login=beta' in request.full_url
         assert request.get_header('Authorization')=='Bearer token' and timeout==3
         return Response()
-    monkeypatch.setattr('exp_tracker.twitch_probe.urlopen',open)
+    monkeypatch.setattr('exp_tracker.twitch.twitch_probe.urlopen',open)
     assert helix('streams',dict(user_login=['alpha','beta']), 'client','token',timeout=3)==dict(data=[])
 
 

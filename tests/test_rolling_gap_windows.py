@@ -4,12 +4,12 @@ from datetime import timedelta
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.pace_intervals import window_endpoints
-from exp_tracker.product import fraction,player,recent_windows,tracked_statistics
-from exp_tracker.retention import prune
-from exp_tracker.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.history.pace_intervals import window_endpoints
+from exp_tracker.history.product import fraction,player,recent_windows,tracked_statistics
+from exp_tracker.storage.retention import prune
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking,NOW
 from tests.test_tracked_exp_totals import save
 
@@ -129,7 +129,7 @@ def test_24h_boundary_crossing_interval_survives_pruning_its_old_endpoint(tracki
 
 
 def test_boundary_crossing_gain_does_not_force_continuous_card_rebuilds():
-    from exp_tracker.diagnostics import due
+    from exp_tracker.history.diagnostics import due
     built=NOW+timedelta(minutes=60)
     pace=dict(start=(NOW+timedelta(minutes=20)).isoformat(),end=built.isoformat(),trend_seconds=1800)
     packet=dict(responsive_pace=pace,recent_windows={'30':dict(pace=pace,available=True)})
@@ -143,8 +143,8 @@ def test_boundary_crossing_gain_does_not_force_continuous_card_rebuilds():
 def test_duplicate_old_frame_and_invalid_evidence_cannot_create_extra_gain():
     from tests.test_endpoint_pace import snapshot,missing
     from tests.test_observed_endpoint_totals import numeric
-    from exp_tracker.pace_intervals import collect_observed
-    from exp_tracker.product import reading
+    from exp_tracker.history.pace_intervals import collect_observed
+    from exp_tracker.history.product import reading
     rows=[numeric(1,0,10000),numeric(2,60,11000),dict(numeric(3,120,10000),frame_sha256=f'{1:064x}'),
           missing(4,180),numeric(5,240,12000)]
     now=NOW+timedelta(seconds=240);snap=snapshot(rows,240)

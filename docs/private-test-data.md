@@ -116,7 +116,7 @@ without writing. On 2026-10-23 all 414 crops above came back identical.
 
 ## The live reader on real footage
 
-`tests/test_recorded_streams.py` runs the reader the tracker actually uses (`exp_tracker.capture.analyze`:
+`tests/test_recorded_streams.py` runs the reader the tracker actually uses (`exp_tracker.runtime.capture.analyze`:
 HUD localization, Tesseract and the RapidOCR worker) on the golden frames, or on frames decoded from the
 recordings when those are absent. `extract_test_frames.py --check` proves the two are pixel-identical. It checks two things: the reader never accepts a wrong EXP pair, and frames
 it read correctly before still read correctly. By default every 5th frame runs (about 30 s);

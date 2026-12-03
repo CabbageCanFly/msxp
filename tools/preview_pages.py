@@ -113,7 +113,7 @@ def with_api(database, out, port=0, *, live=False, demo=False):
     The preview binds first so the API can allow exactly its origin; the API then takes an
     OS-assigned port and the export is built for it. Returns (preview, api), not yet serving.
     """
-    from exp_tracker.server import create_server  # The project's environment; only this mode needs it.
+    from exp_tracker.api.server import create_server  # The project's environment; only this mode needs it.
     preview = PreviewServer(('127.0.0.1', port), BaseHTTPRequestHandler)
     api = None
     try:
@@ -151,7 +151,7 @@ def main(argv=None):
         if args.api_db:
             preview, api = with_api(args.api_db, args.dir or dist / 'pages-local', args.port, live=args.live, demo=args.demo)
             if args.demo:
-                from exp_tracker.store import Store
+                from exp_tracker.storage.store import Store
                 with Store(args.api_db,read_only=True) as store:channels=[r[0] for r in store.db.execute('SELECT login FROM streamers')]
                 character_demo.demo_twitch(api, channels, offline=character_demo.OFFLINE)
             threading.Thread(target=api.serve_forever, daemon=True).start()

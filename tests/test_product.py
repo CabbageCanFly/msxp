@@ -3,12 +3,12 @@ import json
 
 import pytest
 
-from exp_tracker.store import Store
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.product import player
-from exp_tracker.publisher import public
-from exp_tracker.server import create_server
-from exp_tracker.publisher import board as listed
+from exp_tracker.storage.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.history.product import player
+from exp_tracker.api.publisher import public
+from exp_tracker.api.server import create_server
+from exp_tracker.api.publisher import board as listed
 from tests.test_server import request
 
 NOW=datetime(2026,1,1,tzinfo=timezone.utc)
@@ -101,8 +101,8 @@ def test_stale_player_exposes_retained_full_exp_as_last_seen(tracking):
 def test_published_last_seen_survives_failed_history_restart_and_retention(tracking,full):
     from tests.test_tracked_exp_totals import save
     from tests.test_diagnostic_history import config
-    from exp_tracker.retention import prune
-    from exp_tracker.product import PRODUCT_ROWS
+    from exp_tracker.storage.retention import prune
+    from exp_tracker.history.product import PRODUCT_ROWS
     path,store,d=tracking
     for i in range(1,4):save(d,'run',i,(i-1)*20,3300+i*5,full=full)
     original=get(d,40)['reading']
@@ -235,8 +235,8 @@ def test_product_and_diagnostic_apis_share_integer_veto_without_rewriting_saved_
 
 
 def test_percentage_exp_estimate_is_separate_exact_bounded_and_does_not_replace_raw(tracking):
-    from exp_tracker.exp_consistency import assess
-    from exp_tracker.product import fraction
+    from exp_tracker.evidence.exp_consistency import assess
+    from exp_tracker.history.product import fraction
     from fractions import Fraction
     _,store,d=tracking
     append(d,1,'[67.72%]',visual_level=65,
@@ -281,12 +281,12 @@ def test_raw_exp_priority_and_unresolved_level_never_become_computed_readings(tr
 
 
 def test_estimate_abstains_when_neither_hypothesis_has_a_compatible_integer():
-    from exp_tracker.product import percentage_exp
+    from exp_tracker.history.product import percentage_exp
     assert percentage_exp(5000,dict(value=1,status='agreement')) is None  # 15 EXP requirement cannot display 50.00%.
 
 
 def test_card_window_covers_ninety_minutes_at_any_capture_interval():
-    from exp_tracker.product import card_rows,PRODUCT_ROWS
+    from exp_tracker.history.product import card_rows,PRODUCT_ROWS
     assert [card_rows(i) for i in (20,15,10,20.0)]==[270,360,540,270]
     assert card_rows(3)==PRODUCT_ROWS and card_rows(7)==PRODUCT_ROWS  # Capped: the window never grows past 640.
     assert all(card_rows(i)*i>=5400 for i in (9,10,15,20,30,60))  # Always at least 90 minutes when uncapped.
@@ -294,7 +294,7 @@ def test_card_window_covers_ninety_minutes_at_any_capture_interval():
 
 
 def test_exp_change_is_remembered_but_every_caller_gets_its_own_copy():
-    from exp_tracker.product import exp_change,_exp_change
+    from exp_tracker.history.product import exp_change,_exp_change
     first=exp_change(3300,3350,64)
     fresh=_exp_change.__wrapped__(3300,3350,64)
     assert first==fresh

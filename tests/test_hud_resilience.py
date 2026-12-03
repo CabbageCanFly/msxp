@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.product import history,player,refresh
-from exp_tracker.store import Store
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.history.product import history,player,refresh
+from exp_tracker.storage.store import Store
 from tests.test_product import NOW,append,tracking
 from tests.test_server import request
 
@@ -109,9 +109,9 @@ def test_restart_restores_evidence_but_does_not_join_new_run(tracking):
 
 
 def test_real_sqlite_http_batches_official_status_separately_from_capture(tracking,monkeypatch):
-    from exp_tracker.server import create_server
-    from exp_tracker.twitch_probe import StreamAvailability
-    from exp_tracker.twitch_auth import AppTokens
+    from exp_tracker.api.server import create_server
+    from exp_tracker.twitch.twitch_probe import StreamAvailability
+    from exp_tracker.twitch.twitch_auth import AppTokens
     path,store,d=tracking
     at(d,1,0,'[33.00%]');at(d,2,20,'[33.02%]')
     store.add_channel('beta');cid=store.add_character('beta','Other')

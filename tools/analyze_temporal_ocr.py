@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from exp_tracker.diagnostic_ocr import bracketed_pair, interpret
+from exp_tracker.ocr.diagnostic_ocr import bracketed_pair, interpret
 
 
 def complete_pair(text):

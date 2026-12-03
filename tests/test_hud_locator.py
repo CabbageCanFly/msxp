@@ -9,9 +9,9 @@ import weakref
 from PIL import Image
 import pytest
 
-from exp_tracker.models import Region
+from exp_tracker.ocr.models import Region
 
-from exp_tracker import hud_locator as hud
+from exp_tracker.ocr import hud_locator as hud
 from tools import evaluate_profile_hud as profile_hud
 
 

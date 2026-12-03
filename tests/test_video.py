@@ -10,7 +10,7 @@ import time
 from PIL import Image
 import pytest
 
-from exp_tracker.video import CaptureError, Frame, Source, VideoSession, ffmpeg_command, read_png, read_ppm
+from exp_tracker.runtime.video import CaptureError, Frame, Source, VideoSession, ffmpeg_command, read_png, read_ppm
 
 
 def png_bytes():
@@ -152,7 +152,7 @@ def test_safe_error_classification(text, reason):
 @pytest.mark.parametrize('kind',['file','twitch'])
 def test_real_hung_capture_children_timeout_and_are_reaped(monkeypatch,kind):
     command=[sys.executable,'-c','import time; time.sleep(60)']
-    monkeypatch.setattr('exp_tracker.video.ffmpeg_command',lambda *a,**kw:command)
+    monkeypatch.setattr('exp_tracker.runtime.video.ffmpeg_command',lambda *a,**kw:command)
     monkeypatch.setattr(Source,'streamlink_command',lambda _:command)
     started=time.monotonic()
     session=VideoSession(Source(kind,'synthetic'))
@@ -169,7 +169,7 @@ def test_real_hung_capture_children_timeout_and_are_reaped(monkeypatch,kind):
 
 
 def test_real_decoder_exit_is_unavailable_not_a_fresh_frame(monkeypatch):
-    monkeypatch.setattr('exp_tracker.video.ffmpeg_command',lambda *a,**kw:[sys.executable,'-c','raise SystemExit(2)'])
+    monkeypatch.setattr('exp_tracker.runtime.video.ffmpeg_command',lambda *a,**kw:[sys.executable,'-c','raise SystemExit(2)'])
     session=VideoSession(Source('file','synthetic'))
     try:
         with pytest.raises(CaptureError,match='source_ended'):
@@ -187,7 +187,7 @@ def test_live_small_producer_chunk_reaches_decoder_without_filling_relay_buffer(
         f'import sys,time; data=sys.stdin.buffer.read({len(payload)}); '
         'sys.stdout.buffer.write(data); sys.stdout.buffer.flush(); time.sleep(60)']
     monkeypatch.setattr(Source,'streamlink_command',lambda _:producer)
-    monkeypatch.setattr('exp_tracker.video.ffmpeg_command',lambda *a,**kw:decoder)
+    monkeypatch.setattr('exp_tracker.runtime.video.ffmpeg_command',lambda *a,**kw:decoder)
     session=VideoSession(Source('twitch','synthetic'))
     try:
         assert session.frame(timeout=2).data==payload
@@ -203,7 +203,7 @@ def test_live_short_stderr_is_available_for_safe_failure_classification(monkeypa
         'sys.stderr.flush(); time.sleep(60)']
     decoder=[sys.executable,'-c','import time; time.sleep(60)']
     monkeypatch.setattr(Source,'streamlink_command',lambda _:producer)
-    monkeypatch.setattr('exp_tracker.video.ffmpeg_command',lambda *a,**kw:decoder)
+    monkeypatch.setattr('exp_tracker.runtime.video.ffmpeg_command',lambda *a,**kw:decoder)
     session=VideoSession(Source('twitch','synthetic'))
     try:
         with pytest.raises(CaptureError,match='^access_denied$'):
@@ -217,7 +217,7 @@ def test_snapshot_decoder_is_killed_without_waiting_for_graceful_output(monkeypa
     command = [sys.executable, '-c',
         'import signal,sys,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); '
         f'sys.stdout.buffer.write({payload!r}); sys.stdout.buffer.flush(); time.sleep(60)']
-    monkeypatch.setattr('exp_tracker.video.ffmpeg_command', lambda *a, **kw: command)
+    monkeypatch.setattr('exp_tracker.runtime.video.ffmpeg_command', lambda *a, **kw: command)
     session = VideoSession(Source('file', 'synthetic'))
     signals = []
     terminate, kill = session.decoder.terminate, session.decoder.kill
@@ -244,6 +244,6 @@ def test_snapshot_decoder_is_killed_without_waiting_for_graceful_output(monkeypa
 @pytest.mark.parametrize("enabled", [True, False])
 def test_roster_1440p_setting_reaches_the_capture_arguments(tmp_path, enabled):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-    multi = importlib.import_module("exp_tracker.coordinator")
+    multi = importlib.import_module("exp_tracker.runtime.coordinator")
     row = dict(channel="example", source="twitch", capture_1440p=enabled)
     assert multi.options(row, tmp_path / "db", tmp_path / "capture.jsonl").capture_1440p is enabled

@@ -162,7 +162,7 @@ def ocr_works():
     """Runs the live tracker's RapidOCR worker once: a damaged environment can still have its python.exe."""
     if not OCR.is_file():return False
     try:
-        output = subprocess.run([str(OCR), str(ROOT / 'src/exp_tracker/neural_worker.py')], input=len(BLANK_PNG).to_bytes(4,'big')+BLANK_PNG+bytes(4), capture_output=True, timeout=120)
+        output = subprocess.run([str(OCR), str(ROOT / 'src/exp_tracker/ocr/neural_worker.py')], input=len(BLANK_PNG).to_bytes(4,'big')+BLANK_PNG+bytes(4), capture_output=True, timeout=120)
         return output.returncode == 0 and 'text' in json.loads(output.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):return False
 
@@ -185,15 +185,15 @@ def build(name, args, s, extra=()):
     url = f'http://127.0.0.1:{port}/{PAGES.get(name, "")}'
     command, opens = {
         'demo': ([py, 'tools/preview_pages.py', '--demo', '--live', '--port', port], True),
-        'admin': ([py, '-m', 'exp_tracker.admin_server', '--db', db, '--port', port], True),
-        'tracker': ([py, '-m', 'exp_tracker.coordinator', '--db-roster', db, '--port', port, '--continuous',
+        'admin': ([py, '-m', 'exp_tracker.api.admin_server', '--db', db, '--port', port], True),
+        'tracker': ([py, '-m', 'exp_tracker.runtime.coordinator', '--db-roster', db, '--port', port, '--continuous',
                      '--workers', str(getattr(args, 'workers', None) or s['MSXP_WORKERS']), '--ocr-python', str(OCR),
                      *({'1':['--preload-streamlink'],'0':['--no-preload-streamlink']}.get(s['MSXP_PRELOAD_STREAMLINK'],[])), *twitch], True),
-        'api': ([py, '-m', 'exp_tracker.server', '--db', db, '--port', port, '--public-only', *twitch], True),
+        'api': ([py, '-m', 'exp_tracker.api.server', '--db', db, '--port', port, '--public-only', *twitch], True),
         # The same read-only server with the operator pages instead of --public-only; local connections only.
-        'dashboard': ([py, '-m', 'exp_tracker.server', '--db', db, '--port', port, '--diagnostic-dashboard', *twitch], True),
+        'dashboard': ([py, '-m', 'exp_tracker.api.server', '--db', db, '--port', port, '--diagnostic-dashboard', *twitch], True),
         'health': ([py, 'tools/tracker_health.py', '--db', db, '--minutes', str(getattr(args, 'minutes', 60))], False),
-        'cleanup': ([py, '-m', 'exp_tracker.retention', '--db', db,
+        'cleanup': ([py, '-m', 'exp_tracker.storage.retention', '--db', db,
                      *(['--apply', '--log-root', CAPTURE_LOG_ROOT] if getattr(args, 'apply', False) else [])], False),
         'test': ([py, '-m', 'pytest'], False),
         'alert': ([py, '-m', 'exp_tracker.alerts', *(['--test'] if getattr(args, 'action', '') == 'test' else ['--db', db])], False),
@@ -275,7 +275,7 @@ def install(args, s):
 
 def setup(args, s):
     db = path(args.db or s['MSXP_DATABASE'])
-    from exp_tracker.streamer_roster import create
+    from exp_tracker.storage.streamer_roster import create
     try:create(db)
     except ValueError as error:print(f'Not created: {error}');return 1
     print(f'Created your tracker database: {db}\n\nNext:\n  1. msxp admin     add a streamer and enable tracking'
@@ -355,13 +355,13 @@ def sql(args, s):
 def streamer(args, s):
     """Use the admin portal's validated, audited roster edits without starting an HTTP server."""
     import sqlite3
-    from . import streamer_roster as roster
-    from .store import Store
+    from .storage import streamer_roster as roster
+    from .storage.store import Store
     db = path(args.db or s['MSXP_DATABASE']).resolve()
     if not db.is_file():
         print(f'No tracker database at {db}. Check msxp where or supply --db PATH.');return 1
     if args.action=='merge':
-        from . import streamer_merge
+        from .storage import streamer_merge
         import json
         try:
             if not args.into:raise ValueError('merge requires --into CURRENT_USERNAME')

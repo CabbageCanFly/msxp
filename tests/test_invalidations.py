@@ -6,13 +6,13 @@ import uuid
 
 import pytest
 
-from exp_tracker.invalidations import Invalidations,revision,PAGE
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.product import player,history
-from exp_tracker.store import Store
-from exp_tracker.schema import VERSION
-from exp_tracker.admin_server import AdminServer
-from exp_tracker.server import create_server
+from exp_tracker.evidence.invalidations import Invalidations,revision,PAGE
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.history.product import player,history
+from exp_tracker.storage.store import Store
+from exp_tracker.storage.schema import VERSION
+from exp_tracker.api.admin_server import AdminServer
+from exp_tracker.api.server import create_server
 from tests.test_admin_server import request,preview,commit
 from tests.test_product import tracking,NOW
 from tests.test_manual_admin import at,current
@@ -130,7 +130,7 @@ def test_capture_inside_range_invalidates_preview_but_outside_does_not(tracking)
 
 
 def test_no_partial_publication_when_capture_arrives_during_chunked_save(tracking,monkeypatch):
-    import exp_tracker.invalidations as module
+    import exp_tracker.evidence.invalidations as module
     _,store,d=tracking
     for i in range(1,5):save(d,'run',i,(i-1)*20,3300+i*10)
     monkeypatch.setattr(module,'WRITE_CHUNK',1)
@@ -209,7 +209,7 @@ def test_admin_preview_pages_and_save_protection(tracking):
 
 
 def test_schema_six_additive_upgrade_and_old_reader_refuses_without_migrating(tmp_path):
-    import exp_tracker.schema as schema
+    import exp_tracker.storage.schema as schema
     path=tmp_path/'old.sqlite3'
     with sqlite3.connect(path) as db:
         for command in (*schema.STATEMENTS,*schema.MIGRATION_2,*schema.MIGRATION_3,*schema.MIGRATION_4,*schema.MIGRATION_5,*schema.MIGRATION_6):db.execute(command)
@@ -316,7 +316,7 @@ def test_session_isolation_for_same_character_and_new_selection(tracking):
 
 
 def test_range_limit_is_an_error_never_a_silent_partial_selection(tracking,monkeypatch):
-    import exp_tracker.invalidations as module
+    import exp_tracker.evidence.invalidations as module
     _,store,d=tracking
     for i in range(1,4):save(d,'run',i,i*20,3300+i)
     monkeypatch.setattr(module,'MAX_SELECTION',2)

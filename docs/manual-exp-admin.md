@@ -35,7 +35,7 @@ The database must already exist. Do not use an active database for offline trial
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
 $db = 'private/offline-test/tracker.sqlite3' # Existing offline/synthetic database
-python -m exp_tracker.admin_server --db $db --port 8766
+python -m exp_tracker.api.admin_server --db $db --port 8766
 # Open the exact URL printed by the command: http://127.0.0.1:8766/
 # Ctrl+C stops only this operator server.
 ```
@@ -210,10 +210,10 @@ or its Advanced ISO input, with a separate current-time choice.
 
 ```powershell
 $db = 'private/offline-test/tracker.sqlite3'
-python -m exp_tracker.manual_admin --db $db --channel streamer_a inspect
-python -m exp_tracker.manual_admin --db $db --channel streamer_a inspect --character 'CharC' --session 7
-python -m exp_tracker.manual_admin --db $db --channel streamer_a history
-python -m exp_tracker.manual_admin --db $db --channel streamer_a history --correction-id 12
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a inspect
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a inspect --character 'CharC' --session 7
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a history
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a history --correction-id 12
 ```
 
 `inspect` returns character IDs/names, session choices, exact UTC reading timestamps
@@ -236,8 +236,8 @@ Older characters and closed sessions are supported without changing live selecti
 
 ```powershell
 # Preview the complete write on a disposable snapshot; source SQLite is not migrated.
-python -m exp_tracker.manual_admin --db $db --channel streamer_a set --character 'CharC' --level 42 --percentage 99.40 --now --dry-run
-python -m exp_tracker.manual_admin --db $db --channel streamer_a set --character 'CharC' --level 42 --percentage 99.40 --now --reason 'Known starting level'
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a set --character 'CharC' --level 42 --percentage 99.40 --now --dry-run
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a set --character 'CharC' --level 42 --percentage 99.40 --now --reason 'Known starting level'
 ```
 
 `correct` changes one historical point's **presentation**, retaining the original
@@ -248,7 +248,7 @@ matching source reading is rejected; specify its identity. Use the timestamp fro
 
 ```powershell
 # Replace RUN_UUID:2 and the timestamp with the values printed by inspect.
-python -m exp_tracker.manual_admin --db $db --channel streamer_a correct --character 'CharC' --session 7 --reading 'RUN_UUID:2' --level 49 --exp 12345 --percentage 2.10 --effective-at '2026-10-19T15:20:30.123456Z' --reason 'Level was 49, not 50'
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a correct --character 'CharC' --session 7 --reading 'RUN_UUID:2' --level 49 --exp 12345 --percentage 2.10 --effective-at '2026-10-19T15:20:30.123456Z' --reason 'Level was 49, not 50'
 # Alternatively use --observation-id 123 for a trusted SQLite OCR observation.
 ```
 
@@ -268,9 +268,9 @@ and reason. It can move a correction to another time, session or character in th
 same channel. Point amendments identify the replacement point at that time.
 
 ```powershell
-python -m exp_tracker.manual_admin --db $db --channel streamer_a amend --correction-id 12 --character 'CharC' --session 7 --level 49 --exp 12345 --effective-at '2026-10-19T15:20:00Z' --reason 'Correct earlier level/time' --dry-run
-python -m exp_tracker.manual_admin --db $db --channel streamer_a undo --correction-id 13 --reason 'Entry was applied to the wrong character'
-python -m exp_tracker.manual_admin --db $db --channel streamer_a clear --character 'CharC' --now --reason 'Stop supplying manual context'
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a amend --correction-id 12 --character 'CharC' --session 7 --level 49 --exp 12345 --effective-at '2026-10-19T15:20:00Z' --reason 'Correct earlier level/time' --dry-run
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a undo --correction-id 13 --reason 'Entry was applied to the wrong character'
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a clear --character 'CharC' --now --reason 'Stop supplying manual context'
 ```
 
 `undo` retracts an active revision and its superseded lineage; it does not revive an
@@ -332,8 +332,8 @@ older processes can reject the new schema. No active installation is upgraded he
 ## Rename a character without changing its identity
 
 ```powershell
-python -m exp_tracker.manual_admin --db $db --channel streamer_a rename --character-id 7 --new-name 'CharC' --reason 'Replace Main placeholder' --dry-run
-python -m exp_tracker.manual_admin --db $db --channel streamer_a rename --character-id 7 --new-name 'CharC' --reason 'Replace Main placeholder'
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a rename --character-id 7 --new-name 'CharC' --reason 'Replace Main placeholder' --dry-run
+python -m exp_tracker.storage.manual_admin --db $db --channel streamer_a rename --character-id 7 --new-name 'CharC' --reason 'Replace Main placeholder'
 ```
 
 Rename updates the existing label, audits old/new names and invalidates publication.
@@ -391,8 +391,8 @@ for local, read-only inspection; the preview server has stopped:
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
-& <your msxp folder>\.venv\Scripts\python.exe -m exp_tracker.manual_admin --db private/manual-revision/browser.sqlite3 --channel alpha inspect
-& <your msxp folder>\.venv\Scripts\python.exe -m exp_tracker.manual_admin --db private/manual-revision/browser.sqlite3 --channel alpha history
+& <your msxp folder>\.venv\Scripts\python.exe -m exp_tracker.storage.manual_admin --db private/manual-revision/browser.sqlite3 --channel alpha inspect
+& <your msxp folder>\.venv\Scripts\python.exe -m exp_tracker.storage.manual_admin --db private/manual-revision/browser.sqlite3 --channel alpha history
 ```
 
 The adjacent existing interpreter supplied dependencies read-only; bytecode writes

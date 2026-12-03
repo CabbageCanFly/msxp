@@ -9,9 +9,9 @@ import sys
 
 from PIL import Image
 
-from exp_tracker.models import Region, Recognition
-from exp_tracker.recognition import recognize
-from exp_tracker.glyphs import GlyphProfile, guard_unverified_exp
+from exp_tracker.ocr.models import Region, Recognition
+from exp_tracker.ocr.recognition import recognize
+from exp_tracker.ocr.glyphs import GlyphProfile, guard_unverified_exp
 
 
 def read_records(path):

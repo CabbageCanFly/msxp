@@ -5,9 +5,9 @@ import json
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.server import create_server
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.api.server import create_server
 from tests.test_exp_level_inference import display
 from tests.test_product import tracking,NOW,get  # noqa: F401 (pytest fixture)
 from tests.test_server import request
@@ -121,7 +121,7 @@ def test_level43_wrap_keeps_accepted_values_until_existing_confirmation(tracking
     assert p['level_context']['transition']['phase']=='possible'
     assert p['level_context']['transition']['to_level']==44 and p['level_events']==[]
     chart=d.recent_snapshot('alpha',now=NOW+timedelta(seconds=30))
-    from exp_tracker.product import history
+    from exp_tracker.history.product import history
     assert [point['level']['value'] for point in history(chart)]==[43,None,None]
     raw=[r[0] for r in store.db.execute('SELECT payload_json FROM diagnostic_attempts ORDER BY id')]
     if outcome!='unreadable':

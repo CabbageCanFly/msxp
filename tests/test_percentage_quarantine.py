@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from exp_tracker.diagnostic_progress import progress
+from exp_tracker.evidence.diagnostic_progress import progress
 from tests.test_diagnostic_progress import row,NOW
 from tests.test_diagnostics import configured
 
@@ -88,9 +88,9 @@ def test_slow_upward_spike_returns_to_old_reference_without_counted_gain():
 
 def test_slow_recovery_matches_incremental_review():
     from datetime import datetime
-    from exp_tracker.diagnostic_evidence import project
-    from exp_tracker.diagnostic_percentage import review
-    from exp_tracker.diagnostic_progress import percentage_point
+    from exp_tracker.evidence.diagnostic_evidence import project
+    from exp_tracker.evidence.diagnostic_percentage import review
+    from exp_tracker.evidence.diagnostic_progress import percentage_point
     rows=project(numerical_recovery(180))
     state={};incremental=[]
     for r in rows:
@@ -102,9 +102,9 @@ def test_slow_recovery_matches_incremental_review():
 
 def test_endpoint_totals_count_only_progress_after_slow_recovery():
     from datetime import datetime
-    from exp_tracker.diagnostic_evidence import project
-    from exp_tracker.pace_intervals import collect_observed,endpoint_interval
-    from exp_tracker.product import reading
+    from exp_tracker.evidence.diagnostic_evidence import project
+    from exp_tracker.history.pace_intervals import collect_observed,endpoint_interval
+    from exp_tracker.history.product import reading
     rows=project(numerical_recovery(180));result=evaluate(rows)
     for r,decision in zip(rows,result['percentage_reviews']):r['percentage_review']=decision
     collected=collect_observed(dict(observations=rows,percentage_progress=result),
@@ -119,9 +119,9 @@ def test_endpoint_totals_count_only_progress_after_slow_recovery():
 def test_slow_recovery_reaches_public_player_and_survives_restart(configured):
     import json
     from datetime import datetime
-    from exp_tracker.store import Store
-    from exp_tracker.diagnostics import Diagnostics
-    from exp_tracker.product import player
+    from exp_tracker.storage.store import Store
+    from exp_tracker.history.diagnostics import Diagnostics
+    from exp_tracker.history.product import player
     rows=numerical_recovery(180);now=datetime.fromisoformat(rows[2]['received_at'])
     with Store(configured) as store:
         d=Diagnostics(store);d.begin('slow','alpha',dict(type='configuration',trusted=False,interval=20))
@@ -278,11 +278,11 @@ def test_explicit_boundaries_establish_separate_baseline_not_an_inferred_loss(ch
 def test_sqlite_api_and_restart_share_quarantine_without_mutating_raw_or_trusted_state(configured,monkeypatch):
     import json
     from datetime import datetime
-    from exp_tracker.store import Store
-    from exp_tracker.diagnostics import Diagnostics
-    from exp_tracker.product import player
-    import exp_tracker.server as http
-    import exp_tracker.diagnostics as persistence
+    from exp_tracker.storage.store import Store
+    from exp_tracker.history.diagnostics import Diagnostics
+    from exp_tracker.history.product import player
+    import exp_tracker.api.server as http
+    import exp_tracker.history.diagnostics as persistence
     from tests.test_server import request
     clock=[NOW]
     class Clock(datetime):

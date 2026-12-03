@@ -8,7 +8,7 @@ import math
 
 from PIL import Image,ImageChops,ImageStat
 
-from exp_tracker.models import Region
+from exp_tracker.ocr.models import Region
 
 
 def region(value):

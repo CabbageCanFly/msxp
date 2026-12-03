@@ -10,8 +10,8 @@ from PIL import Image, PngImagePlugin
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'tools'))
-from exp_tracker.capture_identity import IdentityCapture, IdentitySuggestions
-from exp_tracker.video import Frame
+from exp_tracker.identity.capture_identity import IdentityCapture, IdentitySuggestions
+from exp_tracker.runtime.video import Frame
 from tests.test_capture_performance import candidate
 
 NOW = datetime(2026, 10, 20, tzinfo=timezone.utc)
@@ -197,7 +197,7 @@ def test_channel_state_is_isolated_and_conflicting_raw_lines_do_not_vote():
 
 
 def test_analyze_reuses_layout_preserves_exp_and_never_localizes_again():
-    shadow = importlib.import_module('exp_tracker.capture')
+    shadow = importlib.import_module('exp_tracker.runtime.capture')
     f = make_frame(0)
     calls = []
     def locator(image):
@@ -220,7 +220,7 @@ def test_analyze_reuses_layout_preserves_exp_and_never_localizes_again():
 
 
 def test_stale_or_failed_name_preserves_exp_result():
-    shadow = importlib.import_module('exp_tracker.capture')
+    shadow = importlib.import_module('exp_tracker.runtime.capture')
     f = make_frame(0)
     now = [101]
     def slow(crop):
@@ -242,7 +242,7 @@ def test_stale_or_failed_name_preserves_exp_result():
 
 
 def test_standalone_name_mode_has_no_db_and_defaults_remain_opt_in(tmp_path):
-    shadow = importlib.import_module('exp_tracker.capture')
+    shadow = importlib.import_module('exp_tracker.runtime.capture')
     ordinary = shadow.parser().parse_args(['--file', 'missing.mp4', '--output', str(tmp_path / 'x')])
     assert not ordinary.character_names and ordinary.name_interval == 0 and not ordinary.resident_neural
     for source in (['--channel', 'example', '--authorized','--db','unused.db'], ['--file', 'missing.mp4', '--db', 'unused.db']):
@@ -253,7 +253,7 @@ def test_standalone_name_mode_has_no_db_and_defaults_remain_opt_in(tmp_path):
 
 @pytest.mark.parametrize('value', ['nan', '-1', '3601'])
 def test_name_interval_is_bounded_before_capture(tmp_path, value):
-    shadow = importlib.import_module('exp_tracker.capture')
+    shadow = importlib.import_module('exp_tracker.runtime.capture')
     args = shadow.parser().parse_args(['--file', 'missing.mp4', '--character-names',
         '--name-interval', value, '--output', str(tmp_path / 'unused.jsonl')])
     with pytest.raises(ValueError, match='name_interval must be finite'):
@@ -418,7 +418,7 @@ def test_multiple_channels_keep_independent_lifecycles():
 
 
 def test_live_identity_cleans_job_remnants_but_keeps_name_pixels_and_source_box(monkeypatch):
-    identity=importlib.import_module('exp_tracker.capture_identity')
+    identity=importlib.import_module('exp_tracker.identity.capture_identity')
     monkeypatch.setattr(identity,'name_region',lambda *_:dict(box=[0,0,80,25]))
     state=IdentityCapture('channel',confirmed='Alpha');state.job=state.job_seen='Cleric'
     image=Image.new('RGB',(1920,1080),(40,50,60));image.putpixel((50,0),(230,230,230));image.putpixel((20,5),(210,210,210))
@@ -434,7 +434,7 @@ def test_live_identity_cleans_job_remnants_but_keeps_name_pixels_and_source_box(
 
 
 def test_known_name_second_look_keeps_original_pixels_after_cleaned_first_read(monkeypatch):
-    identity=importlib.import_module('exp_tracker.capture_identity')
+    identity=importlib.import_module('exp_tracker.identity.capture_identity')
     monkeypatch.setattr(identity,'name_region',lambda *_:dict(box=[0,0,80,25]))
     state=IdentityCapture('channel',confirmed='Alpha');state.job=state.job_seen='Cleric'
     image=Image.new('RGB',(1920,1080),(40,50,60));image.putpixel((50,0),(230,230,230))
@@ -470,7 +470,7 @@ def test_second_look_may_only_confirm_the_current_character(second, used):
 
 @pytest.mark.parametrize('retry,score,used', [('Alpha', .99, True), ('Alpha', .89, False), ('Beta', .99, False), ('failed', .99, False)])
 def test_known_name_anchor_rounding_retry_only_confirms_strong_exact_reference(monkeypatch,retry,score,used):
-    identity=importlib.import_module('exp_tracker.capture_identity')
+    identity=importlib.import_module('exp_tracker.identity.capture_identity')
     monkeypatch.setattr(identity,'name_region',lambda *_:dict(box=[10,10,90,35]))
     state=IdentityCapture('channel',confirmed='Alpha');state.job=state.job_seen='Cleric'
     image=Image.new('RGB',(1920,1080),(40,50,60));image.putpixel((20,9),(200,210,220))
@@ -498,7 +498,7 @@ def test_known_name_anchor_rounding_retry_only_confirms_strong_exact_reference(m
     (25, ('Charlax', .94), ('Chartax', .999), 'Charlax', 1),  # Larger crops keep antialiasing already.
 ])
 def test_weak_small_name_read_rechecks_antialiased_crop(monkeypatch,height,binary,plain,expected,calls):
-    identity=importlib.import_module('exp_tracker.capture_identity')
+    identity=importlib.import_module('exp_tracker.identity.capture_identity')
     monkeypatch.setattr(identity,'name_region',lambda *_:dict(box=[0,0,80,height]))
     state=IdentityCapture('channel');state.job=state.job_seen='Cleric'
     image=Image.new('RGB',(1920,1080),(40,50,60));image.putpixel((20,5),(120,120,120))
@@ -521,7 +521,7 @@ def test_weak_small_name_read_rechecks_antialiased_crop(monkeypatch,height,binar
     ('CharYZ', 'CharYZ', .99, 'CharY'),
 ])
 def test_final_double_letter_needs_agreement_on_two_crop_variants(monkeypatch,padded,binary,score,expected):
-    identity=importlib.import_module('exp_tracker.capture_identity')
+    identity=importlib.import_module('exp_tracker.identity.capture_identity')
     monkeypatch.setattr(identity,'name_region',lambda *_:dict(box=[0,0,80,25]))
     state=IdentityCapture('channel',confirmed='CharW');state.job=state.job_seen='Cleric'
     image=Image.new('RGB',(1920,1080),(40,50,60));image.putpixel((20,5),(210,210,210))
@@ -548,7 +548,7 @@ def test_final_double_letter_needs_agreement_on_two_crop_variants(monkeypatch,pa
     ('CharXve', 'CharWe', .99, 'CharXve'),
 ])
 def test_split_w_confirms_only_the_current_name_with_binary_agreement(monkeypatch,plain,binary,score,expected):
-    identity=importlib.import_module('exp_tracker.capture_identity')
+    identity=importlib.import_module('exp_tracker.identity.capture_identity')
     monkeypatch.setattr(identity,'name_region',lambda *_:dict(box=[0,0,80,25]))
     state=IdentityCapture('channel',confirmed='CharWe');state.job=state.job_seen='Cleric'
     frame=make_frame(0);calls=[]
@@ -573,7 +573,7 @@ def test_split_w_confirms_only_the_current_name_with_binary_agreement(monkeypatc
     (('CharXe',), 'CharWve', 3),
 ])
 def test_split_w_may_spell_another_saved_name(monkeypatch,known,expected,calls):
-    identity=importlib.import_module('exp_tracker.capture_identity')
+    identity=importlib.import_module('exp_tracker.identity.capture_identity')
     monkeypatch.setattr(identity,'name_region',lambda *_:dict(box=[0,0,80,25]))
     state=IdentityCapture('channel',confirmed='CharA',known=known);state.job=state.job_seen='Cleric'
     frame=make_frame(0);seen=[]
@@ -636,7 +636,7 @@ def test_matching_reads_and_unconfirmed_channels_take_no_second_look():
 
 
 def test_job_line_sits_directly_above_the_name_line():
-    from exp_tracker.name_ocr import job_region
+    from exp_tracker.ocr.name_ocr import job_region
     layout = candidate(x=780, y=1054.5, step=100)[0]
     assert job_region(layout, (1920, 1080)) == [652, 1048, 774, 1064]  # Name: [652, 1064, 774, 1080].
 
@@ -662,7 +662,7 @@ def test_job_reads_are_rare_and_only_move_up_a_tier():
 
 
 def test_eligible_beginner_waits_for_a_full_frame_to_read_job():
-    from exp_tracker.capture import identity_doubt
+    from exp_tracker.runtime.capture import identity_doubt
 
     state = IdentityCapture('channel', confirmed='Alpha')
     state.job = state.job_seen = 'Beginner'
@@ -701,5 +701,5 @@ def test_a_failed_job_read_keeps_the_name_read():
 
 
 def job_region_box(layout):
-    from exp_tracker.name_ocr import job_region
+    from exp_tracker.ocr.name_ocr import job_region
     return job_region(layout, (1920, 1080))

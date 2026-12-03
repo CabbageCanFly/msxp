@@ -17,8 +17,8 @@ import time
 
 from PIL import Image
 
-from exp_tracker.glyphs import GlyphProfile, match_exp
-from exp_tracker.parsing import parse_exp
+from exp_tracker.ocr.glyphs import GlyphProfile, match_exp
+from exp_tracker.ocr.parsing import parse_exp
 from exp_digits import load_bank, recognize
 
 
@@ -37,7 +37,7 @@ def score(result, expected, levels):
 
 
 def main(argv=None):
-    from exp_tracker.metrics import ResourceMonitor
+    from exp_tracker.runtime.metrics import ResourceMonitor
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest', type=Path)
     parser.add_argument('--engine', choices=('baseline', 'columns', 'valleys', 'grammar', 'grayscale'), required=True)
@@ -73,7 +73,7 @@ def main(argv=None):
     automatic = None
     if args.adaptive_results:
         from evaluate_adaptive_hud import frame_at
-        from exp_tracker.models import Region
+        from exp_tracker.ocr.models import Region
         automatic = {r['expected']['id']: r for r in json.loads(args.adaptive_results.read_text())['records']}
     prepared = []
     for item in data['examples']:

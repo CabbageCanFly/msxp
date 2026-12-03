@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import full_reading
-from exp_tracker.diagnostic_progress import percentage_point
-from exp_tracker.product import reading
-from exp_tracker.diagnostic_log import observation
+from exp_tracker.evidence.diagnostic_evidence import full_reading
+from exp_tracker.evidence.diagnostic_progress import percentage_point
+from exp_tracker.history.product import reading
+from exp_tracker.evidence.diagnostic_log import observation
 from tests.test_product import NOW, append, get, tracking
 
 

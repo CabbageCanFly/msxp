@@ -3,10 +3,10 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import json
 import pytest
-from exp_tracker.pace_intervals import collect_observed
-from exp_tracker.product import history, observed_display, reading
-from exp_tracker.exp_grammar import interpret_exp
-from exp_tracker.diagnostic_evidence import project
+from exp_tracker.history.pace_intervals import collect_observed
+from exp_tracker.history.product import history, observed_display, reading
+from exp_tracker.ocr.exp_grammar import interpret_exp
+from exp_tracker.evidence.diagnostic_evidence import project
 from tests.test_endpoint_pace import NOW, point, snapshot
 from tests.test_product import tracking, append
 
@@ -57,8 +57,8 @@ def test_percentage_only_needs_no_numeric_exp_or_prior_full_readings(text,pct):
     ('[$.00%]','5.00'),('[99.$$%]','99.55'),
 ])
 def test_bounded_five_lookalikes_keep_raw_text_and_reach_percentage_projection(text,pct):
-    from exp_tracker.diagnostic_log import observation
-    from exp_tracker.diagnostic_types import parse_percentage_only
+    from exp_tracker.evidence.diagnostic_log import observation
+    from exp_tracker.ocr.diagnostic_types import parse_percentage_only
     raw=dict(type='attempt',candidate=None,neural={'text':text},status='malformed_or_unavailable')
     sanitized=observation(raw)
     assert sanitized['raw_text']==text and not sanitized['raw_text_redacted']
@@ -188,8 +188,8 @@ def test_glyph_recovery_does_not_bypass_normal_endpoint_checks(kind,text):
 
 @pytest.mark.parametrize('percentage_only',[False,True])
 def test_recovery_survives_api_restart_and_preserves_sqlite_payloads(tracking,percentage_only):
-    from exp_tracker.server import create_server
-    from exp_tracker.store import Store
+    from exp_tracker.api.server import create_server
+    from exp_tracker.storage.store import Store
     from tests.test_server import request
     path,store,d=tracking
     start=datetime.now(timezone.utc)-timedelta(seconds=30)

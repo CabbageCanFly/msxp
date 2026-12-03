@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 import pytest
 
-from exp_tracker import badge_digits
+from exp_tracker.ocr import badge_digits
 
 ROOT = Path(__file__).resolve().parents[1]
 

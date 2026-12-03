@@ -10,7 +10,7 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-from exp_tracker import server
+from exp_tracker.api import server
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'tools'))
 import character_demo  # noqa: E402

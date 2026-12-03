@@ -11,16 +11,16 @@ from types import SimpleNamespace
 from PIL import Image
 import pytest
 
-from exp_tracker.models import Region
-from exp_tracker.diagnostic_log import observation
-from exp_tracker.video import CaptureError, Frame
+from exp_tracker.ocr.models import Region
+from exp_tracker.evidence.diagnostic_log import observation
+from exp_tracker.runtime.video import CaptureError, Frame
 
 
 @pytest.fixture
 def modules(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/'tools'))
-    return (importlib.import_module('exp_tracker.ocr_protocol'),importlib.import_module('exp_tracker.neural_worker'),
-            importlib.import_module('exp_tracker.capture'))
+    return (importlib.import_module('exp_tracker.ocr.ocr_protocol'),importlib.import_module('exp_tracker.ocr.neural_worker'),
+            importlib.import_module('exp_tracker.runtime.capture'))
 
 
 def level(protocol,text='51'):
@@ -44,10 +44,10 @@ def test_pair_transport_exact_source_pixels_and_missing_level(modules):
 
 def test_worker_imports_checkout_code_without_an_installed_tracker():
     tools=Path(__file__).resolve().parents[1]/'tools'
-    worker=tools.parent/'src/exp_tracker/neural_worker.py'
-    code="import runpy,sys;runpy.run_path(sys.argv[1]);from exp_tracker import exp_grammar;print(exp_grammar.__file__)"
+    worker=tools.parent/'src/exp_tracker/ocr/neural_worker.py'
+    code="import runpy,sys;runpy.run_path(sys.argv[1]);from exp_tracker.ocr import exp_grammar;print(exp_grammar.__file__)"
     result=subprocess.run([sys.executable,'-I','-c',code,str(worker)],capture_output=True,text=True,check=True)
-    assert str(tools.parent/'src'/'exp_tracker'/'exp_grammar.py') in result.stdout
+    assert str(tools.parent/'src'/'exp_tracker'/'ocr'/'exp_grammar.py') in result.stdout
 
 
 
@@ -212,7 +212,7 @@ def test_one_engine_exp_first_and_exact_frozen_neutral4(modules,background):
 
 
 def test_neural_level_uses_same_tiles_despite_surrounding_hud_pixels(modules):
-    from exp_tracker.diagnostic_geometry import level_tile_box
+    from exp_tracker.ocr.diagnostic_geometry import level_tile_box
     protocol,worker,_=modules
     preprocessor=importlib.import_module('benchmark_rapidocr_levels').preprocess
     tiles=Image.new('RGB',(23,13),(240,120,20))
@@ -459,8 +459,8 @@ def test_pipeline_keeps_visual_arithmetic_freshness_and_pace_separate(modules):
     def slow(crop,level_crop): now[0]=120; return reader(crop,level_crop)
     stale=shadow.analyze(frame,{1:15,2:34},slow,experimental_neural_level=True,**args)
     assert not stale['current'] and stale['status']=='stale_local_frame' and stale['neural_level']['level']==51
-    from exp_tracker.diagnostic_evidence import project
-    from exp_tracker.diagnostic_progress import percentage_point
+    from exp_tracker.evidence.diagnostic_evidence import project
+    from exp_tracker.evidence.diagnostic_progress import percentage_point
     row={**result,'index':1,'source':{'channel':'synthetic'},'visual_level':None,'visual_status':'unavailable'}
     view=observation(row)
     view.update(capture_acquired=True,hud_count=1,character_id=1,session_id=1,event_id='run:1',run_id='run',received_at=frame.received_at)

@@ -6,12 +6,12 @@ import sqlite3
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import project
-from exp_tracker.diagnostic_percentage import review
-from exp_tracker.diagnostic_progress import percentage_point
-from exp_tracker.product import fraction,history
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.store import Store
+from exp_tracker.evidence.diagnostic_evidence import project
+from exp_tracker.evidence.diagnostic_percentage import review
+from exp_tracker.evidence.diagnostic_progress import percentage_point
+from exp_tracker.history.product import fraction,history
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking,append,NOW
 from tests.test_diagnostic_progress import row
 from tests.test_cross_level_product import expected_net
@@ -229,7 +229,7 @@ def test_unsupported_requirements_and_source_changes_cannot_supply_gains(trackin
 def test_work_limit_is_unknown_not_an_invented_zero(tracking,monkeypatch):
     _,_,d=tracking
     append(d,1,'[33.00%]');append(d,2,'[33.05%]')
-    import exp_tracker.rolling_history as module
+    import exp_tracker.history.rolling_history as module
     monkeypatch.setattr(module,'MAX_EVENTS',1)
     r=d.rolling_history('alpha',now=NOW+timedelta(seconds=15))
     assert r['status']=='history_limit' and r['tracked_exp'] is None
@@ -260,7 +260,7 @@ def test_bucket_boundaries_conserve_large_gains_and_preserve_observed_zero(track
 
 
 def test_http_rolling_cache_invalidates_on_commit_character_and_clock_without_mutation(tracking,monkeypatch):
-    import exp_tracker.server as module
+    import exp_tracker.api.server as module
     from tests.test_server import request
     class Clock(datetime):
         at=NOW+timedelta(seconds=15)

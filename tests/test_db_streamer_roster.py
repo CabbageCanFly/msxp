@@ -8,12 +8,12 @@ import time
 
 import pytest
 
-from exp_tracker import streamer_roster as roster
-from exp_tracker.admin_server import AdminServer
-from exp_tracker.automatic_adoption import states
-from exp_tracker.character_automation import original
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.store import Store
+from exp_tracker.storage import streamer_roster as roster
+from exp_tracker.api.admin_server import AdminServer
+from exp_tracker.identity.automatic_adoption import states
+from exp_tracker.identity.character_automation import original
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.store import Store
 from tests.test_automatic_adoption import legacy, multi, dump_tables, adopt  # noqa: F401
 from tests.test_autonomous_characters import record
 from tests.test_identity_coordinator import SCHEDULE
@@ -40,7 +40,7 @@ def change(path, channel, **settings):
 
 
 def test_saved_only_discovery_survives_restart_and_resumes_known_characters(tmp_path):
-    from exp_tracker.character_automation import AutonomousCharacters
+    from exp_tracker.identity.character_automation import AutonomousCharacters
     from tests.test_autonomous_characters import config as header, AT
     path=roster.create(tmp_path/'saved-only.sqlite3')
     change(path,'caster',authorized=True,tracking_enabled=True,discover_characters=False)
@@ -159,10 +159,10 @@ def test_schema10_protected_admin_preview_and_save_do_not_install_roster(legacy1
 def test_unrelated_schema10_cli_writers_preserve_schema(legacy10,operation):
     path=legacy10[3]
     if operation=='manual':
-        from exp_tracker.manual_admin import main
+        from exp_tracker.storage.manual_admin import main
         argv=['--db',str(path),'--channel','channel0','set','--character','Main 0','--level','30','--exp','125','--now']
     else:
-        from exp_tracker.retention import main
+        from exp_tracker.storage.retention import main
         argv=['--db',str(path),'--apply']
     assert main(argv)==0
     assert_schema10(path)
@@ -281,7 +281,7 @@ def test_invalid_settings_do_not_change_database(managed,settings):
 
 
 def test_admin_protected_preview_confirmation_and_public_visibility(managed):
-    from exp_tracker.server import create_server
+    from exp_tracker.api.server import create_server
     path=managed[3]
     with AdminServer(path,0) as server:
         data=dict(action='roster_add',channel='NewCaster',authorized=True,tracking_enabled=True,reason=REASON)
@@ -425,7 +425,7 @@ def test_pause_resume_change_interval_visibility_and_restart(running_roster):
 
 
 def test_database_mode_uses_real_frame_identity_pipeline_without_a_known_name(coordinator,monkeypatch):
-    from exp_tracker.automatic_adoption import marker
+    from exp_tracker.identity.automatic_adoption import marker
     module,path,config,played,steps,scripts=coordinator
     db=path.parent/'shared.sqlite3'
     for row in config['streams']:
@@ -459,7 +459,7 @@ def test_database_mode_uses_real_frame_identity_pipeline_without_a_known_name(co
 
 def test_reconcile_drains_inflight_settings_and_coalesces_pause_resume(managed):
     from types import SimpleNamespace
-    from exp_tracker.roster_runtime import Reconciler
+    from exp_tracker.runtime.roster_runtime import Reconciler
     path=managed[3];lanes=[];opened=[];closed=[]
     def build(row):return dict(channel=row['channel'],args=SimpleNamespace(interval=row['interval']))
     def start(lane):lane['run_id']=f"{lane['channel']}:{lane['roster_revision']}";opened.append(lane['run_id'])
@@ -508,8 +508,8 @@ def test_inflight_capture_keeps_old_revision_and_other_channels_continue(running
 
 
 def test_pending_identity_blocks_unsafe_disable_and_survives_retention(managed):
-    from exp_tracker.character_automation import AutonomousCharacters
-    from exp_tracker.retention import prune
+    from exp_tracker.identity.character_automation import AutonomousCharacters
+    from exp_tracker.storage.retention import prune
     from tests.test_autonomous_characters import config as header
     path=managed[3];change(path,'newcaster',authorized=True,tracking_enabled=True)
     at=datetime.now(timezone.utc)+timedelta(minutes=5)
@@ -552,7 +552,7 @@ def test_management_failure_rolls_back_and_retry_is_safe(managed):
 
 
 def test_unknown_invalid_duplicate_and_multiple_hud_evidence_never_become_identity(managed):
-    from exp_tracker.character_automation import AutonomousCharacters
+    from exp_tracker.identity.character_automation import AutonomousCharacters
     from tests.test_autonomous_characters import config as header
     path=managed[3];change(path,'newcaster',authorized=True,tracking_enabled=True)
     at=datetime.now(timezone.utc)+timedelta(minutes=5)
@@ -570,7 +570,7 @@ def test_unknown_invalid_duplicate_and_multiple_hud_evidence_never_become_identi
 
 
 def test_database_roster_rotation_and_retention_keep_identity_and_daily_history(running_roster):
-    from exp_tracker.retention import prune
+    from exp_tracker.storage.retention import prune
     legacy,_,_,scripts,_,_=running_roster;path=legacy[3]
     for m in legacy[4]:change(path,m['channel'],tracking_enabled=False)
     change(path,'newcaster',authorized=True,tracking_enabled=True);scripts['newcaster']=['Alpha']
@@ -636,7 +636,7 @@ def test_selected_invalidation_drains_capture_and_rebinds_to_fallback_or_pending
     def updating(args,source,requirements,index,**opts):
         value=capture(args,source,requirements,index,**opts)
         if source.value=='newcaster' and counters['newcaster']==3:
-            import exp_tracker.store as store_module
+            import exp_tracker.storage.store as store_module
             actual_utc=store_module.utc
             stamp=datetime.fromisoformat(value['received_at'])
             monkeypatch.setattr(store_module,'utc',lambda value=None:actual_utc(stamp if value is None else value))
@@ -761,7 +761,7 @@ def test_pending_fixed_streamer_waits_without_capture_on_startup(running_roster)
 
 
 def test_fixed_capture_reads_names_confirms_level_catchup_and_never_switches(running_roster,monkeypatch):
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     from tests.test_autonomous_characters import AT
     legacy,_,seen,scripts,_,_=running_roster;module=legacy[0];path=legacy[3]
     change(path,'newcaster',authorized=True,automatic_characters=False)
@@ -804,7 +804,7 @@ def test_fixed_capture_reads_names_confirms_level_catchup_and_never_switches(run
 
 @pytest.mark.parametrize('automatic', [False, True])
 def test_pending_level_jump_requests_full_frames_until_confirmed(running_roster, monkeypatch, automatic):
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     from tests.test_autonomous_characters import AT
 
     legacy = running_roster[0]
@@ -846,7 +846,7 @@ def test_pending_level_jump_requests_full_frames_until_confirmed(running_roster,
 
 
 def test_percentage_only_level_up_requests_full_frames_for_all_neural_votes(running_roster, monkeypatch):
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     from tests.test_autonomous_characters import percentage_levelup_record
 
     legacy = running_roster[0]
@@ -889,7 +889,7 @@ def test_percentage_only_level_up_requests_full_frames_for_all_neural_votes(runn
 @pytest.mark.parametrize('neural,expected', [(60, ['full_frame'] * 4), (57, ['full_frame'] + ['cached_region'] * 3)])
 def test_level_read_above_floor_requests_full_frames(running_roster, monkeypatch, neural, expected):
     # Production 2026-11-26: an 83 -> 89 skip with no vote yet read names from the cached region, so a chain rarely started.
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     from tests.test_autonomous_characters import percentage_levelup_record
 
     legacy = running_roster[0]
@@ -929,7 +929,7 @@ def test_level_read_above_floor_requests_full_frames(running_roster, monkeypatch
 
 def test_unresolved_name_misread_keeps_requesting_full_frames(running_roster, monkeypatch):
     # Production 2026-11-26: one misread name, then a blurry full-frame read; cached reads stayed held ~5 min.
-    from exp_tracker.character_automation import guard_level
+    from exp_tracker.identity.character_automation import guard_level
     from tests.test_autonomous_characters import percentage_levelup_record
 
     legacy = running_roster[0]
@@ -985,8 +985,8 @@ def test_bounded_attempt_limit_survives_dynamic_lane_replacement(running_roster,
 
 
 def test_bootstrap_requires_both_writer_locks_and_a_consistent_backup(legacy):
-    from exp_tracker.automatic_adoption import marker
-    from exp_tracker.writer_lock import writer_lease
+    from exp_tracker.identity.automatic_adoption import marker
+    from exp_tracker.storage.writer_lock import writer_lease
     path=legacy[3];plan=roster.bootstrap_preview(path,legacy[2]['streams'],[],REASON)
     confirm='bootstrap-roster:'+plan['fingerprint'][:16]
     with Store(path,read_only=True) as store:before=roster.database_digest(store)
@@ -1003,7 +1003,7 @@ def test_bootstrap_requires_both_writer_locks_and_a_consistent_backup(legacy):
 
 
 def test_unmanaged_historical_streamer_is_hidden_without_losing_direct_urls(managed):
-    from exp_tracker.server import create_server
+    from exp_tracker.api.server import create_server
     path=managed[3]
     with Store(path) as store:
         store.add_channel('unmanaged');cid=store.add_character('unmanaged','SavedMage')
@@ -1017,7 +1017,7 @@ def test_unmanaged_historical_streamer_is_hidden_without_losing_direct_urls(mana
 
 
 def test_operator_cli_rehearses_separate_copy_without_editing_source(legacy,capsys):
-    from exp_tracker.automatic_adoption import snapshot
+    from exp_tracker.identity.automatic_adoption import snapshot
     cli=importlib.import_module('db_streamer_roster')
     _,config,_,source,_=legacy
     copy=source.parent/'rehearsal.sqlite3';snapshot(source,copy)
@@ -1045,7 +1045,7 @@ def historical_channels(path,count=30):
 
 
 def test_visible_managed_directory_precedes_more_than_25_historical_channels(managed,monkeypatch):
-    from exp_tracker.server import create_server
+    from exp_tracker.api.server import create_server
     path=managed[3];ids=historical_channels(path)
     change(path,'channel0',public_visible=False)
     expected={m['channel'] for m in managed[4]}-{'channel0'}
@@ -1080,8 +1080,8 @@ def test_visible_managed_directory_precedes_more_than_25_historical_channels(man
 
 
 def test_historical_direct_channel_cache_is_bounded_evicts_and_expires(managed):
-    from exp_tracker.server import create_server
-    from exp_tracker.publisher import MAX_CHANNEL_VIEWS,VIEW_IDLE_SECONDS
+    from exp_tracker.api.server import create_server
+    from exp_tracker.api.publisher import MAX_CHANNEL_VIEWS,VIEW_IDLE_SECONDS
     path=managed[3];ids=historical_channels(path)
     with Store(path) as store:other=store.add_character('aaa00','OtherSaved')
     with create_server(path,port=0,public_only=True) as server:
@@ -1120,7 +1120,7 @@ def test_bootstrap_accepts_more_than_25_reviewed_assignments(legacy):
 
 
 def test_roster_and_public_directory_support_more_than_25_channels(managed):
-    from exp_tracker.server import create_server
+    from exp_tracker.api.server import create_server
     path=managed[3]
     for i in range(37):change(path,f'paused{i}')
     with Store(path) as store:
@@ -1133,8 +1133,8 @@ def test_roster_and_public_directory_support_more_than_25_channels(managed):
 
 
 def test_reserved_name_never_confirms_or_archives_pending_identity(managed):
-    from exp_tracker.character_automation import AutonomousCharacters
-    from exp_tracker.retention import prune
+    from exp_tracker.identity.character_automation import AutonomousCharacters
+    from exp_tracker.storage.retention import prune
     from tests.test_autonomous_characters import config as header,AT
     path=managed[3];change(path,'newcaster',authorized=True,tracking_enabled=True)
     with Store(path) as store:
@@ -1154,8 +1154,8 @@ def test_reserved_name_never_confirms_or_archives_pending_identity(managed):
 
 
 def test_pending_character_rejects_nonautomatic_manual_assertions_and_renames(managed):
-    from exp_tracker.daily_snapshots import save as archive
-    from exp_tracker.retention import prune
+    from exp_tracker.history.daily_snapshots import save as archive
+    from exp_tracker.storage.retention import prune
     from tests.test_autonomous_characters import config as header,AT
     path=managed[3];change(path,'newcaster')
     with Store(path) as store:
@@ -1181,7 +1181,7 @@ def test_pending_character_rejects_nonautomatic_manual_assertions_and_renames(ma
         for table in ('character_level_guard','manual_corrections','daily_character_exp'):
             assert not store.db.execute(f'SELECT 1 FROM {table} WHERE character_id=?',(cid,)).fetchone()
         assert store.db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-    from exp_tracker.server import create_server
+    from exp_tracker.api.server import create_server
     with create_server(path,port=0,diagnostic_dashboard=True) as server:
         code,_,body=public_request((server,None),'/api/players/newcaster')
         assert code==200 and b'PendingOCR' not in body

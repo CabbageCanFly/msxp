@@ -13,14 +13,14 @@ import time
 
 from PIL import Image, ImageDraw, ImageOps
 
-from exp_tracker.recognition import _ocr, configure_tesseract
-from exp_tracker.video import MAX_PIXELS, MAX_PNG_BYTES
-from exp_tracker.hud_locator import locate
+from exp_tracker.ocr.recognition import _ocr, configure_tesseract
+from exp_tracker.runtime.video import MAX_PIXELS, MAX_PNG_BYTES
+from exp_tracker.ocr.hud_locator import locate
 from evaluate_adaptive_hud import frame_at
-from exp_tracker.ocr_protocol import EXP_SIZE, pack
+from exp_tracker.ocr.ocr_protocol import EXP_SIZE, pack
 
 
-from exp_tracker.name_ocr import name_text, checked_box, name_region, job_region, second_look, clean_name_crop
+from exp_tracker.ocr.name_ocr import name_text, checked_box, name_region, job_region, second_look, clean_name_crop
 
 
 def name_regions(image):
@@ -52,7 +52,7 @@ def tesseract(crop, box):
 def rapidocr(crop, python):
     """Reuse the isolated local-model worker, including its no-download policy."""
     started = time.perf_counter()
-    worker = Path(__file__).resolve().parents[1]/'src/exp_tracker/neural_worker.py'
+    worker = Path(__file__).resolve().parents[1]/'src/exp_tracker/ocr/neural_worker.py'
     process = subprocess.run([str(python), str(worker)], input=pack(crop,None),
                              capture_output=True, timeout=30, check=True)
     evidence = json.loads(process.stdout)

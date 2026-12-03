@@ -6,10 +6,10 @@ import sys
 
 import pytest
 
-from exp_tracker.glyphs import GlyphProfile, match_exp
-from exp_tracker.models import Reading
-from exp_tracker.parsing import parse_exp
-from exp_tracker.recognition import recognize
+from exp_tracker.ocr.glyphs import GlyphProfile, match_exp
+from exp_tracker.ocr.models import Reading
+from exp_tracker.ocr.parsing import parse_exp
+from exp_tracker.ocr.recognition import recognize
 from private_data import require_live_crops
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,8 +74,8 @@ def test_real_glyphs_with_padding_and_integer_resampling(dataset, scale):
 @pytest.mark.parametrize("index", range(17))
 def test_saved_green_trial_preserves_recorded_outcomes(index):
     from PIL import Image
-    from exp_tracker.glyphs import guard_unverified_exp as _guard_unverified_exp
-    from exp_tracker.models import Region
+    from exp_tracker.ocr.glyphs import guard_unverified_exp as _guard_unverified_exp
+    from exp_tracker.ocr.models import Region
     require_live_crops()
     trial = "green-test-20261015-215403"
     records_path = ROOT / f"artifacts/{trial}.jsonl"

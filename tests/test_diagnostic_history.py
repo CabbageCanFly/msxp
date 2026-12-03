@@ -4,10 +4,10 @@ import sqlite3
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.schema import STATEMENTS,MIGRATION_2,MIGRATION_3,VERSION
-from exp_tracker.store import Store
-from exp_tracker.server import create_server
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.schema import STATEMENTS,MIGRATION_2,MIGRATION_3,VERSION
+from exp_tracker.storage.store import Store
+from exp_tracker.api.server import create_server
 from tests.test_server import request
 from tests.test_diagnostics import NOW,CONFIG,attempt,configured
 

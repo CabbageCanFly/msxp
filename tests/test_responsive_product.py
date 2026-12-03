@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from exp_tracker.product import history,player,refresh
+from exp_tracker.history.product import history,player,refresh
 from tests.test_product import NOW,append,get,tracking
 
 
@@ -125,7 +125,7 @@ def test_trend_retains_only_observed_intervals_in_last_five_minutes(tracking):
 
 @pytest.mark.parametrize('level', range(90, 100))
 def test_percentage_only_high_levels_supply_exp_estimates_and_rates(tracking, level):
-    from exp_tracker.exp_requirements import requirement
+    from exp_tracker.evidence.exp_requirements import requirement
     _, store, d = tracking
     for i, pct in enumerate(('24.33', '24.37', '24.38'), 1):
         append(d, i, f'[{pct}%]', visual_level=level,

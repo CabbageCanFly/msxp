@@ -79,7 +79,7 @@ contains `offline_window` and `offline_low`, explicitly identified as video
 sources, with separate characters/sessions. It is private, not shipped in Git.
 
 ```powershell
-.\.venv\Scripts\python -m exp_tracker.server --db private/product-preview/preview-01/tracker.sqlite3 --diagnostic-dashboard
+.\.venv\Scripts\python -m exp_tracker.api.server --db private/product-preview/preview-01/tracker.sqlite3 --diagnostic-dashboard
 Start-Process 'http://127.0.0.1:8765/'
 Start-Process 'http://127.0.0.1:8765/stream/offline_window'
 Start-Process 'http://127.0.0.1:8765/live/overlay/offline_window'
@@ -90,7 +90,7 @@ disposable copy, use the existing backup command with a **new** destination:
 
 ```powershell
 .\.venv\Scripts\python tools/backup_database.py private/continuous-alpha/actual-01/shared.sqlite3 private/product-preview/my-preview/tracker.sqlite3
-.\.venv\Scripts\python -m exp_tracker.server --db private/product-preview/my-preview/tracker.sqlite3 --diagnostic-dashboard
+.\.venv\Scripts\python -m exp_tracker.api.server --db private/product-preview/my-preview/tracker.sqlite3 --diagnostic-dashboard
 ```
 
 In a second terminal, this existing bounded runner acquires three actual local
@@ -121,7 +121,7 @@ coordinator without `--continuous`. No Twitch connection was made for this miles
 The original saved Streamer_A database is also viewable without modifying it:
 
 ```powershell
-.\.venv\Scripts\python -m exp_tracker.server --db private/local-alpha/live/streamer_a.sqlite3 --diagnostic-dashboard --port 8766
+.\.venv\Scripts\python -m exp_tracker.api.server --db private/local-alpha/live/streamer_a.sqlite3 --diagnostic-dashboard --port 8766
 Start-Process 'http://127.0.0.1:8766/stream/streamer_a'
 ```
 
@@ -244,7 +244,7 @@ The fresh capture/estimate screenshots remain in `browser-e2e-03/`.
 
 ## Changed files
 
-- `src/exp_tracker/product.py`: small pure presentation/estimate adapter.
+- `src/exp_tracker/history/product.py`: small pure presentation/estimate adapter.
 - `diagnostics.py`, `server.py`: cached adapter integration and read-only routes.
 - `web/tracker.html`, `player.html`, `live-overlay.html`, `product.css`,
   `product.js`: product views reusing existing leaderboard/overlay assets.

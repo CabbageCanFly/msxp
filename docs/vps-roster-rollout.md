@@ -158,7 +158,7 @@ identity, rendition, timeouts, neural-level evidence and crop saving. Do not ass
 character from its Twitch login. Example Windows copy-only portal:
 
 ```powershell
-& $python -m exp_tracker.admin_server --db $copy --port 8890
+& $python -m exp_tracker.api.admin_server --db $copy --port 8890
 # Open http://127.0.0.1:8890; Ctrl+C after reviewing/testing the copy.
 ```
 
@@ -185,7 +185,7 @@ sudo -u msxp test -w "$REHEARSAL"
 sudo -u msxp test -w "$REHEARSAL.multi-alpha.json"
 sudo -u msxp test -w "$(dirname "$REHEARSAL")"
 namei -l "$REHEARSAL"
-sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.coordinator \
+sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.runtime.coordinator \
   --db-roster "$REHEARSAL" --port 18865 --continuous --public-only \
   --cors-origin https://msxp.pages.dev --workers 6 --stagger-capture \
   --resident-neural --resident-tesseract --ocr-python /opt/msxp/app/private/rapidocr/.venv/bin/python \
@@ -292,7 +292,7 @@ entire bootstrap block. Any failure stops this procedure before service installa
 
 Review/pause the final candidate's roster through the loopback admin portal before
 starting the coordinator. Ubuntu: `sudo -u msxp env PYTHONPATH=src .venv/bin/python
--m exp_tracker.admin_server --db "$DB" --port 8766`. Windows operator tunnel:
+-m exp_tracker.api.admin_server --db "$DB" --port 8766`. Windows operator tunnel:
 `ssh -N -L 8890:127.0.0.1:8766 user@host`, then open `http://127.0.0.1:8890`.
 Do not proxy admin through Caddy. Stop the admin process after review.
 
@@ -398,9 +398,9 @@ $resume = @('--db-roster',$returnDb,'--port','8765','--continuous','--public-onl
   '--cors-origin','https://msxp.pages.dev','--ocr-python',$ocr,'--workers','6',
   '--stagger-capture','--resident-neural','--resident-tesseract',
   '--stop-after-seconds','600','--exit-after-capture')
-& $python -m exp_tracker.coordinator @resume --check
+& $python -m exp_tracker.runtime.coordinator @resume --check
 # Only after explicit return-to-Windows capture approval, and successful preflight:
-& $python -m exp_tracker.coordinator @resume
+& $python -m exp_tracker.runtime.coordinator @resume
 ```
 
 The Windows port must be free; keep the VPS disabled. Start only after approval.
@@ -425,14 +425,14 @@ sudo -u msxp cmp "$BACKUP.multi-alpha.json" "$DRILL/tracker.sqlite3.multi-alpha.
 sudo -u msxp env PYTHONPATH=src .venv/bin/python tools/adopt_automatic.py --db "$DRILL/tracker.sqlite3" inspect
 sudo -u msxp env PYTHONPATH=src .venv/bin/python tools/db_streamer_roster.py --db "$DRILL/tracker.sqlite3" inspect
 # Capture readiness on the restored pair: free spare port, no capture/network/writes.
-sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.coordinator \
+sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.runtime.coordinator \
   --db-roster "$DRILL/tracker.sqlite3" --port 18865 --continuous --public-only \
   --cors-origin https://msxp.pages.dev --workers 6 --stagger-capture \
   --resident-neural --resident-tesseract --ocr-python /opt/msxp/app/private/rapidocr/.venv/bin/python \
   --stop-after-seconds 600 --exit-after-capture --check
 # Read-only reports; then deliberate deletion ONLY in this drill copy:
-sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.retention --db "$DB"
-sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.retention --db "$DRILL/tracker.sqlite3" --apply
+sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.storage.retention --db "$DB"
+sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.storage.retention --db "$DRILL/tracker.sqlite3" --apply
 ```
 
 Backups for resuming capture need the matching marker and reviewed configuration
@@ -465,7 +465,7 @@ attempts; keep the whole replaced directory, including WAL/SHM, while stopped.
 
 ```bash
 sudo -u msxp sqlite3 -readonly "$DRILL/tracker.sqlite3" 'PRAGMA integrity_check; PRAGMA foreign_key_check;'
-sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.server \
+sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.api.server \
   --db "$DRILL/tracker.sqlite3" --port 18765 --public-only --cors-origin https://msxp.pages.dev
 # In another shell: curl --max-time 10 -sS http://127.0.0.1:18765/api/players
 # Ctrl+C closes only this read-only drill server.

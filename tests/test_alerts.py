@@ -5,8 +5,9 @@ from urllib.error import HTTPError
 
 import pytest
 
-from exp_tracker import alerts, streamer_roster
-from exp_tracker.store import Store
+from exp_tracker import alerts
+from exp_tracker.storage import streamer_roster
+from exp_tracker.storage.store import Store
 
 NOW = datetime(2026, 11, 21, 12, tzinfo=timezone.utc)
 WINDOW = timedelta(minutes=30)
@@ -116,7 +117,7 @@ def test_waits_for_the_full_window_and_any_in_window_usable_read_resets_it():
 
 @pytest.mark.parametrize('kind,stuck', [('recovered',False), ('held',True), ('stale',True), ('invalid',True)])
 def test_real_public_validation_counts_recoveries_without_counting_held_or_bad_reads(tmp_path,monkeypatch,capsys,kind,stuck):
-    from exp_tracker.diagnostics import Diagnostics
+    from exp_tracker.history.diagnostics import Diagnostics
     db = tmp_path / 'tracker.sqlite3'
     with Store(db) as store:
         store.add_channel('streamer_a')

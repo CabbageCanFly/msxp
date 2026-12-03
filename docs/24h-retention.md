@@ -170,7 +170,7 @@ Measured 2026-10-22: inline maintenance froze the live coordinator 19–41 s per
 captures, so the coordinator now refuses `--retention-24h` and points to this worker. Measurements
 and design: [retention-capture-interference.md](retention-capture-interference.md).
 
-How a pass works (`python -m exp_tracker.retention --apply`):
+How a pass works (`python -m exp_tracker.storage.retention --apply`):
 
 - **Snapshot, then a short write.** Planning, the checkpoint replay and the foreign-key check read
   one WAL snapshot with `PRAGMA query_only=ON`, so they hold no write lock. Each character prefix is
@@ -206,11 +206,11 @@ Output: one JSON line per batch (`runs`, `attempts`, `compute_s`, `lock_ms`, `st
 
 ```sh
 # Read-only report (default), safe beside a running coordinator:
-.venv/bin/python -m exp_tracker.retention --db private/vps/tracker.sqlite3
+.venv/bin/python -m exp_tracker.storage.retention --db private/vps/tracker.sqlite3
 # One pass, SQLite and owned log files:
-.venv/bin/python -m exp_tracker.retention --db private/vps/tracker.sqlite3 --apply --log-root private/multi-alpha/runs
+.venv/bin/python -m exp_tracker.storage.retention --db private/vps/tracker.sqlite3 --apply --log-root private/multi-alpha/runs
 # Windows: repeat hourly in a separate terminal (Ctrl+C stops between statements):
-.\.venv\Scripts\python -m exp_tracker.retention --db private\multi-alpha\live-local.sqlite3 --apply --log-root private\multi-alpha\runs --every-minutes 60
+.\.venv\Scripts\python -m exp_tracker.storage.retention --db private\multi-alpha\live-local.sqlite3 --apply --log-root private\multi-alpha\runs --every-minutes 60
 ```
 
 On the VPS: `deploy/msxp-retention.service` (oneshot, low CPU/IO priority) and
@@ -239,7 +239,7 @@ Replace its existing `ExecStart` and timeout overrides with:
 ```ini
 [Service]
 ExecStart=
-ExecStart=/opt/msxp/app/.venv/bin/python -m exp_tracker.retention --db ${MSXP_DATABASE} --apply --log-root ${MSXP_LOG_ROOT} --max-seconds 3600
+ExecStart=/opt/msxp/app/.venv/bin/python -m exp_tracker.storage.retention --db ${MSXP_DATABASE} --apply --log-root ${MSXP_LOG_ROOT} --max-seconds 3600
 TimeoutStartSec=75min
 ```
 
@@ -510,11 +510,11 @@ refactor or OCR algorithm change was needed.
 
 Files changed:
 
-- New implementation: `src/exp_tracker/retention.py`, `retention_files.py`, `daily_snapshots.py`.
-- Persistence/replay: `src/exp_tracker/schema.py`, `store.py`, `trusted_replay.py`,
+- New implementation: `src/exp_tracker/storage/retention.py`, `retention_files.py`, `daily_snapshots.py`.
+- Persistence/replay: `src/exp_tracker/storage/schema.py`, `store.py`, `trusted_replay.py`,
   `rolling_history.py`, `diagnostics.py`, `diagnostic_progress.py`, `product.py`,
   `invalidations.py`.
-- Admin expiry presentation: `src/exp_tracker/admin_server.py`,
+- Admin expiry presentation: `src/exp_tracker/api/admin_server.py`,
   `src/exp_tracker/web/admin-invalidations.js`, `src/exp_tracker/web/admin.js`.
 - Automatic operation: `tools/multi_alpha.py`, `deploy/msxp-tracker.service`,
   `deploy/install-ubuntu.sh`.

@@ -6,8 +6,9 @@ import subprocess
 
 import pytest
 
-from exp_tracker import msxp, streamer_roster
-from exp_tracker.store import Store
+from exp_tracker import msxp
+from exp_tracker.storage import streamer_roster
+from exp_tracker.storage.store import Store
 
 
 def test_settings_come_from_environment_then_env_file_then_defaults(tmp_path):
@@ -39,11 +40,11 @@ def build(name, s=None, **args):
 def test_each_command_runs_the_documented_tool():
     db = str(msxp.ROOT / 'private/msxp/tracker.sqlite3')
     command, url = build('tracker')
-    assert command[1:] == ['-m', 'exp_tracker.coordinator', '--db-roster', db, '--port', '8765', '--continuous', '--workers', '2', '--ocr-python', str(msxp.OCR)]
+    assert command[1:] == ['-m', 'exp_tracker.runtime.coordinator', '--db-roster', db, '--port', '8765', '--continuous', '--workers', '2', '--ocr-python', str(msxp.OCR)]
     assert url == 'http://127.0.0.1:8765/'
-    assert build('admin')[0][1:] == ['-m', 'exp_tracker.admin_server', '--db', db, '--port', '8766']
+    assert build('admin')[0][1:] == ['-m', 'exp_tracker.api.admin_server', '--db', db, '--port', '8766']
     assert build('demo')[0][1:] == ['tools/preview_pages.py', '--demo', '--live', '--port', '8890']
-    assert build('api', port=9000, no_browser=True) == ([str(msxp.VENV), '-m', 'exp_tracker.server', '--db', db, '--port', '9000', '--public-only'], None)
+    assert build('api', port=9000, no_browser=True) == ([str(msxp.VENV), '-m', 'exp_tracker.api.server', '--db', db, '--port', '9000', '--public-only'], None)
     assert build('cleanup', apply=False)[0][-2:] == ['--db', db]
     assert build('cleanup', apply=True)[0][-3:] == ['--apply', '--log-root', 'private/multi-alpha/runs']
     assert build('test-data') == ([str(msxp.VENV), 'tools/restore_test_data.py', '--download'], None)
@@ -180,7 +181,7 @@ def test_alert_timer_commands_explain_themselves_without_systemd(monkeypatch, ca
 
 def test_dashboard_is_the_read_only_server_with_operator_pages():
     command, url = build('dashboard')
-    assert command[1:] == ['-m', 'exp_tracker.server', '--db', str(msxp.ROOT / 'private/msxp/tracker.sqlite3'),
+    assert command[1:] == ['-m', 'exp_tracker.api.server', '--db', str(msxp.ROOT / 'private/msxp/tracker.sqlite3'),
                            '--port', '8767', '--diagnostic-dashboard'] and url == 'http://127.0.0.1:8767/dev/streams'
     assert '--public-only' not in command and build('api')[0][-1] == '--public-only'
 

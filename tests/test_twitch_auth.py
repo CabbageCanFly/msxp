@@ -9,8 +9,8 @@ from urllib.parse import parse_qs
 
 import pytest
 
-from exp_tracker.twitch_auth import AppTokens,AuthError,_NoRedirect,credentials,oauth_json
-from exp_tracker.twitch_probe import StreamAvailability
+from exp_tracker.twitch.twitch_auth import AppTokens,AuthError,_NoRedirect,credentials,oauth_json
+from exp_tracker.twitch.twitch_probe import StreamAvailability
 
 
 class OAuth:
@@ -195,7 +195,7 @@ def test_dotenv_precedence_quotes_no_expansion_or_environment_mutation(tmp_path)
 
 def test_repository_dotenv_is_used_automatically_only_when_enabled(monkeypatch,tmp_path):
     path=tmp_path/'.env';path.write_text('TWITCH_CLIENT_ID=testclient\nTWITCH_CLIENT_SECRET=testsecret\n')
-    monkeypatch.setattr('exp_tracker.twitch_auth.DEFAULT_ENV_FILE',path)
+    monkeypatch.setattr('exp_tracker.twitch.twitch_auth.DEFAULT_ENV_FILE',path)
     oauth=OAuth();manager=AppTokens(environ={},request=oauth,clock=lambda:oauth.now)
     cache=StreamAvailability(enabled=False,auth=manager,clock=lambda:oauth.now)
     assert cache.snapshot(['alpha'])['alpha']['reason']=='not_enabled' and not oauth.calls
@@ -238,16 +238,16 @@ def test_transport_no_secret_urls_no_redirects_bounded_reads(monkeypatch,managed
     def opener(handler):
         assert isinstance(handler,_NoRedirect) and handler.redirect_request(None,None,None,None,None,None) is None
         return Opener()
-    monkeypatch.setattr('exp_tracker.twitch_auth.build_opener',opener)
+    monkeypatch.setattr('exp_tracker.twitch.twitch_auth.build_opener',opener)
     manager._request=oauth_json
     assert manager.get()[1]=='TOKEN1'
 
 
 def test_server_owns_hourly_timer_and_closes_it_without_capture(monkeypatch,tmp_path,managed):
-    from exp_tracker.server import create_server
-    from exp_tracker.store import Store
+    from exp_tracker.api.server import create_server
+    from exp_tracker.storage.store import Store
     manager,oauth=managed;manager._maintain=True
-    monkeypatch.setattr('exp_tracker.server.AppTokens',lambda **kw:manager)
+    monkeypatch.setattr('exp_tracker.api.server.AppTokens',lambda **kw:manager)
     path=tmp_path/'tracker.sqlite3'
     with Store(path):pass
     with create_server(path,port=0,twitch_status=True) as server:
@@ -259,10 +259,10 @@ def test_server_owns_hourly_timer_and_closes_it_without_capture(monkeypatch,tmp_
 
 
 def test_status_only_cli_is_read_only_and_prints_no_credentials(monkeypatch,managed,capsys):
-    from exp_tracker.twitch_probe import main
+    from exp_tracker.twitch.twitch_probe import main
     manager,_=managed
-    monkeypatch.setattr('exp_tracker.twitch_probe.AppTokens',lambda **kw:manager)
-    monkeypatch.setattr('exp_tracker.twitch_probe.helix',lambda *a,**kw:dict(data=[dict(user_login='alpha',type='live')]))
+    monkeypatch.setattr('exp_tracker.twitch.twitch_probe.AppTokens',lambda **kw:manager)
+    monkeypatch.setattr('exp_tracker.twitch.twitch_probe.helix',lambda *a,**kw:dict(data=[dict(user_login='alpha',type='live')]))
     assert main(['--status-only','alpha','beta'])==0
     text=capsys.readouterr().out;result=json.loads(text)['channels']
     assert result['alpha']['status']=='live' and result['beta']['status']=='offline'
@@ -270,9 +270,9 @@ def test_status_only_cli_is_read_only_and_prints_no_credentials(monkeypatch,mana
 
 
 def test_waiting_authentication_does_not_hold_capture_database_writes(managed,tmp_path):
-    from exp_tracker.server import create_server
-    from exp_tracker.store import Store
-    from exp_tracker.diagnostics import Diagnostics
+    from exp_tracker.api.server import create_server
+    from exp_tracker.storage.store import Store
+    from exp_tracker.history.diagnostics import Diagnostics
     from tests.test_server import request
     from tests.test_product import append,NOW
     manager,oauth=managed;entered=threading.Event();release=threading.Event()

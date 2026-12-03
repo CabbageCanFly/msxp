@@ -63,7 +63,7 @@ and stops both local servers with Ctrl+C. See [background preview and tint contr
 Serve an existing database without starting capture ([product preview guide](product-preview.md)):
 
 ```powershell
-.\.venv\Scripts\python -m exp_tracker.server --db private/product-preview/preview-01/tracker.sqlite3 --diagnostic-dashboard
+.\.venv\Scripts\python -m exp_tracker.api.server --db private/product-preview/preview-01/tracker.sqlite3 --diagnostic-dashboard
 Start-Process 'http://127.0.0.1:8765/'
 ```
 
@@ -85,7 +85,7 @@ HTTP never creates or migrates databases or writes tracking state.
 .\.venv\Scripts\python tools/demo_tracking.py artifacts/sqlite-demo.sqlite3
 .\.venv\Scripts\python -m exp_tracker.tracking --db artifacts/sqlite-demo.sqlite3 --channel demo state
 .\.venv\Scripts\python tools/demo_statistics.py artifacts/statistics-preview.sqlite3
-.\.venv\Scripts\python -m exp_tracker.server --db artifacts/sqlite-demo.sqlite3
+.\.venv\Scripts\python -m exp_tracker.api.server --db artifacts/sqlite-demo.sqlite3
 Start-Process 'http://127.0.0.1:8765/overlay/demo'
 ```
 
@@ -107,7 +107,7 @@ Start-Process 'http://127.0.0.1:8765/overlay/demo'
 - [Manual admin](manual-exp-admin.md): a loopback-only dashboard for baselines, fixes,
   invalidation, undo and renames. Corrections never count as earned EXP, and time never
   defaults silently. It does not start or restart capture.
-  `python -m exp_tracker.admin_server --db YOUR_DATABASE.sqlite3 --port 8766`
+  `python -m exp_tracker.api.admin_server --db YOUR_DATABASE.sqlite3 --port 8766`
 - Rosters: [private roster CLI](streamer-roster.md), [database-managed roster](database-streamer-roster.md)
   and [automatic adoption](existing-tracker-auto-adoption.md) for existing databases.
 - Twitch status: put `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` in the ignored root `.env`

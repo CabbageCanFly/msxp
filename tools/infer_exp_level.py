@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from exp_tracker.exp_consistency import MODES, infer_levels
+from exp_tracker.evidence.exp_consistency import MODES, infer_levels
 
 
 def strategies(tesseract,inference):

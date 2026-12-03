@@ -9,10 +9,10 @@ import statistics
 import time
 import uuid
 
-from exp_tracker.capture import private_path
-from exp_tracker.store import Store,utc
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.metrics import ResourceMonitor
+from exp_tracker.runtime.capture import private_path
+from exp_tracker.storage.store import Store,utc
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.runtime.metrics import ResourceMonitor
 
 
 def main(argv=None):

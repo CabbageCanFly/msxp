@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageEnhance, ImageFilter
 
-from exp_tracker.glyphs import GlyphProfile
+from exp_tracker.ocr.glyphs import GlyphProfile
 import exp_digits
 
 

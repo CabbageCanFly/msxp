@@ -4,10 +4,10 @@ from datetime import timedelta
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import project
-from exp_tracker.diagnostic_progress import progress
-from exp_tracker.exp_requirements import requirement
-from exp_tracker.product import responsive_pace,window_comparisons,history
+from exp_tracker.evidence.diagnostic_evidence import project
+from exp_tracker.evidence.diagnostic_progress import progress
+from exp_tracker.evidence.exp_requirements import requirement
+from exp_tracker.history.product import responsive_pace,window_comparisons,history
 from tests.test_diagnostic_progress import row,NOW
 from tests.test_product import tracking,append
 
@@ -59,7 +59,7 @@ def test_arithmetically_valid_large_gain_is_not_capped_as_a_bad_rate():
 
 
 def test_real_percentage_only_hud_above_one_million_survives_unreadable_gaps():
-    from exp_tracker.diagnostic_types import parse_percentage_only
+    from exp_tracker.ocr.diagnostic_types import parse_percentage_only
     rows=[point(1,0,1486988,'38.00',level=82),missing(2,20),missing(3,40),
         point(4,60,1494814,'38.20',level=82),missing(5,80),point(6,100,1498728,'38.30',level=82)]
     for r in rows:
@@ -76,9 +76,9 @@ def test_real_percentage_only_hud_above_one_million_survives_unreadable_gaps():
 
 @pytest.fixture
 def synthetic_requirement(monkeypatch):
-    import exp_tracker.product as product
-    import exp_tracker.diagnostic_evidence as evidence
-    import exp_tracker.pace_intervals as intervals
+    import exp_tracker.history.product as product
+    import exp_tracker.evidence.diagnostic_evidence as evidence
+    import exp_tracker.history.pace_intervals as intervals
     value=dict(requirement(67),to_next=10_000_000,version='synthetic-endpoint-test')
     monkeypatch.setattr(product,'requirement',lambda level:value)
     monkeypatch.setattr(evidence,'requirement',lambda level:value)
@@ -144,8 +144,8 @@ def test_missing_captures_hold_sample_then_next_endpoint_updates_without_warmup(
 
 @pytest.mark.parametrize('kind',['quarantine','conflict','stale','duplicate','invalid_exp','crop'])
 def test_unsafe_row_blocks_subtraction_but_retains_disjoint_intervals(synthetic_requirement,kind):
-    from exp_tracker.pace_intervals import collect
-    from exp_tracker.product import reading
+    from exp_tracker.history.pace_intervals import collect
+    from exp_tracker.history.product import reading
     rows=[point(1,0,100000,'1.00'),point(2,20,200000,'2.00'),point(3,40,300000,'3.00'),point(4,60,400000,'4.00'),point(5,80,500000,'5.00')]
     if kind=='quarantine':rows[2].update(raw_text='50,000[0.50%]',candidate=dict(exp='50000',percentage='0.50'))
     elif kind=='conflict':rows[2]['neural_level'].update(level=57,text='57',score=.99)
@@ -192,8 +192,8 @@ def test_x_rejects_arithmetic_or_temporal_contradictions(text,reason):
 
 
 def test_x_can_start_a_new_baseline_without_crossing_or_repairing_an_anomaly():
-    from exp_tracker.pace_intervals import collect
-    from exp_tracker.product import reading
+    from exp_tracker.history.pace_intervals import collect
+    from exp_tracker.history.product import reading
     rows=x_rows();bad=point(3,40,399979,'22.25')
     bad.update(raw_text='399.979122.25%1',candidate=None,status='malformed_or_unavailable')
     bad['neural_level'].update(level=57,text='57',score=.68772)
@@ -209,7 +209,7 @@ def test_x_can_start_a_new_baseline_without_crossing_or_repairing_an_anomaly():
 
 @pytest.mark.parametrize('kind',['one_prior','old_support','one_recent','ambiguous','competing_level','clipped','unsupported_requirement','missing_hash'])
 def test_x_abstains_without_every_required_corroboration(kind,monkeypatch):
-    import exp_tracker.pace_intervals as module
+    import exp_tracker.history.pace_intervals as module
     rows=x_rows()
     if kind=='one_prior':rows=rows[1:]
     elif kind=='old_support':rows[-1].update(received_at=(NOW+timedelta(seconds=200)).isoformat())
@@ -233,7 +233,7 @@ def test_x_abstains_without_every_required_corroboration(kind,monkeypatch):
     pace=responsive_pace(snap,dict(value=100 if kind=='unsupported_requirement' else 67),now=NOW+timedelta(seconds=200))
     # One prior reading has no interval at all; its recovery decision is still
     # available from the shared collector used by Advanced.
-    result=module.collect(snap,now=NOW+timedelta(seconds=200),read=__import__('exp_tracker.product',fromlist=['reading']).reading,max_interval_seconds=300)
+    result=module.collect(snap,now=NOW+timedelta(seconds=200),read=__import__('exp_tracker.history.product',fromlist=['reading']).reading,max_interval_seconds=300)
     assert result['recoveries'][0]['status']=='rejected'
     assert pace is None or not pace['active']
 
@@ -249,8 +249,8 @@ def test_confirmed_new_level_after_a_gap_never_subtracts_old_exp():
 
 def test_conditional_recovery_is_queryable_after_restart_without_changing_sqlite(tracking):
     import json
-    from exp_tracker.server import create_server
-    from exp_tracker.store import Store
+    from exp_tracker.api.server import create_server
+    from exp_tracker.storage.store import Store
     from tests.test_server import request
     path,store,d=tracking
     append(d,1,'494,285[33.00%]',candidate=[494285,33.0],status='diagnostic_pair',frame_sha256=f'{1:064x}')

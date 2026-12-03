@@ -85,7 +85,7 @@ tools reject paths outside the checkout's `private/`, symlinks included.
 cd /opt/msxp/app
 .venv/bin/python -m pytest -q tests/test_server.py tests/test_publisher.py tests/test_coordinator.py -k 'not saved'
 sh deploy/offline-check.sh        # Synthetic DB + real Caddyfile on 127.0.0.1:18080; no TLS/Twitch
-sudo -u msxp .venv/bin/python -m exp_tracker.coordinator --config private/vps/config.json --check --twitch-status
+sudo -u msxp .venv/bin/python -m exp_tracker.runtime.coordinator --config private/vps/config.json --check --twitch-status
 ```
 
 `offline-check.sh` verifies:
@@ -168,10 +168,10 @@ python -c "import sys,hashlib,sqlite3,pathlib;p=pathlib.Path(sys.argv[1]).resolv
    - Its fingerprint (as `msxp`) equals the Windows `final-*` fingerprint: same
      version, count, last attempt and hash, with `integrity_check` = `ok`.
    - This code supports its schema:
-     `sudo -u msxp env PYTHONPATH=src .venv/bin/python -c "import sys;from exp_tracker.store import Store;print(Store(sys.argv[1],read_only=True).schema_version)" private/vps/tracker.sqlite3`
+     `sudo -u msxp env PYTHONPATH=src .venv/bin/python -c "import sys;from exp_tracker.storage.store import Store;print(Store(sys.argv[1],read_only=True).schema_version)" private/vps/tracker.sqlite3`
      raises for a version this checkout cannot read. The VPS code must be at least as
      new as the code that last wrote the database (the manual-EXP admin adds schema 7).
-   - `sudo -u msxp .venv/bin/python -m exp_tracker.coordinator --config private/vps/config.json --check --twitch-status`
+   - `sudo -u msxp .venv/bin/python -m exp_tracker.runtime.coordinator --config private/vps/config.json --check --twitch-status`
      passes.
 6. **Controlled start.** `systemctl start msxp-tracker`, without enabling it yet, then
    `systemctl reload caddy`. Watch `journalctl -u msxp-tracker -f`.
@@ -240,7 +240,7 @@ replacing production:
 ```sh
 cd /opt/msxp/app
 sudo -u msxp .venv/bin/python tools/backup_database.py private/backups/tracker-<UTC>.sqlite3 private/restore-drill/tracker.sqlite3
-sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.server --db private/restore-drill/tracker.sqlite3 --port 18765 --public-only &
+sudo -u msxp env PYTHONPATH=src .venv/bin/python -m exp_tracker.api.server --db private/restore-drill/tracker.sqlite3 --port 18765 --public-only &
 pid=$!
 for _ in $(seq 30); do curl -sf http://127.0.0.1:18765/api/players >/dev/null && break; sleep 1; done
 curl -s http://127.0.0.1:18765/api/players | head -c 300; echo
@@ -259,9 +259,9 @@ procedure above only for a real recovery.
 - `systemctl stop msxp-tracker`: SIGINT finalizes runs; allow up to 60 s.
 - The manual-EXP admin server is started by hand only when needed, then reached by
   tunnel: `ssh -L 8766:127.0.0.1:8766 vps`, then `sudo -u msxp .venv/bin/python -m
-  exp_tracker.admin_server --db private/vps/tracker.sqlite3 --port 8766`.
+  exp_tracker.api.admin_server --db private/vps/tracker.sqlite3 --port 8766`.
 - Developer diagnostics run the same way: a separate
-  `python -m exp_tracker.server --diagnostic-dashboard` on another loopback port.
+  `python -m exp_tracker.api.server --diagnostic-dashboard` on another loopback port.
 
 Not prepared here: Cloudflare in front of the API, rate limiting (stock Caddy has
 none), off-host backup automation, general monitoring.

@@ -4,9 +4,9 @@ import sqlite3
 
 import pytest
 
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.retention import prune,checkpoint
-from exp_tracker.store import Store,utc
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.storage.retention import prune,checkpoint
+from exp_tracker.storage.store import Store,utc
 from tests.test_product import tracking,NOW
 from tests.test_tracked_exp_totals import save
 from tests.test_diagnostic_history import config
@@ -116,7 +116,7 @@ def test_manual_point_is_archived_but_standalone_baseline_and_bad_capture_are_no
 def test_snapshots_are_atomic_with_deletion(tracking,monkeypatch):
     _,store,d=tracking
     observed(d,'run',1,NOW);close(d,'run',1)
-    from exp_tracker import retention
+    from exp_tracker.storage import retention
     apply=retention._apply
     def fail(*args):
         apply(*args)  # Snapshots, checkpoint and deletion are written in the one prefix transaction...
@@ -143,7 +143,7 @@ def test_snapshots_never_supply_public_or_trusted_metrics(tracking):
 
 
 def test_schema_eight_upgrade_is_additive_and_readers_refuse_without_migrating(tmp_path):
-    from exp_tracker import schema
+    from exp_tracker.storage import schema
     path=tmp_path/'schema8.sqlite3'
     with sqlite3.connect(path) as db:
         for statement in (*schema.STATEMENTS,*schema.MIGRATION_2,*schema.MIGRATION_3,*schema.MIGRATION_4,
@@ -173,7 +173,7 @@ def test_supported_level_is_required_for_daily_progress(tracking,full):
 
 def test_missing_level_does_not_replace_an_earlier_complete_day(tracking):
     _,store,_=tracking
-    from exp_tracker.daily_snapshots import save
+    from exp_tracker.history.daily_snapshots import save
     save(store,1,NOW.isoformat(),64,None,5000,'diagnostic','agreement',None,'displayed')
     save(store,1,(NOW+timedelta(hours=1)).isoformat(),None,None,6000,'diagnostic',None,None,'displayed')
     row,=daily(store)
@@ -181,7 +181,7 @@ def test_missing_level_does_not_replace_an_earlier_complete_day(tracking):
 
 
 def test_missing_progress_is_derived_only_with_a_supported_exp_requirement():
-    from exp_tracker.daily_snapshots import complete_progress
+    from exp_tracker.history.daily_snapshots import complete_progress
     assert complete_progress(40,None,5000)==(147108,5000)
     assert complete_progress(40,147108,None)==(147108,5000)
     assert complete_progress(40,'147108',None)==(147108,5000)

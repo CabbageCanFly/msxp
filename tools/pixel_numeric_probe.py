@@ -3,7 +3,7 @@
 from PIL import Image
 
 from exp_digits import bitmap, columns
-from exp_tracker.glyphs import mask
+from exp_tracker.ocr.glyphs import mask
 from level_digits import distance
 
 

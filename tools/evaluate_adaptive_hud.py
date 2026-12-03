@@ -18,8 +18,8 @@ import subprocess
 from PIL import Image, ImageChops
 
 from evaluate_profile_hud import inspect, load_bank
-from exp_tracker.models import Region
-from exp_tracker.parsing import parse_exp, parse_level
+from exp_tracker.ocr.models import Region
+from exp_tracker.ocr.parsing import parse_exp, parse_level
 
 
 def frame_at(video, seconds):
@@ -81,7 +81,7 @@ def score(output, expected, truth, size):
 
 
 def main(argv=None):
-    from exp_tracker.metrics import ResourceMonitor
+    from exp_tracker.runtime.metrics import ResourceMonitor
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest',type=Path)
     parser.add_argument('--bank',type=Path,required=True)

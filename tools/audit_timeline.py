@@ -12,8 +12,8 @@ import json
 from pathlib import Path
 
 from evaluate_exp_digits import score
-from exp_tracker.models import Reading
-from exp_tracker.validation import Observation, validate_transition
+from exp_tracker.ocr.models import Reading
+from exp_tracker.identity.validation import Observation, validate_transition
 
 
 METRICS = ('complete_exp', 'complete_tesseract', 'complete_pixel')

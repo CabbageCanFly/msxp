@@ -2,11 +2,11 @@ from datetime import timedelta
 
 import pytest
 
-from exp_tracker.diagnostic_evidence import exp_derived, project
-from exp_tracker.diagnostic_progress import percentage_point, progress
-from exp_tracker.exp_requirements import community_table, requirement
-from exp_tracker.product import level_events, reading
-from exp_tracker.exp_grammar import interpret_exp
+from exp_tracker.evidence.diagnostic_evidence import exp_derived, project
+from exp_tracker.evidence.diagnostic_progress import percentage_point, progress
+from exp_tracker.evidence.exp_requirements import community_table, requirement
+from exp_tracker.history.product import level_events, reading
+from exp_tracker.ocr.exp_grammar import interpret_exp
 from tests.test_diagnostic_progress import row, NOW
 
 L42 = 356916

@@ -1,8 +1,8 @@
 from PIL import Image
 import pytest
 
-from exp_tracker.models import Region
-from exp_tracker import recognition
+from exp_tracker.ocr.models import Region
+from exp_tracker.ocr import recognition
 
 
 REGIONS = {"level": Region(0, 0, .2, .2), "exp": Region(.2, 0, 1, .2)}

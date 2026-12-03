@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from exp_tracker import product, exp_grammar as shadow_grammar
-from exp_tracker.diagnostics import Diagnostics
-from exp_tracker.product import refresh
-from exp_tracker.store import Store
+from exp_tracker.history import product
+from exp_tracker.ocr import exp_grammar as shadow_grammar
+from exp_tracker.history.diagnostics import Diagnostics
+from exp_tracker.history.product import refresh
+from exp_tracker.storage.store import Store
 from tests.test_product import tracking,NOW
 from tests.test_incremental_history import build
 from tests.test_cross_level_product import SAVED,REPLAY_LOGS

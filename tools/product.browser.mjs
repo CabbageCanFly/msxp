@@ -585,7 +585,7 @@ try {
     await board.command('Page.bringToFront');
     captureLog=openSync(join(output,'capture-terminal.txt'),'wx');
     const python=resolve(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python');
-    capture=spawn(python,['src/exp_tracker/capture.py','--db',resolve(database),'--tracking-channel',channel,'--file','samples/sample-stream3.mp4','--start','1186','--interval','16','--count','3','--experimental-neural-level','--output',join(output,'capture.jsonl')],{windowsHide:true,stdio:['ignore',captureLog,captureLog]});
+    capture=spawn(python,['src/exp_tracker/runtime/capture.py','--db',resolve(database),'--tracking-channel',channel,'--file','samples/sample-stream3.mp4','--start','1186','--interval','16','--count','3','--experimental-neural-level','--output',join(output,'capture.jsonl')],{windowsHide:true,stdio:['ignore',captureLog,captureLog]});
     captureDone=new Promise((ok,no)=>{capture.on('error',no);capture.on('exit',code=>code===0?ok():no(new Error('Offline capture exit '+code)));});
     const started=Date.now();
     while(capture.exitCode===null && Date.now()-started<150000){
