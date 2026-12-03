@@ -438,28 +438,25 @@ function showJobFilter() {
 const shown=online=>presence==='all' || online===(presence==='online');
 // Long lists: online rows first, under Online and Offline labels (ranks stay those of the whole list), then a page at a time.
 // Pages grow with "Show more" rather than turning, so rows that move on the 4 s refresh never jump between pages.
-// Rows past the page stay in the list as hidden="until-found", so the browser's Ctrl+F still finds them (see beforematch).
 const PAGE=50;
 let pageLimit=PAGE,pageKey=null,onlineFirst=true;  // Off: one ranking for everyone, as before; a filter still labels its one group.
 const grouped=()=>onlineFirst || presence!=='all';
 function arrange(rows,online,grouped=true) {
   const live=grouped?rows.filter(online):[],rest=grouped?rows.filter(r=>!online(r)):rows,limit=Math.max(pageLimit,live.length);
-  return {rows:[...live,...rest],limit,live:live.length,rest:rest.length,hidden:Math.max(0,live.length+rest.length-limit),grouped};
+  return {rows:[...live,...rest].slice(0,limit),live:live.length,rest:rest.length,hidden:Math.max(0,live.length+rest.length-limit),grouped};
 }
 // Each group's label sits on its first row (CSS draws it), also when the Online or Offline filter leaves one group.
 // Ungrouped lists keep an unlabeled rule in the same place, so switching sorts and filters never moves the rows.
-// Without until-found support (older Safari, Firefox) the rest are plainly hidden: plain paging, no find.
-const FOLDED=globalThis.document?.body && !('onbeforematch' in document.body)?'':'until-found';
-function divide(nodes,{live,rest,grouped,limit}) {
-  nodes.slice(limit).forEach(n=>n.setAttribute('hidden',FOLDED));
+function divide(nodes,{live,rest,grouped}) {
   if(!grouped){if(nodes[0])nodes[0].dataset.divider='';return nodes;}
   if(live)nodes[0].dataset.divider=`Online · ${live}`;
   if(rest && nodes[live])nodes[live].dataset.divider=`Offline · ${rest}`;
   return nodes;
 }
-function showMore(hidden) {
-  const more=el('more');more.hidden=!hidden;
-  if(hidden)more.textContent='Show more';
+// Beside the button, how many of the list's rows are on screen, so the totals above never look wrong while it is paged.
+function showMore({live,rest,hidden}) {
+  el('more-row').hidden=!hidden;
+  if(hidden)el('more-count').textContent=`${live+rest-hidden} of ${live+rest}`;
 }
 // Search text matches a streamer row by its character, channel, former usernames or, failing those, the channel's other characters.
 const ownText=p=>`${p.character?.label ?? ''} ${p.channel} ${(p.previous_usernames ?? []).join(' ')}`.toLowerCase();
@@ -539,7 +536,7 @@ function renderBoard() {
   showJobCounts(matching.map(p=>p.character?.job));
   const ranks=ranked(matching.filter(p=>jobMatches(p.character?.job)),sort),page=arrange(ranks,({player})=>statusText(player)==='Online',grouped()),rows=page.rows;
   const focus=document.activeElement?.closest?.('#entries a')?.getAttribute('href');
-  patchChildren(el('entries'),divide(rows.map(r=>entry(r,search)),page).map(touchMark));showMore(page.hidden);
+  patchChildren(el('entries'),divide(rows.map(r=>entry(r,search)),page).map(touchMark));showMore(page);
   [...el('entries').querySelectorAll('.exp-number')].filter(n=>n.clientWidth>0 && n.scrollWidth>n.clientWidth+1).forEach(n=>{n.textContent=n.dataset.compactNumber;});
   if(focus) [...el('entries').querySelectorAll('a')].find(a=>a.getAttribute('href')===focus)?.focus({preventScroll:true});
   el('empty').hidden=rows.length>0 || !data;
@@ -576,7 +573,7 @@ function renderCharacters() {
     const value=metricValue(r,'exp_hour',5),score=node('div','score');
     score.append(node('strong','score-value',value==null?'—':expText(value)),node('small','score-label','EXP / hour'));score.title=rateTitle(value);scoreAge(score,ago,at?localTime(at):'');
     content.append(level,identity,section,badge,score);return row;
-  }),page).map(touchMark));showMore(page.hidden);
+  }),page).map(touchMark));showMore(page);
   if(focus)[...el('entries').querySelectorAll('a')].find(a=>a.getAttribute('href')===focus)?.focus({preventScroll:true});
   el('empty').hidden=rows.length>0 || !data;
   el('empty').textContent=search?'No characters match your search.':jobFilter.length && all.length?'No characters with these jobs.':all.length?`No ${presence} characters right now.`:'No saved characters yet.';
@@ -1233,11 +1230,6 @@ if(view==='board') {
   document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>selectBoard(button.dataset.mode)));
   el('character-filter').addEventListener('input',renderBoard);
   el('more').addEventListener('click',()=>{pageLimit+=PAGE;renderBoard();});
-  // Ctrl+F found a row past the page: grow the page to include it, so the next refresh does not hide it again.
-  el('entries').addEventListener('beforematch',event=>{
-    const index=[...el('entries').children].indexOf(event.target.closest?.('#entries > li'));
-    if(index>=pageLimit){pageLimit=Math.ceil((index+1)/PAGE)*PAGE;renderBoard();}
-  },true);
   el('online-first').addEventListener('click',()=>{onlineFirst=!onlineFirst;renderBoard();});
   // Phones: the count and the online controls fill the job row's empty right side instead of a header row of their own.
   const phoneLayout=globalThis.matchMedia?.('(max-width:650px)'),tools=el('board-tools'),toolsHome=tools.parentElement;
