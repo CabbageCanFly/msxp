@@ -2413,14 +2413,16 @@ test('long lists show live rows first under section labels, then grow a page at 
   const p=page('board'),at=(channel,level,offline)=>player({channel,...(offline?{twitch:{status:'offline'}}:{}),reading:{...player().reading,level:{value:level,status:'agreement'}}});
   p.context.fixtures=[...Array.from({length:120},(_,i)=>at(`off${i}`,90-i%80,true)),at('live1',10),at('live2',3)];
   p.run('data={players:fixtures};renderBoard()');
-  const rows=()=>p.elements.entries.children;
+  const all=()=>p.elements.entries.children,rows=()=>all().filter(r=>r.attributes.hidden===undefined);
   assert.deepEqual(rows().slice(0,2).map(r=>[r.dataset.channel,r.dataset.divider]),[['live1','Online · 2'],['live2',undefined]]);
   assert.equal(rows()[2].dataset.divider,'Offline · 120');assert.equal(rows()[2].dataset.rank,1);  // Global rank.
-  assert.equal(rows().length,50);assert.equal(p.elements.more.hidden,false);assert.equal(p.elements.more.textContent,'Show 50 more · 72 not shown');
+  assert.equal(rows().length,50);assert.equal(p.elements.more.hidden,false);assert.equal(p.elements.more.textContent,'Show more');
+  assert.equal(all().length,122);assert.equal(all()[50].attributes.hidden,'');  // Kept, folded; 'until-found' where browsers support it.
   assert.equal(p.elements['board-count'].textContent,'122 players');
-  p.elements.more.listeners.click();assert.equal(rows().length,100);assert.equal(p.elements.more.textContent,'Show the last 22');
+  p.elements.more.listeners.click();assert.equal(rows().length,100);
   p.run('renderBoard()');assert.equal(rows().length,100);  // The refresh keeps the page size.
-  p.elements.more.listeners.click();assert.equal(rows().length,122);assert.equal(p.elements.more.hidden,true);
+  p.elements.entries.listeners.beforematch({target:{closest:()=>all()[110]}});assert.equal(rows().length,122);  // Found by Ctrl+F.
+  assert.equal(p.elements.more.hidden,true);
   p.elements['character-filter'].value='off1';p.run('renderBoard()');assert.equal(rows().length,31);  // off1, off10-19, off100-119.
   p.elements['character-filter'].value='';p.run('renderBoard()');assert.equal(rows().length,50);
   p.run("presence='online';renderBoard()");assert.deepEqual(rows().map(r=>r.dataset.divider),['Online · 2',undefined]);

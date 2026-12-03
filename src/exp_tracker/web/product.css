@@ -774,7 +774,13 @@ html, body.product { overflow-x:clip; }
 .product .entry .alts { display:block; min-width:0; color:var(--gold); font-size:11px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-decoration:none; }
 .product .entry a.alts { position:relative; z-index:1; }
 .product .entry a.alts:hover { text-decoration:underline; }
-.product .more { display:block; margin:4px auto 10px; }
+/* Rows past the page: hidden="until-found" keeps their box, so collapse it; plain hidden (no support) is display:none. */
+.product #entries > [hidden] { min-height:0; padding:0; margin:0; border:0; }
+.product #entries > [hidden]::before, .product #entries > [hidden]::after { content:none; }
+.product #entries > [hidden=""] { display:none; }
+/* As much space under the button as above it (the last row's margin and the list's padding), like a list without one. */
+.product .more { display:block; margin:0 auto 18px; }
+@media(max-width:650px) { .product .more { margin-bottom:14px; } }
 /* A faint "/" in the search box says the key focuses it; hidden while typing, once filled, and on touch screens. */
 .character-controls label { position:relative; }
 .search-key { position:absolute; right:8px; top:50%; transform:translateY(-50%); min-width:9px; padding:0 4px; border:1px solid var(--line-strong); border-radius:4px; color:var(--text-muted); font:700 11px/16px var(--font-ui); text-align:center; opacity:.7; pointer-events:none; }

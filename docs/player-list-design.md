@@ -46,6 +46,11 @@ site were offline (last updated 8 h to 2 d earlier).
    scroll was rejected because it hides the footer and fights the restore-scroll behaviour.
    The page size resets when the mode, search, presence or job filter changes, not on refresh
    or sort, and survives back-navigation (saved with the other list settings).
+   The button just reads **Show more**, as on most sites. Rows past the page stay in the list as
+   `hidden="until-found"`, so the browser's own Ctrl+F still finds them; the `beforematch` event
+   then grows the page to include the found row. Ctrl+F is not hijacked. Browsers without
+   until-found fall back to plain hidden rows (plain paging). Not yet checked with a real Ctrl+F:
+   automation cannot open Chrome's find bar, and `window.find()` skips until-found content.
 4. **`/` focuses the search**, as on Google and YouTube, unless the user is typing in a field
    or holds Ctrl/Alt/Meta. A faint `/` key in the box shows it; hidden while focused, filled,
    or on touch screens. **Esc** leaves the box and keeps the search text.
