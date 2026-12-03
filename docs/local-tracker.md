@@ -262,7 +262,7 @@ and later scans read EXP from templates alone.
   different bitmap must repeat on three scans a second apart. Then the page switches to the
   character with that bitmap; or gives it to the character being tracked if that one has no name
   bitmap yet and the reading fits its history; or creates a character named by OCR (a glyph
-  identical to a digit learned from the EXP bar is that digit,
+  identical to a digit learned from the HUD's EXP numbers is that digit,
   and any other OCR `0` is the letter O). Names are read at four magnifications with votes pooled
   per identical glyph (one misread letter is outvoted). When touching letters prevent alignment,
   two agreeing whole-line reads of the smoothed crop can label the bitmap; that also handles blurred
@@ -403,7 +403,7 @@ replay also read the name, job and level, including one badge with the game curs
 **Track pickups** (off by default, remembered) reads the game's pickup messages while tracking and
 keeps meso and item pickups in IndexedDB (`pickups` store, 24 hours like readings; included in the
 JSON export and deleted with the character). EXP messages are read but never kept: EXP comes only
-from the EXP bar. Items are kept only when the name matches the item list (`local/items/`, built by `tools/build_local_items.py`
+from the HUD's EXP number. Items are kept only when the name matches the item list (`local/items/`, built by `tools/build_local_items.py`
 from the Classic World client data, with 2,033 non-cash Equip, Use and Etc items, one per name and tab).
 See [November item catalog sources](#november-item-catalog-sources). Unread messages are dropped. The Pickups panel shows mesos per hour (see Live rate), mesos in the last 24 hours, and the items picked up with their icons. With `?debug`
 a log lists every message as read. Not yet in the OBS overlay; the learned message font is saved
@@ -543,7 +543,7 @@ meso total:
 | 127 s, scrolling camera, bursts of 3-4 per frame | 62 | 51 | 15 messages, +195 of +255 | 15 of 51 |
 
 - Live, 5.5 minutes of looting (144 messages, 14.8 fps, ~3.5 ms per frame, never behind): the EXP
-  messages added up to +1,160 while the EXP bar gained +981. Four lines had been read as +100 each
+  messages added up to +1,160 while the HUD's EXP gained +981. Four lines had been read as +100 each
   ("(+13)" with ")" read as a digit, rounded down); without them +760. Amounts with no bracket
   around them are now refused and rounding follows the digit count most reads agree on.
 - The live test before these changes reported 367 messages in 2.5 minutes: while the camera
@@ -631,7 +631,7 @@ meso total:
   size: the game's bilinear stretch is undone in the message corner (least squares per row and column,
   factored once; ~12 ms a frame, only when the window is >3% wider than 1366), so the detector sees the
   game's own pixels. Measured on a 2-minute 1920x1080 recording: 64 messages, 22 meso amounts read (1
-  rounded), EXP messages ~317 against +364 on the EXP bar. Assumes the window shows only the game (no
+  rounded), EXP messages ~317 against +364 in the HUD's EXP. Assumes the window shows only the game (no
   title bar). Edge, Brave and Opera: work (reported by the player, 2026-11-13); Firefox: not supported;
   Safari: window capture and later EXP OCR worked on its softened 1366×796 stream (see above).
   800x600 (2026-11-13, one screenshot): the game draws its interface at
