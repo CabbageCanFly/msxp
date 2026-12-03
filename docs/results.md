@@ -107,4 +107,4 @@ lock is denied by this session's protected `.git` permissions. Nothing was pushe
 No remote screenshot acquisition is claimed to work. Follow
 [acquisition.md](acquisition.md) for executable probes and manual trials.
 
-Current follow-up work is listed only in the README's [Next improvements](../README.md#next-improvements).
+Current follow-up work is listed only in the README's [Potential updates](../README.md#potential-updates).

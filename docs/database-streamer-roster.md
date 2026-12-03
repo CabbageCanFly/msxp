@@ -8,7 +8,7 @@ streamer needs only a Twitch login; no MapleStory character name is required.
 
 For terminal or SSH access, use `msxp streamer add LOGIN`, `msxp streamer disable LOGIN`,
 or `msxp streamer hide LOGIN` (prefix with `msxp server` instead of `msxp` from your PC).
-See [terminal usage and defaults](../README.md#manage-streamers-without-a-browser).
+See [terminal usage and defaults](commands.md#manage-streamers-without-a-browser).
 These commands reuse the admin roster preview/commit validation, stale-change checks and
 audit events. They save immediately under the local OS user's database permissions; no HTTP
 endpoint or browser token is involved. They require an already initialized roster and never

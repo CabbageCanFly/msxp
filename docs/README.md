@@ -1,7 +1,7 @@
 # Documentation index
 
 Start with the [README](../README.md) and `msxp help` for everyday use.
-The README's [Next improvements](../README.md#next-improvements) is the single short TODO list.
+The README's [Potential updates](../README.md#potential-updates) is the single short TODO list.
 
 Current runtime modules live under `src/exp_tracker/`; `tools/` contains standalone maintenance,
 evaluation and development commands. See [production organization and migration](production-consolidation.md).
@@ -39,12 +39,13 @@ The archived investigations below record the workload and revision behind each m
 
 ## Running a tracker
 
+- [Commands reference](commands.md): options and details behind the README's command table
 - [Database-managed streamers](database-streamer-roster.md) · [Admin and corrections](manual-exp-admin.md)
 - [Twitch status keys](twitch-authentication.md) · [Twitch Turbo playback](twitch-turbo.md)
 - [Multi-character profiles and History](multi-character-profiles.md)
 - [Twitch username changes and profile merges](streamer-username-changes.md)
 - [Personal tracker in the browser (`/local`)](local-tracker.md): share your game window, no install
-- [Current demo](../README.md#try-it-in-5-minutes) · [Real-data preview](product-preview.md)
+- [Current demo](../README.md#quick-start) · [Real-data preview](product-preview.md)
 - [Player List design: Streamers vs Characters, live-first order, paging](player-list-design.md)
 - [Validated-level repair](level-floor-repair.md)
 

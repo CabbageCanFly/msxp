@@ -119,7 +119,7 @@ Browse logs      msxp logs tracker --browse
   SQL keys       .tables    .schema TABLE    SELECT ...;    .quit
 
 Every command prints the tool it runs; unknown options pass through (msxp tracker --check).
-Stop a running command with Ctrl+C. More: README.md, docs/README.md
+Stop a running command with Ctrl+C. More: README.md, docs/commands.md, docs/README.md
 """
 
 
