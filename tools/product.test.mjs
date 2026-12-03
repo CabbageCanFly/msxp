@@ -2427,6 +2427,18 @@ test('long lists show live rows first under section labels, then grow a page at 
   p.run("presence='offline';renderBoard()");assert.equal(rows()[0].dataset.divider,'Offline · 120');
 });
 
+test('Online sort switches off to one ranking under an unlabeled rule; a presence filter still labels its group, and the choice is saved',()=>{
+  const p=page('board');p.context.fixtures=[player({channel:'a',twitch:{status:'offline'}}),player({channel:'b'})];
+  p.run('data={players:fixtures};renderBoard()');
+  const shown=()=>p.elements.entries.children.map(r=>[r.dataset.channel,r.dataset.divider ?? null]);
+  assert.deepEqual(shown(),[['b','Online · 1'],['a','Offline · 1']]);assert.equal(p.elements['online-first'].attributes['aria-pressed'],'true');
+  p.elements['online-first'].listeners.click();
+  assert.deepEqual(shown(),[['a',''],['b',null]]);assert.equal(p.elements['online-first'].attributes['aria-pressed'],'false');
+  p.run("presence='offline';renderBoard()");assert.deepEqual(shown(),[['a','Offline · 1']]);
+  p.events.pagehide();assert.equal(JSON.parse(p.context.history.state.board.onlineFirst),false);
+  p.run(`boardMode=shownMode='characters';characterSort='name';data={characters:[]};renderBoard()`);assert.equal(p.elements['online-first'].hidden,true);
+});
+
 test('streamer search finds a channel by its other characters and names the one it found in the channel line',()=>{
   const p=page('board');
   p.context.fixtures=[player({channel:'a',alts:[{id:7,label:'SideKick',level:31}]}),player({channel:'b'})];

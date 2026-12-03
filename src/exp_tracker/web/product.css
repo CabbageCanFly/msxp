@@ -769,6 +769,8 @@ html, body.product { overflow-x:clip; }
   z-index:1; background:var(--surface); color:var(--text-muted); font-size:10px; font-weight:800; line-height:15px; letter-spacing:1px; text-transform:uppercase; pointer-events:none; }
 .product .entry[data-divider]::after { content:''; position:absolute; left:2px; right:0; bottom:calc(100% + 12px); border-top:1px solid var(--line); pointer-events:none; }
 /* The alt a search found takes the channel's line (product.js altsNote), so the row keeps its height. */
+.product .entry[data-divider=""]::before { content:none; }
+.product .entry[data-divider=""]::after { opacity:.6; }
 .product .entry .alts { display:block; min-width:0; color:var(--gold); font-size:11px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-decoration:none; }
 .product .entry a.alts { position:relative; z-index:1; }
 .product .entry a.alts:hover { text-decoration:underline; }
@@ -777,6 +779,25 @@ html, body.product { overflow-x:clip; }
 .character-controls label { position:relative; }
 .search-key { position:absolute; right:8px; top:50%; transform:translateY(-50%); min-width:9px; padding:0 4px; border:1px solid var(--line-strong); border-radius:4px; color:var(--text-muted); font:700 11px/16px var(--font-ui); text-align:center; opacity:.7; pointer-events:none; }
 #character-filter:is(:focus,:not(:placeholder-shown)) + .search-key { display:none; }
+@media(hover:hover) { #character-filter { padding-right:30px; } }  /* Room for the hint, so the placeholder never runs under it. */
 @media(hover:none) { .search-key { display:none; } }
+/* "Online sort" shares the presence filter's pill; its dot is lit while on, like a level badge's light. */
+#online-first[aria-pressed="true"]::before { background:var(--green); box-shadow:0 0 5px 1px #b6e65b8c; }
+#online-first[hidden] { display:none; }
+/* The count and the filter's label change as it cycles; fixed widths keep the header from re-wrapping and moving the search. */
+.board-tools #board-count { min-width:18ch; text-align:right; font-variant-numeric:tabular-nums; }
+#presence { min-width:76px; justify-content:center; box-sizing:border-box; }
+/* Phones: product.js moves the count and the online controls to the right of the job filter, styled like the toolbar. */
+@media(max-width:650px) {
+  .job-controls .job-filter { justify-self:stretch; }
+  .job-filter .board-tools { margin-left:auto; gap:8px; }
+  /* The count becomes a caption above the pills, beside JOB, so the row fits 360px and its changing length moves nothing. */
+  .job-filter .board-tools { position:relative; }
+  .job-filter .board-tools #board-count { position:absolute; right:2px; bottom:calc(100% + 8px);  /* 5px, plus the pills sitting 3px lower than the 36px job button. */
+    min-width:0; color:var(--text-muted);
+    font-size:9px; font-weight:700; letter-spacing:1px; line-height:normal; text-transform:uppercase; white-space:nowrap; }
+  .job-filter .presence { color:var(--text-soft); background:var(--surface-raised); border-color:var(--line-strong); }
+  .job-filter .presence:hover:not(:disabled) { color:var(--text); background:var(--surface-raised); border-color:var(--gold); }
+}
 /* Phones: identity is display:contents there, so the alt a search found takes the channel's grid area. */
 @media(max-width:650px) { .product .entry .alts { grid-area:channel; margin:2px 0 0; } }

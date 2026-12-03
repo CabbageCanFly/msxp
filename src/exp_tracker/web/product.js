@@ -439,14 +439,16 @@ const shown=online=>presence==='all' || online===(presence==='online');
 // Long lists: online rows first, under Online and Offline labels (ranks stay those of the whole list), then a page at a time.
 // Pages grow with "Show more" rather than turning, so rows that move on the 4 s refresh never jump between pages.
 const PAGE=50;
-let pageLimit=PAGE,pageKey=null;
+let pageLimit=PAGE,pageKey=null,onlineFirst=true;  // Off: one ranking for everyone, as before; a filter still labels its one group.
+const grouped=()=>onlineFirst || presence!=='all';
 function arrange(rows,online,grouped=true) {
   const live=grouped?rows.filter(online):[],rest=grouped?rows.filter(r=>!online(r)):rows,limit=Math.max(pageLimit,live.length);
   return {rows:[...live,...rest].slice(0,limit),live:live.length,rest:rest.length,hidden:Math.max(0,live.length+rest.length-limit),grouped};
 }
 // Each group's label sits on its first row (CSS draws it), also when the Online or Offline filter leaves one group.
+// Ungrouped lists keep an unlabeled rule in the same place, so switching sorts and filters never moves the rows.
 function divide(nodes,{live,rest,grouped}) {
-  if(!grouped)return nodes;
+  if(!grouped){if(nodes[0])nodes[0].dataset.divider='';return nodes;}
   if(live)nodes[0].dataset.divider=`Online · ${live}`;
   if(rest && nodes[live])nodes[live].dataset.divider=`Offline · ${rest}`;
   return nodes;
@@ -525,11 +527,13 @@ function renderBoard() {
   el('streamer-metrics').hidden=characters;el('streamer-windows').hidden=characters || sort!=='exp_hour';el('character-sort-control').hidden=!characters;
   el('connection').textContent=failed?'Reconnecting':'';  // CSS animates the dots; the numbers shown are the last known.
   showPresence();
+  const first=el('online-first');first.hidden=characters && characterSort==='name';first.setAttribute('aria-pressed',String(onlineFirst));
+  first.title=onlineFirst?'Online sort on: online players first · click to rank everyone together':'Online sort off: everyone ranked together · click to list online players first';
   if(characters){renderCharacters();return;}
   const search=el('character-filter').value.trim().toLowerCase();
   const all=data?.players ?? [],matching=all.filter(p=>shown(statusText(p)==='Online') && (ownText(p).includes(search) || altMatch(p,search)));
   showJobCounts(matching.map(p=>p.character?.job));
-  const ranks=ranked(matching.filter(p=>jobMatches(p.character?.job)),sort),page=arrange(ranks,({player})=>statusText(player)==='Online'),rows=page.rows;
+  const ranks=ranked(matching.filter(p=>jobMatches(p.character?.job)),sort),page=arrange(ranks,({player})=>statusText(player)==='Online',grouped()),rows=page.rows;
   const focus=document.activeElement?.closest?.('#entries a')?.getAttribute('href');
   patchChildren(el('entries'),divide(rows.map(r=>entry(r,search)),page).map(touchMark));showMore(page.hidden);
   [...el('entries').querySelectorAll('.exp-number')].filter(n=>n.clientWidth>0 && n.scrollWidth>n.clientWidth+1).forEach(n=>{n.textContent=n.dataset.compactNumber;});
@@ -550,7 +554,7 @@ function renderCharacters() {
   const filtered=matching.filter(r=>jobMatches(r.job));
   filtered.sort((a,b)=>(order==='level'?(b.level ?? -1)-(a.level ?? -1):order==='name'?a.label.localeCompare(b.label):
     (Date.parse(b.reading?.timestamp) || 0)-(Date.parse(a.reading?.timestamp) || 0)) || a.channel.localeCompare(b.channel) || a.id-b.id);
-  const page=arrange(filtered.map((r,index)=>({...r,rank:index+1})),r=>!!r.online,order!=='name'),rows=page.rows;
+  const page=arrange(filtered.map((r,index)=>({...r,rank:index+1})),r=>!!r.online,order!=='name' && grouped()),rows=page.rows;
   const focus=document.activeElement?.closest?.('#entries a')?.getAttribute('href');
   const now=data?.served_at?Date.parse(data.served_at)+(performance.now()-receivedAt):Date.now();
   patchChildren(el('entries'),divide(rows.map(r=>{
@@ -1196,6 +1200,7 @@ if(view==='board') {
     if(Object.hasOwn(PRESENCE,saved.presence))presence=saved.presence;
     if([5,10,15,30].includes(saved.windowMinutes))windowMinutes=saved.windowMinutes;
     if(typeof saved.search==='string')el('character-filter').value=saved.search.slice(0,100);
+    if(typeof saved.onlineFirst==='boolean')onlineFirst=saved.onlineFirst;
     if(Number.isInteger(saved.pageLimit) && saved.pageLimit>PAGE)pageLimit=Math.min(saved.pageLimit,PAGE*40);
     if(Array.isArray(saved.jobFilter))jobFilter=[...new Set(saved.jobFilter.filter(p=>p && JOB_FILTERS.has(p)))];
   }
@@ -1207,18 +1212,30 @@ if(view==='board') {
     setJobs(event.target.checked?[...jobFilter.filter(p=>p!==value),value]:jobFilter.filter(p=>p!==value));
   });
   // The menu closes on Escape or a click elsewhere, like a dropdown.
+  // The open menu ends above the bottom of the window, so its own scrollbar shows there is more instead of the page cutting it off.
+  el('job-menu').addEventListener('toggle',()=>{
+    const panel=el('job-panel');panel.style.maxHeight='';
+    if(el('job-menu').open)panel.style.maxHeight=`${Math.max(160,Math.min(panel.offsetHeight,innerHeight-panel.getBoundingClientRect().top-16))}px`;
+  });
   el('job-menu').addEventListener('keydown',event=>{if(event.key==='Escape' && el('job-menu').open){el('job-menu').open=false;el('job-summary').focus();}});
   document.addEventListener('click',event=>{if(el('job-menu').open && !el('job-menu').contains(event.target))el('job-menu').open=false;});
   // Desktop: a row's job icon adds that job to the filter (on phones the whole row opens the profile).
   el('entries').addEventListener('click',event=>{const icon=event.target.closest?.('button.job-icon');if(icon){event.preventDefault();addJob(`job:${icon.dataset.job}`);}});
   globalThis.addEventListener?.('pagehide',()=>{
-    const board={mode:boardMode,sort,characterSort,presence,windowMinutes,search:el('character-filter').value,jobFilter,pageLimit};
+    const board={mode:boardMode,sort,characterSort,presence,windowMinutes,search:el('character-filter').value,jobFilter,pageLimit,onlineFirst};
     try {history.replaceState({...history.state,board},'');} catch {}
     try {sessionStorage.setItem('player-list',JSON.stringify(board));} catch {}
   });
   document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>selectBoard(button.dataset.mode)));
   el('character-filter').addEventListener('input',renderBoard);
   el('more').addEventListener('click',()=>{pageLimit+=PAGE;renderBoard();});
+  el('online-first').addEventListener('click',()=>{onlineFirst=!onlineFirst;renderBoard();});
+  // Phones: the count and the online controls fill the job row's empty right side instead of a header row of their own.
+  const phoneLayout=globalThis.matchMedia?.('(max-width:650px)'),tools=el('board-tools'),toolsHome=tools.parentElement;
+  if(phoneLayout && toolsHome){
+    const placeTools=()=>(phoneLayout.matches?el('job-filter-control'):toolsHome).append(tools);
+    placeTools();phoneLayout.addEventListener('change',placeTools);
+  }
   // Esc leaves the search box and keeps its text (a search field would otherwise clear itself).
   el('character-filter').addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();el('character-filter').blur();}});
   document.addEventListener('keydown',event=>{
