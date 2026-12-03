@@ -104,7 +104,7 @@ whole frame at least every 300 seconds and on any doubt; it is opt-in
 | --- | --- |
 | `msxp install` | Installs the Python packages and the OCR engine, then checks your setup |
 | `msxp doctor` | Shows what is installed, missing or misconfigured, with the fix (alias `diag`) |
-| `msxp demo` | The website with fictional players; nothing else needed |
+| `msxp demo` | The website with ~85 fictional players; nothing else needed (`--crowd 0` for 5 players) |
 | `msxp setup` | Creates your tracker database |
 | `msxp admin` | Add streamers, start or pause tracking |
 | `msxp streamer add LOGIN` | Add a streamer with the admin defaults and tracking enabled |

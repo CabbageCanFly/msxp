@@ -43,6 +43,27 @@ STREAMS = [('synthetic_ember', 'Ember', 61, 7200, 5, 120, 0), ('synthetic_frost'
 JOBS = {'Alpha': 'Cleric', 'Beta': 'Hunter', 'Gamma': 'Bandit', 'Delta': 'Page', 'Epsilon': 'Wizard (Fire,Poison)', 'Zeta': 'Crossbowman',
         'Sigma': 'Spearman', 'Theta': 'Assassin', 'Iota': 'Fighter', 'Kappa': 'Magician', 'Lambda': 'Swordsman', 'Omega': 'Wizard (Ice,Lightning)',
         'Ember': 'Archer', 'Frost': 'Rogue', 'Sprout': 'Beginner', 'Quiet': 'Cleric'}
+CROWD_LIVE = 9  # Live streams among the crowd; the rest ended between an hour and a few days ago.
+CROWD_FIRST = ('Sunny', 'Misty', 'Rusty', 'Lucky', 'Frosty', 'Mossy', 'Dusty', 'Snowy', 'Stormy', 'Cozy', 'Witty', 'Brave', 'Shy', 'Sly')
+CROWD_LAST = ('Fox', 'Owl', 'Bean', 'Snail', 'Mush', 'Pig', 'Boar', 'Slime', 'Stump', 'Wolf', 'Drake', 'Moth')
+
+
+def crowd(count):
+    """Deterministic fictional streamers that fill the homepage like production: [(channel, ago_minutes, [(name, level, bp)])].
+    The last character is the current one; earlier ones are alts. ago 0 means live."""
+    # 168 distinct 5-11 letter names; 7 is coprime to 12, so (j % 14, (j + 5 * (j // 14)) % 12) never repeats.
+    names = (CROWD_FIRST[j % 14] + CROWD_LAST[(j + 5 * (j // 14)) % 12] for j in range(len(CROWD_FIRST) * len(CROWD_LAST)))
+    streams = []
+    for i in range(count):
+        chars = [(next(names), 8 + (i * 37 + k * 23) % 88, (i * 1337 + k * 911) % 9000 + 500) for k in range(1 + (i % 7 == 0) + (i % 3 == 0))]
+        streams.append((f'crowd_{chars[-1][0].lower()}', 0 if i < CROWD_LIVE else 60 + i * 47 % 4000, chars))
+    return streams
+
+
+def crowd_offline(count):
+    return tuple(channel for channel, ago, _ in crowd(count) if ago)
+
+
 LIVE_SECONDS = INTERVAL  # Same spacing as the generated history, so live paces match it.
 OFFLINE = ('synthetic_frost', 'synthetic_quiet')  # `serve --offline` without names: one recent and one ended stream.
 # Earlier sessions that fill the 24 h charts: (hours ago, readings) per half-hour slot, 30 s apart.
@@ -123,9 +144,10 @@ def day(channel, name, level, bp, step, now):
     return readings
 
 
-def create(*, now, path=DATABASE, characters=2, streamers=1, history=False):
+def create(*, now, path=DATABASE, characters=2, streamers=1, history=False, crowd_size=0):
     """The scenario ends one interval before now, so recent windows show the return to Alpha.
-    history adds earlier sessions across the last 24 hours (DAY) before each stream's recent readings."""
+    history adds earlier sessions across the last 24 hours (DAY) before each stream's recent readings.
+    crowd_size adds that many more fictional streamers (see crowd()), without daily history."""
     if characters not in (1, 2, 12):raise ValueError('Choose 1, 2 or 12 synthetic characters')
     if not 1 <= streamers <= len(STREAMS) + 1:raise ValueError(f'Choose 1 to {len(STREAMS) + 1} synthetic streamers')
     scenario = SCENARIO if characters == 2 else [(name, 43 + i, 2000 + 200 * i, 12, 8) for i, name in enumerate(NAMES[:characters])]
@@ -163,6 +185,13 @@ def create(*, now, path=DATABASE, characters=2, streamers=1, history=False):
                 total=requirement(old_level)['to_next']
                 save_daily(store,char['id'],(at-timedelta(days=age)).isoformat(),old_level,total*old_bp//10000,old_bp,
                            'diagnostic','synthetic','synthetic','synthetic')
+        for channel, ago, chars in crowd(crowd_size):
+            end, rows = now - timedelta(minutes=ago), []
+            for k, (name, level, bp) in enumerate(chars):  # Alts first, hours earlier; the last one stays current.
+                count, last = (12 if not ago and k == len(chars) - 1 else 3), end - timedelta(hours=2 * (len(chars) - 1 - k))
+                rows += [(name, level, bp + 12 * j, last - timedelta(seconds=INTERVAL * (count - 1 - j))) for j in range(count)]
+            start(store, channel, f'synthetic-start-{channel}', rows[0][3])
+            switches += append(store, rows, channel)
         return switches
 
 

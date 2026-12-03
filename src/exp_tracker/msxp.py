@@ -63,7 +63,7 @@ msxp: MapleStory Classic EXP tracker
 
   First time     msxp install     Python packages + OCR engine, then checks everything
                  msxp doctor      what is installed, missing or misconfigured (alias: diag)
-  Just look      msxp demo        the website with fictional players; nothing to set up
+  Just look      msxp demo        the website with fictional players; nothing to set up (--crowd 0: only 5)
   Your tracker   msxp setup       create your tracker database (once)
                  msxp admin       add streamers, start/pause tracking
                  msxp streamer add LOGIN      add with admin defaults and tracking enabled

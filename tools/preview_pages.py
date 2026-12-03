@@ -3,6 +3,7 @@
     python tools/preview_pages.py [--dir dist/pages] [--port N]
     python tools/preview_pages.py --api-db private/character-demo/demo.sqlite3   # export + local API
     python tools/preview_pages.py --demo --live --port 8890   # temporary fictional players; save source and refresh
+    python tools/preview_pages.py --demo --live --crowd 0     # the small demo: 5 streamers, no extra crowd
 
 An approximation of Cloudflare Pages for checking routes and assets on 127.0.0.1 only;
 a real preview deployment remains the authority (docs/cloudflare-pages-deployment.md).
@@ -135,6 +136,8 @@ def main(argv=None):
     database = cli.add_mutually_exclusive_group()
     database.add_argument('--api-db', type=Path, help='Also export for, and run, a local public-only API on this synthetic database')
     database.add_argument('--demo', action='store_true', help='Use temporary fictional characters; remove the demo database when stopped')
+    cli.add_argument('--crowd', type=int, default=80, choices=range(0, 101), metavar='0-100',
+                     help='With --demo: this many more fictional streamers, so lists page like production (default: 80; 0 for the small demo)')
     cli.add_argument('--live', action='store_true', help='Read allowlisted HTML/CSS/JS/images from source on refresh, with no browser cache (requires --api-db or --demo)')
     args = cli.parse_args(argv)
     if args.live and not (args.api_db or args.demo):cli.error('--live requires --api-db or --demo')
@@ -146,14 +149,14 @@ def main(argv=None):
             import character_demo
             demo = TemporaryDirectory(prefix='msxp-preview-')
             args.api_db = Path(demo.name) / 'demo.sqlite3'
-            character_demo.create(now=datetime.now(timezone.utc), path=args.api_db, characters=12, streamers=5, history=True)
+            character_demo.create(now=datetime.now(timezone.utc), path=args.api_db, characters=12, streamers=5, history=True, crowd_size=args.crowd)
             print('Using temporary fictional characters; no capture is started.', flush=True)
         if args.api_db:
             preview, api = with_api(args.api_db, args.dir or dist / 'pages-local', args.port, live=args.live, demo=args.demo)
             if args.demo:
                 from exp_tracker.storage.store import Store
                 with Store(args.api_db,read_only=True) as store:channels=[r[0] for r in store.db.execute('SELECT login FROM streamers')]
-                character_demo.demo_twitch(api, channels, offline=character_demo.OFFLINE)
+                character_demo.demo_twitch(api, channels, offline=character_demo.OFFLINE + character_demo.crowd_offline(args.crowd))
             threading.Thread(target=api.serve_forever, daemon=True).start()
             print(f'Local API: http://127.0.0.1:{api.server_port}/api/players (CORS: this preview only)', flush=True)
         else:
