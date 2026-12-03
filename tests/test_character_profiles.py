@@ -592,6 +592,16 @@ def test_default_public_profile_uses_remaining_character_saved_readings(db):
         assert get(public,f'/api/players/{CHANNEL}?character={ALPHA}')[0]==404
 
 
+def test_invalidating_an_unselected_character_republishes_the_roster_at_once(db):
+    # Nothing else about the channel changes, so only the invalidation itself can make the page stale.
+    with server_module.create_server(db,port=0,public_only=True) as public:
+        assert BETA in [r['id'] for r in get(public,f'/api/players/{CHANNEL}')[1]['roster']]
+        with Store(db) as store:store.invalidate_character(CHANNEL,BETA,reason='Unrelated character')
+        code,after=get(public,f'/api/players/{CHANNEL}')
+        assert code==200 and after['player']['character']['id']==ALPHA
+        assert BETA not in [r['id'] for r in after['roster']]
+
+
 def test_a_database_without_the_invalidation_table_reads_as_none_invalidated(db):
     with sqlite3.connect(db) as con:con.execute('DROP TABLE character_invalidations')
     with Store(db, read_only=True) as store:
