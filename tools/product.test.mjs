@@ -33,12 +33,29 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/exp-bars.js',import.meta.url),'utf8'),context);
   vm.runInContext(source,context);
   // Most cases below were written against the original 5 minute card and chart windows with 1 minute bars.
-  if(view==='player' && !search.includes('defaults'))vm.runInContext('windowMinutes=5;lineWindow=5;chartWindow=5;bucketSeconds=60',context);
+  if(view==='player' && !search.includes('defaults'))vm.runInContext('windowMinutes=5;lineWindow=5;chartWindow=5;bucketSeconds=60;bucketDecided=true',context);
   return {context,elements,timers,buttons,colorInputs,themeButtons,bucketButtons,chartButtons,characterSortButtons,modes,events,visits,images,run:expression=>vm.runInContext(expression,context),render:player=>{context.fixture={player};vm.runInContext('data=fixture;receivedAt=0;renderPlayer()',context);}};
 }
 function player(changes={}){return {channel:'alpha',character:{label:'Main'},source_kind:'twitch',reading:{exp:'71441',percentage:'5.90',bp:590,evidence:'strict_full',timestamp:'2026-01-01T00:00:00Z',level:{value:60,status:'agreement'}},
   age_seconds:1,stale:false,stale_after_seconds:45,activity:{state:'waiting'},segment:{readings:3,difference_percentage_points:'0.05',span_seconds:{approximate:30}},
   estimates:{exp_per_hour:{value:{approximate:2000},requirement:{version:'test'},hypotheses:{}},percentage_per_hour:{value:{approximate:12}},eta:{seconds:{approximate:900}}},...changes};}
+
+test('profile chart opens on 1 min bars while EXP is being read, else on 24h, and a pressed interval stays',async()=>{
+  const opened=async(minutesAgo,served='2026-01-01T12:00:00Z')=>{
+    const reading={...player().reading,timestamp:new Date(Date.parse(served)-minutesAgo*60000).toISOString()};
+    const p=page('player',async()=>({ok:true,json:async()=>({player:player({reading}),served_at:served})}),'?defaults');
+    await new Promise(setImmediate);return p;
+  };
+  assert.equal((await opened(2)).run('bucketSeconds'),60);
+  // The overlay builder follows the opening choice: the overlay's own default (1 min, 60 min) needs no parameters.
+  assert.doesNotMatch((await opened(2)).elements['overlay-url'].value,/interval=/);
+  assert.match((await opened(30)).elements['overlay-url'].value,/interval=1800&range=1440/);
+  assert.equal((await opened(10)).run('bucketSeconds'),60);
+  assert.equal((await opened(11)).run('bucketSeconds'),1800);  // The last hour would be mostly empty.
+  const p=await opened(2);
+  p.bucketButtons[1].listeners.click();assert.equal(p.run('bucketSeconds'),300);
+  p.render(player({reading:{...player().reading,timestamp:'2025-12-30T00:00:00Z'}}));assert.equal(p.run('bucketSeconds'),300);
+});
 
 test('profile broadcast uptime ticks through status refresh expiry until the stream is offline',()=>{
   const p=page('player'),now='2026-01-01T12:00:00Z';

@@ -69,7 +69,7 @@ const selecting=()=>{const s=globalThis.getSelection?.();return !!s && s.rangeCo
 const sorts=new Set(['exp_hour','level','day']);
 let data=null,receivedAt=0,failed=false,sort='level',characterSort='level',windowMinutes=view==='player'?15:5,chartMode='exp',bucketSeconds=1800,pollTimer=null,activeController=null;
 // The character page's charts keep their own time windows, separate from the stat cards above them.
-let chartWindow=60,longChartWindow=1440,lineWindow=15;
+let chartWindow=60,longChartWindow=1440,lineWindow=15,bucketDecided=false,syncBuilder=null;
 let dailyDays=30,dailyKey='',dailyData=null,dailyRequested=false,dailyController=null,dailyError=false,dailyDrawKey='';
 const dailyCache=new Map();
 // Overlay options come from the copied overlay URL; anything unknown falls back to the first choice.
@@ -608,6 +608,9 @@ function selectBoard(mode,historyMode='push') {
 function renderPlayer() {
   if(view==='player')syncDailyHistory();
   const p=data?.player,r=p?.reading;
+  // The chart opens on 1 min bars over the last hour while EXP is being read (46% of profile views, 2026-12-03), else on
+  // 30 min bars over 24h, since the hour ends now and would be empty. Decided once per visit; a pressed interval wins.
+  if(view==='player' && p && !bucketDecided){bucketDecided=true;bucketSeconds=Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000?60:1800;syncBuilder?.();}
   if(view==='player') {
     const uptime=streamUptime(p),label=uptime?`Live for ${uptime}`:'';
     el('stream-uptime').hidden=!uptime;
@@ -1312,7 +1315,7 @@ if(view==='player') {
   document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('[data-tip-key]'))hideTip();});
   globalThis.addEventListener?.('scroll',hideTip,true);
   document.querySelectorAll('[data-chart]').forEach(b=>b.addEventListener('click',()=>{if(!['exp','percentage','daily'].includes(b.dataset.chart))return;chartMode=b.dataset.chart;syncDailyHistory();drawHistory();}));
-  document.querySelectorAll('[data-bucket]').forEach(b=>b.addEventListener('click',()=>{if(![60,300,1800].includes(Number(b.dataset.bucket)))return;bucketSeconds=Number(b.dataset.bucket);drawHistory();updateBuilder();}));
+  document.querySelectorAll('[data-bucket]').forEach(b=>b.addEventListener('click',()=>{if(![60,300,1800].includes(Number(b.dataset.bucket)))return;bucketSeconds=Number(b.dataset.bucket);bucketDecided=true;drawHistory();updateBuilder();}));
   document.querySelectorAll('[data-chart-window]').forEach(b=>b.addEventListener('click',()=>{const minutes=Number(b.dataset.chartWindow);if(![15,30,60,720,1440].includes(minutes) || (minutes>=720)!==(bucketSeconds===1800))return;if(bucketSeconds===1800)longChartWindow=minutes;else chartWindow=minutes;drawHistory();updateBuilder();}));
   document.querySelectorAll('[data-line-window]').forEach(b=>b.addEventListener('click',()=>{if(![5,10,15,30,60].includes(Number(b.dataset.lineWindow)))return;lineWindow=Number(b.dataset.lineWindow);drawHistory();}));
   globalThis.addEventListener?.('resize',()=>{renderPlayer();drawHistory();rosterEdges();scalePreview();});
@@ -1330,6 +1333,7 @@ if(view==='player') {
     const scale=Math.min(1,((el('overlay-stage').clientWidth || 524)-26)/frame.width);
     frame.style.transform=`scale(${scale})`;el('overlay-stage').style.height=`${Math.ceil(frame.height*scale)+26}px`;
   }
+  syncBuilder=()=>updateBuilder();  // The overlay builder transfers the chart's interval and window, including the opening choice.
   function updateBuilder() {
     builder.interval=String(bucketSeconds);builder.range=String(bucketSeconds===1800?longChartWindow:chartWindow);
     OverlayStats.editor(el('overlay-stat-controls'),builder,false,updateBuilder);

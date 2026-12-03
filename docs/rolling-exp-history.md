@@ -9,6 +9,18 @@ covering a rolling 24 hours. The existing 1-minute/30-minute-axis and
 5-minute/2-hour-axis views, Level % chart, recent pace and strict ranking rules
 remain separate. This is captured EXP history, not exact EXP earned today.
 
+**Which view a profile opens on** (2026-12-03). The minute views end now, so they are empty for any
+streamer who stopped reading more than an hour ago. A profile therefore opens on 1 min bars over the
+last hour when its latest reading is at most 10 minutes old, and otherwise on 30 min bars over 24 hours.
+It is decided once, when the page's data first arrives; a pressed interval wins, and the overlay builder
+below follows the choice (1 min / 60 min is also the overlay's own default, so its URL needs no
+parameters). Measured on production, people only (OBS overlays, 68% of requests, excluded by user
+agent): over 24 hours, 46% of profile views were of a streamer being read, 3% within an hour after, 13%
+one to 24 hours after, and 38% later than that, when both views are empty. Streams lasted a median 4.3 h
+(quartiles 1.8-7.5 h, 94 complete streams over 40 h), so most live viewers see a full hour. Streamers
+played a median 11 of the last 30 days. The local page already opens on 1 min / 60 min: it tracks the
+viewer's own play. Not done: showing a long-offline streamer's last session instead of an empty chart.
+
 ## What contributes
 
 `GET /api/players/CHANNEL/history` returns 48 compact buckets and a total for the
