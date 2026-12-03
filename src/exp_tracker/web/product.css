@@ -83,10 +83,15 @@ main { margin-left:max(0px,calc((100vw - 1160px)/2)); margin-right:0; }
 .advanced { color:var(--gold); font-size:13px; font-weight:700; white-space:nowrap; }
 [data-site=public] .dev-link { display:none; }
 /* /local exists only in the Pages export (which sets data-api); the Python server does not serve it. */
-.reading-info .local-link { margin-left:10px; font-weight:800; }
-/* Wide screens: muted honey draws attention beside the quieter About tab; phones keep the
-   text link, as the tabs are hidden there. Only on the deployed site, like the link. */
+/* Wide screens: muted honey draws attention beside the quieter About tab. Phones hide the tabs, so the link
+   becomes a small gold pill beside the intro, which wraps on its left. Only on the deployed site, like the link. */
 @media(min-width:651px) { .reading-info .local-link { display:none; } }
+@media(max-width:650px) {
+  .reading-info { display:flex; align-items:center; gap:12px; }
+  .reading-info .local-link { flex:none; margin-left:auto; padding:4px 10px; border:1px solid #c9a24a80; border-radius:999px;
+    background:#2b2a2c90; color:#ffd68c; font:500 12px/16px var(--font-display); text-decoration:none; }
+  .reading-info .local-link::after { content:"→"; margin-left:5px; }
+}
 /* A link to the other tracker, styled as the About tab (a gold tab read as "you are here"); the gold arrow says
    it goes somewhere. */
 .local-tab { display:block; padding:5px 14px 7px; border:1px solid var(--line); border-bottom:0; border-radius:var(--radius) var(--radius) 0 0;
