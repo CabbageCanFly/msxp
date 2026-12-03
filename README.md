@@ -34,8 +34,8 @@ with Window Capture. [Details and limits](docs/local-tracker.md).
 
 ## Quick start
 
-Requires [Python 3.11 or newer](https://www.python.org/downloads/) (on Windows, with
-"Add python.exe to PATH" selected in the installer) and [Git](https://git-scm.com/downloads).
+Requires [Python 3.11 or newer](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads).
+`msxp install` creates the project's own environment (`.venv`) from that Python.
 
 ```sh
 git clone https://github.com/CabbageCanFly/msxp.git
