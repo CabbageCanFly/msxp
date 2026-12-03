@@ -33,7 +33,7 @@ CHANNEL = 'synthetic_demo'  # Fictional; never a Twitch login this demo connects
 INTERVAL = 30
 # (name, level, first basis points, basis points per reading, readings)
 SCENARIO = [('Alpha', 67, 2000, 12, 24), ('Beta', 43, 5000, 25, 30), ('Alpha', 67, 2276, 12, 56)]
-NAMES = ('Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda', 'Mu')
+NAMES = ('Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Sigma', 'Theta', 'Iota', 'Kappa', 'Lambda', 'Omega')
 # Extra fictional streams for homepage sorting: (channel, character, level, first bp, bp per reading, readings, minutes it ended before now).
 # Ember and Frost share a level so level ties break on EXP %; Quiet ended hours ago, so it has a 24h total but no live pace.
 STREAMS = [('synthetic_ember', 'Ember', 61, 7200, 5, 120, 0), ('synthetic_frost', 'Frost', 61, 4800, 9, 40, 0),
@@ -41,7 +41,7 @@ STREAMS = [('synthetic_ember', 'Ember', 61, 7200, 5, 120, 0), ('synthetic_frost'
 # The job each generated status panel shows; the real two-read confirmation records it.
 # Every job appears once; Quiet (an ended stream) repeats Cleric because there are 16 characters and 15 jobs.
 JOBS = {'Alpha': 'Cleric', 'Beta': 'Hunter', 'Gamma': 'Bandit', 'Delta': 'Page', 'Epsilon': 'Wizard (Fire,Poison)', 'Zeta': 'Crossbowman',
-        'Eta': 'Spearman', 'Theta': 'Assassin', 'Iota': 'Fighter', 'Kappa': 'Magician', 'Lambda': 'Swordsman', 'Mu': 'Wizard (Ice,Lightning)',
+        'Sigma': 'Spearman', 'Theta': 'Assassin', 'Iota': 'Fighter', 'Kappa': 'Magician', 'Lambda': 'Swordsman', 'Omega': 'Wizard (Ice,Lightning)',
         'Ember': 'Archer', 'Frost': 'Rogue', 'Sprout': 'Beginner', 'Quiet': 'Cleric'}
 LIVE_SECONDS = INTERVAL  # Same spacing as the generated history, so live paces match it.
 OFFLINE = ('synthetic_frost', 'synthetic_quiet')  # `serve --offline` without names: one recent and one ended stream.

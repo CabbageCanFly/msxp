@@ -39,7 +39,7 @@ def classify(image, templates):
 
 def resolved(raw, slots, templates):
     if (not isinstance(raw,str) or not raw.isascii() or not raw.isalnum()
-            or not 2 <= len(raw) <= 12
+            or not 4 <= len(raw) <= 12
             or not isinstance(slots,list) or len(slots) != sum(c in '0O' for c in raw)):
         return None
     chars = list(raw)
@@ -69,7 +69,7 @@ def refine(crop, raw):
     calibration = bank()
     if (calibration is None or not isinstance(raw,str) or not any(c in raw for c in '0O')
             or not raw.isascii() or not raw.isalnum()
-            or not 2 <= len(raw) <= 12 or not 8 < crop.width <= 1024 or not 5 < crop.height <= 256):
+            or not 4 <= len(raw) <= 12 or not 8 < crop.width <= 1024 or not 5 < crop.height <= 256):
         return None
     # shortcut: calibrated status-panel font only; unmatched geometry keeps the original OCR.
     image = crop.convert('L').crop((0,3,crop.width-8,crop.height-2))

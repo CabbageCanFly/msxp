@@ -129,7 +129,7 @@ For the twelve-character scenario, **stop the demo server first**, then run:
 
 Use `--characters 1` instead to verify the selector is entirely absent. Omitting
 `--characters` retains the original Alpha (67) → Beta (43) → Alpha demo. The twelve
-characters have levels 43–54, ending on Mu. None are real streamers or OCR samples.
+characters have levels 43–54, ending on Omega. None are real streamers or OCR samples.
 Never rebuild the demo while its server is running. These commands only replace a
 previous marked synthetic database under `private/character-demo`; no capture starts.
 

@@ -5,10 +5,10 @@ from PIL import Image, ImageChops, ImageOps
 from .ocr_protocol import EXP_SIZE
 
 def name_text(text):
-    """Conservative diagnostic syntax, not a claim about all game naming rules."""
+    """Conservative diagnostic syntax: the game allows 4-12 characters (checked in game)."""
     text = text.strip() if isinstance(text, str) else ''
     # shortcut: Latin/digit names only; expand after labeled non-Latin footage exists.
-    return text if re.fullmatch(r'[A-Za-z0-9]{2,12}', text) else None
+    return text if re.fullmatch(r'[A-Za-z0-9]{4,12}', text) else None
 
 
 def checked_box(box, size):

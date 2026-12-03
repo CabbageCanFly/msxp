@@ -67,7 +67,7 @@ def validate(store, mappings, reason):
         login, cid, label, name = (m[k] for k in ('channel', 'character_id', 'character', 'name'))
         if (not isinstance(login, str) or not re.fullmatch('[a-z0-9_]{1,25}', login) or login in seen or
                 type(cid) is not int or cid < 1 or not isinstance(label, str) or
-                not isinstance(name, str) or not re.fullmatch('[A-Za-z0-9]{2,12}', name) or name == 'PendingOCR'):
+                not isinstance(name, str) or not re.fullmatch('[A-Za-z0-9]{4,12}', name) or name == 'PendingOCR'):
             raise ValueError('invalid or duplicate channel/character/name mapping')
         seen.add(login)
         if login in approved:

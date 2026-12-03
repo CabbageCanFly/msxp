@@ -321,7 +321,7 @@ async function votedName(engine, frame, box, glyphs) {
   for (const scale of [2, 3, 4]) {
     const image = binarize(gray, part.width, part.height, 125, scale, 8, true);
     const text = (await engine.read(pgm(image), 'name')).text.trim();
-    if (!/^[A-Za-z0-9]{2,13}$/.test(text)) continue;
+    if (!/^[A-Za-z0-9]{4,12}$/.test(text)) continue;
     if (whole.has(text)) return text;
     whole.add(text);
   }
@@ -363,7 +363,7 @@ export async function readIdentity(engine, frame, boxes, templates, jobs, letter
       const zero = Object.values(known).includes('0');
       name = [...name].map((char, i) => fixed[i] ?? (char === '0' && zero ? 'O' : char)).join('');
     }
-    out.name = name && /^[A-Za-z0-9]{2,13}$/.test(name) ? name : null;
+    out.name = name && /^[A-Za-z0-9]{4,12}$/.test(name) ? name : null;
   }
   if (boxes.job) {
     out.job = matchJob(await lineText(engine, frame, boxes.job, 'job'), jobs);
