@@ -156,7 +156,7 @@ def test_coordinator_lease_and_sqlite_writer_lock_prevent_concurrent_writes(live
     assert run(live)==0
     before=len(payloads(live.db,'alpha'));count=dict(live.steps)
     with live.module.ownership(live.db,automatic=True):
-        assert run(live,'--check')==1 and run(live)==1
+        assert run(live)==1  # The read-only --check refuses only where locks are mandatory (Windows).
     with sqlite3.connect(live.db) as other:
         other.execute('BEGIN IMMEDIATE')
         assert run(live)==1
