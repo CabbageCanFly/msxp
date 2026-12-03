@@ -14,6 +14,23 @@ capture needs its configured character updated and a restart to follow the selec
 Restore makes a character eligible again without selecting it or accepting held
 readings retroactively.
 
+**Delete character** (shown only for an invalidated character) removes it permanently, with every
+row that names it: sessions, runs, readings, corrections, renames, invalidations, job, daily
+history and level guard. Only an append-only `character_deletions` receipt remains (name, reason,
+rows removed). The name is then free: if capture reads it again, discovery starts a new character
+(a matching invalidated character would hold those frames instead). One transaction removes the
+rows children-first with foreign keys enforced, and recreates the append-only guards it lifts for
+the audit tables, so a missed reference aborts the whole deletion. It refuses the selected
+character, one with an open session or a capture run that may still be writing, the channel's
+adopted original, a character a username merge maps, and the newest character or session in the
+database: SQLite would give that ID to the next row, and caches key on it. Runs and readings
+raise the retention high-water marks so their IDs are never reused. Measured on production
+(2026-12-03): 71 of 486 characters were invalidated, most holding about 10 rows and no raw readings.
+
+Reviewing a rename, job, invalidation, restore or deletion rehearses it on the database itself in
+one transaction that is always rolled back (milliseconds). Correction reviews still rehearse on a
+full copy, which took seconds once the database reached 1.9 GB.
+
 An incorrectly established persistent level floor requires the exceptional
 [preview-first repair CLI](level-floor-repair.md), with stopped writers, a verified
 backup and atomic invalidation/correction audit. Ordinary corrections never lower it.

@@ -296,6 +296,44 @@ def test_invalidated_character_leaves_public_pages_until_restored(admin):
     assert store.invalidated_characters(streamer) == set() and public_ids()[0] == {selected, other}
 
 
+def test_deleting_an_invalidated_character_frees_its_name_and_keeps_only_a_receipt(admin):
+    from exp_tracker.history.diagnostics import Diagnostics
+    server, store, d = admin
+    save(d, 'run', 1, 0, 3300)
+    main = store.state('alpha')['selected_character_id']; streamer = store._channel('alpha')['id']
+    # A misread name captured a reading of its own and was renamed, then capture moved back to the real character.
+    junk = store.add_character('alpha', 'Misread')
+    store.select_character('alpha', junk, at=at(30)); store.start_session('alpha', at=at(30))
+    d.begin('junk', 'alpha', dict(type='configuration', trusted=False, interval=15, source_kind='twitch'))
+    save(d, 'junk', 1, 60, 3400)
+    store.rename_character('alpha', junk, 'Misreed'); store.set_character_job(junk, 'Bandit', source='manual_admin')
+    store.select_character('alpha', main, at=at(120)); store.start_session('alpha', at=at(120))
+    d.begin('run2', 'alpha', dict(type='configuration', trusted=False, interval=15, source_kind='twitch'))
+    data = dict(action='delete_character', channel='alpha', character_id=str(junk), reason='OCR misread')
+    assert 'invalidate' in request(server, '/api/preview', 'POST', data)[2]['error']
+    commit(server, dict(data, action='invalidate_character'))
+    assert 'newest' in request(server, '/api/preview', 'POST', data)[2]['error']
+    store.add_character('alpha', 'Later')
+    before = Diagnostics(store).heads('alpha')[0]['invalidation_revision']
+    triggers = lambda: [tuple(r) for r in store.db.execute("SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name")]
+    guards = triggers()
+    reviewed = preview(server, data)
+    assert reviewed['event']['removed']['diagnostic_attempts'] == 1 and store.db.execute(
+        'SELECT 1 FROM characters WHERE id=?', (junk,)).fetchone()  # The review changed nothing.
+    saved = commit(server, data)
+    assert saved['event']['label'] == 'Misreed' and saved['event']['removed']['character_renames'] == 1
+    tables = [r[0] for r in store.db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+              if 'character_id' in {c[1] for c in store.db.execute(f'PRAGMA table_info({r[0]})')} and r[0] != 'character_deletions']
+    assert {t: n for t in tables if (n := store.db.execute(f'SELECT COUNT(*) FROM {t} WHERE character_id=?', (junk,)).fetchone()[0])} == {}
+    assert store.db.execute('PRAGMA foreign_key_check').fetchall() == []
+    assert Diagnostics(store).heads('alpha')[0]['invalidation_revision'] != before
+    assert triggers() == guards  # The append-only guards are back, unchanged.
+    with pytest.raises(sqlite3.DatabaseError, match='append-only'):store.db.execute('DELETE FROM character_deletions')
+    assert [tuple(r) for r in store.db.execute('SELECT label,reason FROM character_deletions')] == [('Misreed', 'OCR misread')]
+    assert store.add_character('alpha', 'Misreed') not in (junk, None)  # The name is free again, under a new ID.
+    assert request(server, '/api/preview', 'POST', dict(data, character_id=str(main)))[0] == 400
+
+
 def test_selected_character_invalidation_holds_inflight_capture_and_restores(admin):
     server,store,d=admin
     save(d,'run',1,0,3300)

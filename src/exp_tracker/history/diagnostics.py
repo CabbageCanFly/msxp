@@ -623,10 +623,12 @@ class Diagnostics:
         """Committed revision per channel: selection, open session, latest run and attempt."""
         manual='(SELECT MAX(id) FROM manual_corrections WHERE streamer_id=s.id)'
         rename='(SELECT MAX(id) FROM character_renames WHERE streamer_id=s.id)'
-        invalidation='(SELECT MAX(c.id) FROM reading_commits c JOIN reading_batches b ON b.id=c.batch_id WHERE b.streamer_id=s.id)'
-        # Character invalidations too: one on an unselected character changes nothing else, so its page waited for the idle refresh.
-        if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='character_invalidations'").fetchone():
-            invalidation=f"printf('%s/%s',{invalidation},(SELECT MAX(id) FROM character_invalidations WHERE streamer_id=s.id))"
+        invalidation="COALESCE((SELECT MAX(c.id) FROM reading_commits c JOIN reading_batches b ON b.id=c.batch_id WHERE b.streamer_id=s.id),'')"
+        # Character invalidations and deletions too: they change only the roster, so nothing else would republish the page.
+        # Empty until a channel has one, so a table's creation changes no channel's revision.
+        for table,tag in (('character_invalidations','i'),('character_deletions','d')):
+            if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+                invalidation+=f"||COALESCE('/{tag}'||(SELECT MAX(id) FROM {table} WHERE streamer_id=s.id),'')"
         retention='(SELECT revision FROM retention_meta WHERE id=1)'
         # Last, so a job change rebuilds the page without the ownership checks on the revisions above.
         job=('(SELECT MAX(j.id) FROM character_jobs j JOIN characters c ON c.id=j.character_id WHERE c.streamer_id=s.id)'

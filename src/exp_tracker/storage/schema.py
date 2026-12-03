@@ -236,6 +236,13 @@ CHARACTER_INVALIDATIONS = '''CREATE TABLE IF NOT EXISTS character_invalidations 
     FOREIGN KEY(character_id, streamer_id) REFERENCES characters(id, streamer_id)
 )'''
 
+# Receipts of permanently deleted characters, whose own rows are gone. Append-only; created like character_invalidations.
+CHARACTER_DELETIONS = ('''CREATE TABLE IF NOT EXISTS character_deletions (
+    id INTEGER PRIMARY KEY, streamer_id INTEGER NOT NULL REFERENCES streamers(id), character_id INTEGER NOT NULL,
+    label TEXT NOT NULL, reason TEXT NOT NULL, removed_json TEXT NOT NULL, recorded_at TEXT NOT NULL
+)''', *(f'''CREATE TRIGGER IF NOT EXISTS character_deletions_no_{action.lower()} BEFORE {action} ON character_deletions
+    BEGIN SELECT RAISE(ABORT,'character deletion receipts are append-only'); END''' for action in ('UPDATE','DELETE')))
+
 # Each character's job, read from the status panel or set by the operator. Append-only and
 # additive like character_invalidations; the latest row is the job (NULL clears an entry).
 CHARACTER_JOBS = '''CREATE TABLE IF NOT EXISTS character_jobs (

@@ -12,6 +12,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 import uuid
 
+from ..storage import character_deletion
 from ..storage.manual_admin import inspect, percentage, timestamp, writable_store
 from ..evidence.manual import corrected_reading
 from ..storage.store import Store, utc
@@ -19,7 +20,7 @@ from ..evidence.invalidations import Invalidations, states, validate_reason
 
 WEB = Path(__file__).parents[1] / 'web'
 PREVIEW_SECONDS = 900
-CHARACTER_ACTIONS = ('invalidate_character', 'restore_character')
+CHARACTER_ACTIONS = ('invalidate_character', 'restore_character', 'delete_character')
 CHARACTER_NOTICES = dict(
     invalidate_character="Hides this character from public pages within about 30 seconds, and automatic tracking won't switch to "
         "this name again (those frames are held). If currently selected, selection switches to the most recently seen valid character, "
@@ -27,6 +28,9 @@ CHARACTER_NOTICES = dict(
         "With discovery off, capture waits for you to pause tracking and confirm a valid selected character. "
         "Its readings are kept, and Restore character undoes this.",
     restore_character='Shows this character on public pages again within about 30 seconds; automatic tracking may switch to this name again.',
+    delete_character="Permanently removes this invalidated character and everything recorded for it: readings, sessions, corrections "
+        "and history. This can't be undone; only a receipt (name, reason, rows removed) is kept. The name is freed: if capture "
+        "reads it again, it starts as a new character.",
     set_job="Shows on the profile within about 30 seconds. Automatic reading can still move it up a tier later; it never lowers it.")
 ROSTER_NOTICE = ('Rename preserves the character ID. A database-managed roster reconciles the name at a safe capture boundary. '
                  'For JSON-managed capture, update the private roster character label before restarting. '
@@ -102,6 +106,8 @@ def apply(store, data):
     if action == 'set_job':  # An empty choice clears the operator's entry.
         store.set_character_job(selected['id'], data.get('job') or None, source='manual_admin')
         return dict(action='set_job', label=selected['label'], job=data.get('job') or None)
+    if action == 'delete_character':
+        return character_deletion.delete(store, channel, selected['id'], reason=reason)
     if action in CHARACTER_ACTIONS:
         return store.invalidate_character(channel, selected['id'], reason=reason, restore=action == 'restore_character')
     if action == 'undo':
@@ -206,7 +212,7 @@ class AdminServer(ThreadingHTTPServer):
         if isinstance(raw,dict) and raw.get('action') in ('invalidate','restore','restore_batch'):
             return self.preview_readings(raw)
         data = operation(raw)
-        with writable_store(self.database, True) as store:
+        with writable_store(self.database, True, quick=data['action'] in ('rename', 'set_job', *CHARACTER_ACTIONS)) as store:
             selected = character(store, data['channel'], data['character_id'])
             event = apply(store, data)
             result = dict(action=data['action'], channel=data['channel'], character=selected, event=event,

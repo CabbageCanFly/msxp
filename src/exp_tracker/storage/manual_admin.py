@@ -33,7 +33,18 @@ def timestamp(value):
 
 
 @contextmanager
-def writable_store(path, preview):
+def writable_store(path, preview, *, quick=False):
+    """quick: preview on the real database in one transaction that is always rolled back. Only for character-level
+    actions that take milliseconds, since it holds the write lock throughout; copying a 1.9 GB database took seconds."""
+    if preview and quick:
+        with Store(path,allow_migration=False) as store:
+            store.db.execute('BEGIN IMMEDIATE')
+            try:yield store
+            finally:
+                # Operations nest in savepoints; one that committed on its own would already be saved.
+                if not store.db.in_transaction:raise RuntimeError('preview committed its changes')
+                store.db.execute('ROLLBACK')
+        return
     if not preview:
         with Store(path) as store:yield store
         return

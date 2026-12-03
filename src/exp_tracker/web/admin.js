@@ -206,6 +206,7 @@ async function load(channelChanged = false, characterChanged = false, pastOnly =
     const invalid = scope.invalidated_characters ?? [];
     $('character').replaceChildren(...scope.characters.map(c => option(c.id, c.label+(invalid.includes(c.id) ? ' (invalidated)' : ''))));
     $('invalidate').textContent = invalid.includes(scope.character?.id) ? 'Restore character' : 'Invalidate character';
+    $('delete-character').hidden = !invalid.includes(scope.character?.id);
     if (scope.character) $('character').value = String(scope.character.id);
     else {$('character').prepend(option('', 'Choose a character')); $('character').value = '';}
     const oldPeriod = channelChanged || characterChanged ? '' : $('session').value;
@@ -271,6 +272,7 @@ function showReview(value) {
   $('preview-summary').textContent = value.action === 'rename' ? `You're renaming ${e.previous_label} to ${e.label}.` :
     value.action === 'invalidate_character' ? `You're marking ${name} as not ${value.channel}'s own character.` :
     value.action === 'restore_character' ? `You're restoring ${name} as one of ${value.channel}'s characters.` :
+    value.action === 'delete_character' ? `You're permanently deleting ${name} and everything recorded for it from ${value.channel}.` :
     value.action === 'set_job' ? (e.job ? `You're setting ${name}'s job to ${e.job}.` : `You're clearing ${name}'s job.`) :
     value.action === 'undo' ? `You're undoing the correction for ${name} on ${at}.` :
     value.action === 'clear' ? `You're stopping the manual starting point for ${name} from ${at}.` :
@@ -279,10 +281,11 @@ function showReview(value) {
   if (r?.exp != null) text($('preview-values'), `Numerical EXP: ${r.exp}`);
   else if (r?.estimated_exp) text($('preview-values'), `Approximate EXP: ~${r.estimated_exp.value.approximate}`);
   if (r?.estimated_percentage) text($('preview-values'), 'The percentage is approximate, calculated from the EXP you entered.', 'p', 'muted');
+  if (e.removed) text($('preview-values'), `Removes ${Object.entries(e.removed).map(([table, n]) => `${n} ${table.replaceAll('_', ' ')}`).join(', ')}.`);
   if (e.reason) text($('preview-values'), `Reason: ${e.reason}`);
   $('preview-warning').hidden = r?.exp_validity?.status !== 'invalid';
   $('preview-warning').textContent = "EXP values don't match. Check the level and any EXP values you've entered. Your entered values will be kept.";
-  $('preview-notice').textContent = ['rename', 'invalidate_character', 'restore_character', 'set_job'].includes(value.action) ? value.notice :
+  $('preview-notice').textContent = ['rename', 'invalidate_character', 'restore_character', 'delete_character', 'set_job'].includes(value.action) ? value.notice :
     value.action === 'undo' ? 'Original game readings are kept. Earlier versions of this correction will not be restored.' :
     'This corrects the recorded information. It does not add earned EXP or erase game readings.';
   $('preview-audit').textContent = JSON.stringify(value, null, 2);
@@ -302,10 +305,11 @@ async function submit(save = false, rename = false) {
     if (save) {
       const value = await api('/api/save', {preview_id: previewId});
       $('saved-audit').textContent = JSON.stringify(value, null, 2); $('receipt').hidden = false; $('receipt').open = false;
-      reset(); await load();
+      reset(); await load(value.action === 'delete_character');
       const message = value.action === 'rename' ? `Saved. Character renamed to ${value.event.label}. ${value.notice}` :
         value.action === 'invalidate_character' ? `Saved. ${value.event.label} is invalidated. ${value.notice}` :
         value.action === 'restore_character' ? `Saved. ${value.event.label} is restored. ${value.notice}` :
+        value.action === 'delete_character' ? `Saved. ${value.event.label} is deleted and its name is free.` :
         value.action === 'set_job' ? `Saved. ${value.event.label}'s job is ${value.event.job ?? 'cleared'}. ${value.notice}` :
         value.action === 'undo' ? 'Saved. Correction undone.' : 'Saved. Your changes have been applied.';
       status(scope ? message : `${message} Refresh failed: ${$('status').textContent}`, !scope);
@@ -360,13 +364,14 @@ function nameForm(action) {
   $('job-field').hidden = !job; $('job-choice').disabled = !job;
   if (job) {$('job-choice').replaceChildren(option('', 'Not set'), ...(scope.jobs ?? []).map(j => option(j, j))); $('job-choice').value = scope.job?.job ?? '';}
   $('rename-reason').required = !naming && !job; $('rename-reason-note').textContent = naming || job ? '(optional)' : '(required)';
-  $('name-title').textContent = {rename: 'Rename character', invalidate_character: 'Invalidate character', restore_character: 'Restore character', set_job: 'Set job'}[action];
+  $('name-title').textContent = {rename: 'Rename character', invalidate_character: 'Invalidate character', restore_character: 'Restore character', delete_character: 'Delete character', set_job: 'Set job'}[action];
   $('name-help').textContent = {
     rename: 'All readings and corrections stay with this character. Database-managed capture reconciles the name automatically. For JSON-managed capture, update its roster label before restarting.',
     invalidate_character: "For a name that isn't this streamer's, e.g. when they watch another player's video. If currently tracked, selects the most recently seen valid character, or waits for discovery if none remain. Automatic capture verifies identity again; database-managed manual capture pauses. It disappears from public pages. Readings are kept; Restore makes it eligible again without changing selection.",
     restore_character: 'Shows this character on public pages again, and automatic tracking may switch to this name again.',
+    delete_character: "Permanently removes this invalidated character and all its readings, sessions, corrections and history, so its name is free for a real character later. It can't be undone. The newest character or session on the site waits until another is recorded.",
     set_job: `Currently ${scope.job ? `${scope.job.job} (${scope.job.source === 'ocr' ? 'read from the stream' : 'set here'})` : 'not set'}. Shown on the profile; automatic reading can move it up a tier later.`}[action];
-  $('name-submit').textContent = naming ? 'Review name change' : job ? 'Review job' : action === 'invalidate_character' ? 'Review invalidation' : 'Review restore';
+  $('name-submit').textContent = naming ? 'Review name change' : job ? 'Review job' : action === 'invalidate_character' ? 'Review invalidation' : action === 'delete_character' ? 'Review deletion' : 'Review restore';
   $('rename-form').hidden = false; $('editor').hidden = true;
   if (naming) {$('new-name').value = scope.character.label; $('new-name').focus(); $('new-name').select();}
   else $(job ? 'job-choice' : 'rename-reason').focus();
@@ -375,6 +380,7 @@ $('rename').addEventListener('click', () => nameForm('rename'));
 $('set-job').addEventListener('click', () => nameForm('set_job'));
 $('invalidate').addEventListener('click', () =>
   nameForm((scope.invalidated_characters ?? []).includes(scope.character.id) ? 'restore_character' : 'invalidate_character'));
+$('delete-character').addEventListener('click', () => nameForm('delete_character'));
 $('cancel-rename').addEventListener('click', () => {reset(); $('character').focus();});
 $('new-correction').addEventListener('click', reset);
 $('clear').addEventListener('click', () => {edit = {action: 'clear', session: 'auto'}; mode(); $('date').focus();});
