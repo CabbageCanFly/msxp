@@ -705,3 +705,56 @@ def test_a_failed_job_read_keeps_the_name_read():
 def job_region_box(layout):
     from exp_tracker.ocr.name_ocr import job_region
     return job_region(layout, (1920, 1080))
+
+
+def near_miss_state(known=()):
+    state = IdentityCapture('channel', confirmed='CharTee', known=known, interval=0)
+    normal = dict(current=True, candidate=[5000, 50.0], visual_level=1)
+    inspect(state, 0, 'CharTee', numbers=normal)
+    inspect(state, 1, 'CharTee', numbers=dict(normal, candidate=[5010, 50.1]))
+    state.job = state.job_seen = 'Cleric'  # After the Lv. 1 frames, which would clear a job above their level.
+    return state
+
+
+@pytest.mark.parametrize('readable', [True, False])  # Real misreads mostly come on frames whose numbers are unreadable too.
+def test_a_one_letter_misread_of_the_tracked_name_neither_votes_nor_holds(readable):
+    """CharFee read for CharTee: no duplicate character, no switch, the reading still counts."""
+    state = near_miss_state()
+    for index, exp in ((2, 5020), (3, 5030)):
+        numbers = dict(current=True, candidate=[exp, exp / 100] if readable else None, visual_level=1 if readable else None)
+        value = inspect(state, index, 'CharFee', numbers=numbers)
+        evidence = value['evidence']
+        assert evidence['name'] is None and evidence['near_miss_read']['name'] == 'CharFee'
+        assert evidence['status'] == 'unreadable_or_conflicting' and not value['reading_hold_recommended']
+        assert value['suggestion']['pending_switch'] is None
+
+
+@pytest.mark.parametrize('known,numbers,job', [
+    (('CharFee',), dict(current=True, candidate=[5020, 50.2], visual_level=1), None),  # A saved character: a real choice.
+    ((), dict(current=True, candidate=[200, 1.0], visual_level=2), None),               # The level changed: not carrying on.
+    ((), dict(current=True, candidate=[5020, 50.2], visual_level=1), 'Rogue'),           # Its job differs from the tracked one.
+])
+def test_a_near_name_still_counts_when_anything_else_disagrees(known, numbers, job):
+    state = near_miss_state(known)
+    if job:
+        state.job_due = lambda *_: True
+        state.read_job = lambda *_: dict(status='candidate', job=job)
+    value = inspect(state, 2, 'CharFee', numbers=numbers)
+    assert value['evidence']['name'] == 'CharFee' and 'near_miss_read' not in value['evidence']
+    assert 'name_mismatch' in value['hold_reasons']
+
+
+def test_one_letter_off():
+    from exp_tracker.ocr.models import one_letter_off
+    assert [one_letter_off('CharTee', n) for n in ('CharFee', 'charfee', 'CharTees', 'CharTe', 'CharTee', 'ChorFee', 'CharB')] == [
+        True, True, True, True, False, False, False]
+    assert one_letter_off('CharA', 'harA') and one_letter_off('CharA1', 'CharA2') and not one_letter_off(None, 'harA')
+
+
+def test_a_misread_saved_name_gives_way_to_the_spelling_read_more_often():
+    """The tracked name is itself the misread (CharFee): the real spelling keeps voting and wins the switch."""
+    state = IdentityCapture('channel', confirmed='CharFee', interval=0)
+    state.job = state.job_seen = 'Cleric'
+    values = [inspect(state, index, 'CharTee') for index in range(3)]
+    assert all(v['evidence']['name'] == 'CharTee' and 'near_miss_read' not in v['evidence'] for v in values)
+    assert values[-1]['suggestion']['pending_switch']['name'] == 'CharTee'

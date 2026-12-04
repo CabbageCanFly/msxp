@@ -12,6 +12,15 @@ def same_character_name(left, right):
     return isinstance(left, str) and isinstance(right, str) and left.casefold() == right.casefold()
 
 
+def one_letter_off(left, right):
+    """One letter changed, added or dropped, ignoring case (ChorA for CharA, harA for CharA); never the same name."""
+    if not (isinstance(left, str) and isinstance(right, str)):return False
+    a, b = sorted((left.casefold(), right.casefold()), key=len)
+    if a == b or len(b) - len(a) > 1:return False
+    if len(a) == len(b):return sum(x != y for x, y in zip(a, b)) == 1
+    return any(b[:i] + b[i + 1:] == a for i in range(len(b)))
+
+
 def split_w(text):
     """The status font's W has a split middle that OCR can read as "Wv" or "vv"."""
     return SPLIT_W.sub('W', text)

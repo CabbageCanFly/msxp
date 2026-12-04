@@ -1037,6 +1037,27 @@ the character id); after a rename to `CharVVe`, `Charvve` reads confirm directly
 width or spacing against a confirmed V sample of this font) could replace the operator
 decision; it is not implemented. Production on 2026-11-26 had one such pair, a misread.
 
+#### One-letter misreads of the tracked name
+
+A blurry stream can read `CharA` as a confident `ChorA` (live Streamer_A, 2026-12-04: `t` as
+`f` in about 1 read in 9, median score 0.97). Two such reads in a row used to switch to a new
+character, so the channel flipped between the real character and a duplicate. Production
+then had about 20 duplicates of this kind across channels.
+
+A read one letter off the tracked name (changed, added or dropped, ignoring case) is now
+neutral (`near_miss_read`, no name), like a look-alike, when all of these hold:
+- it is not itself a saved name;
+- the numbers show no level change or EXP drop that could mean another character
+  (frames with unreadable numbers, where these misreads mostly occur, qualify);
+- the job, when read on that frame, matches the tracked one;
+- since the tracker started, the tracked spelling has been read at least as often as this
+  one.
+
+The last rule lets a misread *saved* name give way: the real spelling soon outnumbers it, its
+reads vote again and the channel switches back. A real alt one letter off still switches
+while its level differs from the tracked character's (measured on unit cases only). An alt at
+the same level is missed until its reads outnumber the main's since the last restart.
+
 ### Job (class) from the status panel
 
 The job is printed on the line directly above the name. `job_region()` uses the name
