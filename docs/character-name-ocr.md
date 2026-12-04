@@ -1063,15 +1063,27 @@ the same level is missed until its reads outnumber the main's since the last res
 The job is printed on the line directly above the name. `job_region()` uses the name
 crop's left and right edges and spans `hp.y - 0.065·step` to `hp.y + 0.10·step`. It is read
 with the same worker as the name, on the same eligible frame, only when due
-(`IdentityCapture.job_due`). Unconfirmed jobs and Beginners eligible for advancement
-are checked every minute. Later jobs are checked every two minutes once eligible for
-advancement, or every minute after a conflicting read. A due check on a cached HUD
-requests a full-frame scan on the next capture, because the writer needs a qualifying
-name read. The coordinator keeps the capture worker on the saved job until a change
+(`IdentityCapture.job_due`), about 50 ms per read. Since 2026-12-04:
+
+| Character | Job read |
+|---|---|
+| Job unknown, or the last read disagreed | every capture until two reads agree |
+| Next advancement possible (Beginner Lv 10–12, 1st job Lv 30+) | every capture for 1 hour after a level-up or a stream start (a HUD after 30+ minutes without one), then every 90 s for 3 hours, then every 2 minutes |
+| Beginner above Lv 12 (staying one on purpose) | every 10 minutes; level-ups start no window |
+| No further job in Classic (2nd job) | never |
+
+A future 3rd job gets a 3-hour first window (`JOB_WINDOW_SECONDS`). The level is the
+character's confirmed level, which the writer passes to the capture worker after each
+commit; a frame's own level reading is never used, so a Lv 91 read as "1" no longer
+resets the job. The job line sits at a fixed place above the name, so a cached HUD reads
+it too: the writer counts the read when that frame's name reads the selected character
+(`name_evidence(cached=True)`), and no full-frame scan is requested (before, each due
+check on a cached HUD cost one, about 3 s). Name votes for another character still need
+a full frame. The coordinator keeps the capture worker on the saved job until a change
 commits, so a rejected vote still gets another check.
 
 `exp_tracker.jobs` holds the closed list (`data/jobs.json`: job, tier, parent and the
-advancement levels 8 for first job and 30 for second job). OCR text is matched ignoring
+advancement levels 10 for first job and 30 for second job). OCR text is matched ignoring
 case and spaces; otherwise it snaps to the one job within `max(1, len//8)` edits that is
 at least 2 edits closer than every other job, and anything else is rejected.
 `confirm_job()` records a job in `character_jobs` (append-only, created like

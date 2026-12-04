@@ -122,6 +122,9 @@ class RunWriter:
                 # A vote rejected by the writer must leave job checks enabled.
                 saved_job = self.store.character_job(lane['character_id'])
                 lane['options']['identity'].job = saved_job['job'] if saved_job else None
+        if identity:=lane['options'].get('identity'):  # Job checks follow the confirmed level, not one frame's reading.
+            row=self.store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(lane['character_id'],)).fetchone()
+            identity.level=row[0] if row else None
         lane['commits']+=1
         self.report(lane,receipt['record'],True)
 

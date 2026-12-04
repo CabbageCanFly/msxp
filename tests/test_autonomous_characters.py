@@ -1266,6 +1266,18 @@ def test_a_job_read_on_a_frame_named_for_another_character_is_not_counted(auto):
     assert store.character_job(store._channel('alpha')['selected_character_id']) is None
 
 
+def test_job_reads_on_cached_hud_frames_count_when_the_name_matches(auto):
+    _, store, policy = auto; run = 'first'
+    for i, (name, job) in enumerate([('Alpha', None), ('Alpha', 'Hunter'), ('Alpha', None), ('Alpha', 'Hunter')], 1):
+        value = record(i, name, level=30, bp=4000 + i * 10, at=AT + timedelta(seconds=i * 15))
+        if job: with_job(value, job)
+        value['character_name']['evidence']['provenance']['search'] = 'cached_region'
+        run = policy.append(run, value, f'next{i}', config(f'next{i}'))['run_id']
+    cid = store._channel('alpha')['selected_character_id']
+    assert store.character_job(cid)['job'] == 'Hunter'
+    assert store._channel('alpha')['selected_character_id'] == cid  # A cached read never votes for a switch.
+
+
 def test_a_failing_job_record_never_blocks_the_capture(auto, monkeypatch, capsys):
     import exp_tracker.identity.character_automation as automation
     _, store, policy = auto; run = 'first'

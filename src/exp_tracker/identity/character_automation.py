@@ -78,7 +78,7 @@ def fingerprint(record):
     return hashlib.sha256(encoded(record).encode()).hexdigest()
 
 
-def name_evidence(record):
+def name_evidence(record, *, cached=False):
     value = record.get('character_name', {}).get('evidence', {})
     name, score = value.get('name'), value.get('score')
     raw = value.get('raw') or {}
@@ -96,7 +96,7 @@ def name_evidence(record):
             or not 4 <= len(name) <= 12
             or type(score) not in (int, float) or not math.isfinite(score)
             or not (GLYPH_MIN_SCORE if refined else NEURAL_SEED_SCORE) <= score <= 1
-            or provenance.get('layout_count') != 1 or provenance.get('search') != 'full_frame'
+            or provenance.get('layout_count') != 1 or provenance.get('search') not in (('full_frame', 'cached_region') if cached else ('full_frame',))
             or not isinstance(texts, list) or len(texts) != 1 or not isinstance(texts[0], str)
             or len(texts[0]) > 160 or (refined or repaired or raw_name) != name
             or raw.get('scores') != [score]):
@@ -567,7 +567,10 @@ class AutonomousCharacters:
             self.diagnostics._append(target_run, result)
             result = json.loads(self.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE run_id=? AND attempt_index=?',
                                                (target_run, result['index'])).fetchone()[0])
-            if not switch and current_name and same_character_name(current_name['name'], selected):  # A job read counts only for the named character.
+            # A job read counts only for the named character. The job line sits right above the name on the same panel,
+            # so a cached HUD's name read qualifies here; votes for a different character still need a full frame.
+            named = current_name or name_evidence(record, cached=True)
+            if not switch and named and same_character_name(named['name'], selected):
                 try:
                     confirm_job(self.store, target, result)
                 except Exception as error:  # The job is a bonus: it must never stop this capture from being saved.
