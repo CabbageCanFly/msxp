@@ -8,7 +8,7 @@ import re
 import sqlite3
 
 from ..ocr.models import PLACEHOLDER_CHARACTER
-from .schema import CHARACTER_DELETIONS, CHARACTER_INVALIDATIONS, CHARACTER_JOBS, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9, MIGRATION_10, MIGRATION_11, STATEMENTS, VERSION
+from .schema import CHARACTER_DELETIONS, CHARACTER_INVALIDATIONS, CHARACTER_JOBS, CHARACTER_RESETS, LEVEL_RELEASES, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9, MIGRATION_10, MIGRATION_11, STATEMENTS, VERSION
 
 
 def utc(value=None):
@@ -85,7 +85,7 @@ class Store:
                     version = 11
                 if version not in (10,VERSION):
                     raise ValueError(f"unsupported schema version {version}")
-                for statement in (CHARACTER_INVALIDATIONS,CHARACTER_JOBS,*CHARACTER_DELETIONS):self.db.execute(statement)
+                for statement in (CHARACTER_INVALIDATIONS,CHARACTER_JOBS,CHARACTER_RESETS,LEVEL_RELEASES,*CHARACTER_DELETIONS):self.db.execute(statement)
                 self.db.execute(f"PRAGMA user_version={version}")
                 self.schema_version=version
             self.db.execute("PRAGMA journal_mode=WAL")
@@ -422,6 +422,31 @@ class Store:
             if self.db.execute('SELECT 1 FROM characters WHERE id=?',(character_id,)).fetchone() is None:raise ValueError('unknown character')
             self.db.execute('INSERT INTO character_jobs(character_id,job,source,evidence_json,recorded_at) VALUES(?,?,?,?,?)',
                 (character_id,job,source,json.dumps(evidence) if evidence else None,utc()))
+
+    def _resets_table(self):
+        return self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='character_resets'").fetchone() is not None
+
+    def resets_allowed(self, character_id):
+        """Whether a lower level may recreate this character (opt-in; read-only stores may predate the table)."""
+        if not self._resets_table():return False
+        row=self.db.execute("SELECT event FROM character_resets WHERE character_id=? AND event!='reset' ORDER BY id DESC LIMIT 1",(character_id,)).fetchone()
+        return bool(row and row[0]=='allowed')
+
+    def set_resets_allowed(self, character_id, allowed):
+        with self._transaction():
+            if self.db.execute('SELECT 1 FROM characters WHERE id=?',(character_id,)).fetchone() is None:raise ValueError('unknown character')
+            self.db.execute('INSERT INTO character_resets(character_id,event,recorded_at) VALUES(?,?,?)',
+                (character_id,'allowed' if allowed else 'disallowed',utc()))
+
+    def character_resets(self, character_id):
+        """The character's recreations, oldest first: from_level, to_level and received_at (the first frame of the new run)."""
+        if not self._resets_table():return []
+        return [dict(from_level=r['from_level'],to_level=r['to_level'],received_at=json.loads(r['evidence_json'])['received_at'])
+                for r in self.db.execute("SELECT * FROM character_resets WHERE character_id=? AND event='reset' ORDER BY id",(character_id,))]
+
+    def record_reset(self, character_id, from_level, to_level, evidence):
+        self.db.execute('INSERT INTO character_resets(character_id,event,from_level,to_level,evidence_json,recorded_at) VALUES(?,?,?,?,?,?)',
+            (character_id,'reset',from_level,to_level,json.dumps(evidence),utc()))
 
     def character_invalidation_history(self, character_id):
         if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='character_invalidations'").fetchone():return []

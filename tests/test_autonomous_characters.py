@@ -55,14 +55,14 @@ def auto(tmp_path):
         yield path,store,AutonomousCharacters(store)
 
 
-def sequence(auto, names, *, levels=None, bps=None):
+def sequence(auto, names, *, levels=None, bps=None, start=0):
     _,store,policy=auto; run='first'; receipts=[]
     for i,name in enumerate(names,1):
         selected=store.db.execute('SELECT label FROM characters WHERE id=?',(store._channel('alpha')['selected_character_id'],)).fetchone()[0]
         index=store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts WHERE run_id=?',(run,)).fetchone()[0]+1
         value=record(index,name,level=levels[i-1] if levels else 30,bp=bps[i-1] if bps else 4000+i*10,
-                     selected=selected,at=AT+timedelta(seconds=i*15))
-        r=policy.append(run,value,f'next{i}',config(f'next{i}'))
+                     selected=selected,at=AT+timedelta(seconds=(start+i)*15))
+        r=policy.append(run,value,f'next{start+i}',config(f'next{start+i}'))
         run=r['run_id'];receipts.append(r)
     return receipts
 
@@ -1298,3 +1298,111 @@ def test_run_writer_metadata_matches_committed_runs_without_per_attempt_reload(c
     assert len(seen)==128 and len(set(seen))>2
 
 
+
+
+def resets_run(auto, frames, *, allowed=True):
+    """frames: (level, bp) or (level, bp, name); 15 s apart after three Lv. 60 frames. Returns hold reasons."""
+    _,store,policy=auto
+    cid=store._channel('alpha')['selected_character_id']
+    if allowed:store.set_resets_allowed(cid,True)
+    store.set_character_job(cid,'Page',source='ocr')
+    rows=sequence(auto,['Alpha']*3,levels=[60,60,60],bps=[4000,4100,4200])
+    run=rows[-1]['run_id'];reasons=[]
+    for i,frame in enumerate(frames,4):
+        level,bp,name=(*frame,'Alpha')[:3]
+        index=store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts WHERE run_id=?',(run,)).fetchone()[0]+1  # A reset starts a new run.
+        value=record(index,name,level=level,bp=bp,at=AT+timedelta(seconds=i*15)) if level else dict(
+            record(index,level=60,at=AT+timedelta(seconds=i*15)),visual_level=None,candidate=None,status='malformed_or_unavailable',neural=dict(text='unreadable'))
+        r=policy.append(run,value,f'r{i}',config(f'r{i}'));run=r['run_id']
+        reasons.append((r['record'].get('level_hold') or {}).get('reason'))
+    return cid,reasons
+
+
+def test_opted_in_character_is_recreated_by_a_rising_run_of_low_levels(auto):
+    """Streamer_A deletes CharA and starts over: Lv. 1, 1, 2 over 30 s, then a 4th frame 45 s after the first."""
+    _,store,_=auto
+    cid,reasons=resets_run(auto,[(1,1000),(1,3000),(2,500),(2,2000),(3,100),(3,900),(3,1500),(3,2500)])
+    assert reasons[:3]==['reset_confirmation_pending']*3 and reasons[3] is None  # 3 votes, 45 s: the 4th confirms.
+    assert store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(cid,)).fetchone()[0]==3  # Then levels up as usual.
+    assert store.character_job(cid) is None
+    assert [(r['from_level'],r['to_level']) for r in store.character_resets(cid)]==[(60,2)]
+    d=Diagnostics(store);now=AT+timedelta(seconds=12*15)
+    card=d.directory({},now=now)['streams'][0]
+    assert card['character']['resets']['count']==1 and card['player']['display_level']['value']<=3
+    # A new session, and the cards, bars and Pace start over at the reset: the Lv. 60 run's EXP is not in them.
+    assert [r[0] for r in store.db.execute('SELECT end_reason FROM sessions ORDER BY id')]==['character_reset',None]
+    rolling=d.rolling_history('alpha',now=now)
+    assert {g['level'] for g in rolling['chart_intervals']}<={1,2,3} and rolling['tracked_exp']['approximate']<100
+    assert card['player']['recent_windows']['15']['gain']['approximate']<100
+    assert all(o['received_at']>=store.character_resets(cid)[0]['received_at'] for o in d.recent_snapshot('alpha',now=now)['observations'])
+
+
+def test_reset_needs_the_flag_a_real_drop_and_levels_that_never_fall(auto):
+    _,store,_=auto
+    cid,reasons=resets_run(auto,[(1,1000),(1,3000),(2,500),(2,2000)],allowed=False)
+    assert set(reasons)=={'level_regression'} and not store.character_resets(cid)
+    assert store.character_job(cid)=={**store.character_job(cid),'job':'Page'}
+
+
+@pytest.mark.parametrize('frames',[
+    [(45,1000),(45,2000),(46,500),(46,900)],         # Under 60 but over half: a misread, held.
+    [(1,1000),(9,3000),(2,500),(2,2000)],            # A falling level restarts the chain, so 3 votes never span 40 s.
+    [(1,1000,None),(1,3000,None),(2,500,None),(2,2000,None)],  # No name read: no votes.
+])
+def test_misreads_never_reset(auto,frames):
+    _,store,_=auto
+    cid,_=resets_run(auto,frames)
+    assert not store.character_resets(cid)
+    assert store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(cid,)).fetchone()[0]==60
+
+
+def test_unreadable_frames_pause_a_reset_chain(auto):
+    _,store,_=auto
+    cid,reasons=resets_run(auto,[(1,1000),(None,0),(1,3000),(None,0),(2,500)])
+    assert [(r['from_level'],r['to_level']) for r in store.character_resets(cid)]==[(60,2)] and reasons[-1] is None
+
+
+def test_manual_baselines_before_a_reset_do_not_lift_the_new_run(auto):
+    _,store,_=auto
+    cid=store._channel('alpha')['selected_character_id']
+    store.correct_manual('alpha','baseline',cid,level=60,current_exp=10,effective_at=AT+timedelta(seconds=5))
+    cid,_=resets_run(auto,[(1,1000),(1,3000),(2,500),(2,2000)])
+    assert store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(cid,)).fetchone()[0]==2
+
+
+def test_held_level_up_frames_lose_no_exp(auto):
+    """An ordinary character: the frame waiting to confirm a level-up stays held (no release), the interval across keeps its EXP."""
+    _,store,_=auto
+    sequence(auto,['Alpha']*6,levels=[30,30,30,31,31,31],bps=[9000,9400,9800,200,600,1000])
+    intervals=Diagnostics(store).rolling_history('alpha',now=AT+timedelta(seconds=7*15))['chart_intervals']
+    across=[g for g in intervals if g['start'][11:19]==(AT+timedelta(seconds=45)).isoformat()[11:19]]
+    t30,t31=requirement(30)['to_next'],requirement(31)['to_next']
+    assert len(across)==1 and across[0]['value']['approximate']==t30-t30*9800//10000+t31*600//10000
+    assert store.db.execute('SELECT COUNT(*) FROM level_releases').fetchone()[0]==0
+
+
+def test_confirmed_level_up_restores_its_held_frames_and_rebuilds_caches(auto):
+    """Resets allowed: the frame held while Lv. 31 awaited confirmation is read normally once confirmed (no gap in Level %)."""
+    _,store,_=auto
+    from exp_tracker.evidence.invalidations import revision
+    first=sequence(auto,['Alpha']*3,levels=[30,30,30],bps=[9000,9400,9800])
+    store.set_resets_allowed(first[-1]['character_id'],True)
+    before=revision(store,'alpha')
+    rows=sequence(auto,['Alpha']*3,levels=[31,31,31],bps=[200,600,1000],start=3)
+    assert (rows[0]['record'].get('level_hold') or {}).get('reason')=='level_confirmation_pending'
+    held=store.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE run_id=? AND attempt_index=?',(rows[0]['run_id'],rows[0]['record']['index'])).fetchone()[0]
+    restored=json.loads(held)
+    assert 'level_hold' not in restored and restored['current'] and restored['level_policy']['reason']=='released_after_confirmation'
+    assert restored['candidate']==record(1,level=31,bp=200)['candidate'] and revision(store,'alpha')!=before
+    snapshot=Diagnostics(store).snapshot('alpha',now=AT+timedelta(minutes=3))
+    assert [o['visual_level'] for o in snapshot['observations']].count(31)==3
+
+
+def test_a_lone_misread_between_accepted_frames_stays_held(auto):
+    _,store,_=auto
+    first=sequence(auto,['Alpha']*2,levels=[30,30],bps=[1000,1100])
+    store.set_resets_allowed(first[-1]['character_id'],True)
+    sequence(auto,['Alpha']*4,levels=[31,30,31,31],bps=[1200,1300,1400,1500],start=2)
+    assert store.db.execute('SELECT COUNT(*) FROM level_releases').fetchone()[0]==1  # Frame 5 only (6 confirmed Lv. 31).
+    payload=json.loads(store.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE attempt_index=3').fetchone()[0])
+    assert 'level_hold' in payload

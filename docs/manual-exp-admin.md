@@ -27,7 +27,28 @@ database: SQLite would give that ID to the next row, and caches key on it. Runs 
 raise the retention high-water marks so their IDs are never reused. Measured on production
 (2026-12-03): 71 of 486 characters were invalidated, most holding about 10 rows and no raw readings.
 
-Reviewing a rename, job, invalidation, restore or deletion rehearses it on the database itself in
+**Allow resets** is for the rare character a streamer deletes and recreates under the same name
+(challenge runs and speedruns). Every other character holds a lower level as a misread. With it on, a
+lower level is a reset vote when the name reads as the character, every level reader agrees, the level
+is at most half the old one, and a strict EXP pair (if read) fits it. Three votes whose levels never
+fall (1, 1, 2 counts; 3 then 2 starts over), spanning 40 s or more, reset it: the level floor becomes
+the new level, the job is cleared (capture reads it again), a `character_resets` row records the old and
+new level, and manual baselines from before the reset stop lifting the floor. The first two votes are
+held like any unconfirmed level, so a reset shows about 40 s late and those frames stay out of the
+history. Unreadable frames, other names and non-voting low frames only pause a chain; a frame at the
+old level or above ends it, and votes 5 minutes apart start over. The reset ends the session and starts a
+new one for the same character, through the path a character switch takes (the capture rotates its run and
+forgets its remembered numbers and job). The cards, bars and Pace then count only from the first vote
+(`rolling_history.reset_cut`, applied after replay so caches never hold it), so a Lv. 3 run is not measured
+with the Lv. 60 run's EXP; daily History keeps every day. The profile shows a restart icon and the count
+by the name, and the History tab
+breaks its line at the drop with a dashed ↻ rule; each day's tooltip shows the job saved by then. A
+misread could still reset an opted-in character (three agreeing frames at half its level); the operator
+accepts that. **Stop resets** returns it to normal; past resets stay recorded. A reset can only be seen
+while the new character is below half the old level on stream; one first seen higher needs the
+[repair CLI](level-floor-repair.md). Untested on real footage (no recreated character recorded yet).
+
+Reviewing a rename, job, resets choice, invalidation, restore or deletion rehearses it on the database itself in
 one transaction that is always rolled back (milliseconds). Correction reviews still rehearse on a
 full copy, which took seconds once the database reached 1.9 GB.
 

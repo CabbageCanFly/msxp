@@ -2595,9 +2595,9 @@ test('a small view of the other chart sits at the end of the pill row, swaps the
   p.run('data=fixture;chartMode="exp";drawHistory()');
   const parts=()=>p.run('pipParts'),controls=p.elements['history-controls'];
   assert.equal(parts().box.parentElement,controls);assert.equal(parts().box.className,'pip');
-  assert.equal(parts().label.textContent,'Pace · last 2h');assert.equal(parts().value.textContent,'900K / h');
+  assert.equal(parts().label.textContent,'Pace · last 1h');assert.equal(parts().value.textContent,'900K / h');  // An hour of readings.
   parts().swap.listeners.click();  // Bars beside Pace, and back.
-  assert.equal(p.run('chartMode'),'pace');assert.equal(parts().label.textContent,'EXP · 5 min bars');assert.equal(parts().box.className,'pip pip-bars');
+  assert.equal(p.run('chartMode'),'pace');assert.equal(parts().label.textContent,'EXP · last hour');assert.equal(parts().box.className,'pip pip-bars');
   parts().swap.listeners.click();assert.equal(p.run('chartMode'),'exp');
   parts().fold.listeners.click();  // A chip in the same row, with a short label.
   assert.equal(parts().box.className,'pip pip-chip');assert.equal(parts().label.textContent,'Pace');assert.equal(parts().fold.attributes['aria-expanded'],'false');
@@ -2626,4 +2626,56 @@ test('Pace average and range reach the profile chart and the overlay URL; Bars t
   assert.ok(!o.elements['overlay-chart'].children.some(n=>n.attributes?.class==='pace-line'));
   o.run('drawOverlayPace(el("overlay-chart"))');  // The same data as before the bars: it must still redraw.
   assert.ok(o.elements['overlay-chart'].children.some(n=>n.attributes?.class==='pace-line'));
+});
+
+test('a restarted character shows a restart chip with its count and a tap/hover tooltip, and History marks each restart',()=>{
+  const p=page('player'),events=[{from_level:61,to_level:1,received_at:'2026-01-02T04:00:00Z'},{from_level:9,to_level:1,received_at:'2026-01-03T05:00:00Z'}];
+  p.render(player({character:{label:'CharA',resets:{count:2,events}}}));
+  const mark=p.elements['player-resets'];
+  assert.equal(mark.hidden,false);assert.equal(mark.children.at(-1).textContent,'2');assert.equal(mark.attributes.title,undefined);
+  assert.match(mark.dataset.tipText,/^Restarted 2 times\nLast: .*Jan 3.*, from Lv\. 9$/);assert.equal(mark.attributes.tabindex,'0');
+  const wired=Object.keys(mark.listeners).length;
+  p.render(player({character:{label:'CharA',resets:{count:2,events}}}));assert.equal(Object.keys(mark.listeners).length,wired);
+  p.render(player({character:{label:'CharA'}}));assert.equal(p.elements['player-resets'].hidden,true);
+  p.render(player({character:{label:'CharA',resets:{count:2,events}}}));
+  p.context.dailyFixture={...dailyFixture(),points:[
+    {utc_date:'2026-01-01',observed_at:'2026-01-01T23:00:00Z',level:61,current_exp:'100',percentage_bp:1000,job:'Cleric'},
+    {utc_date:'2026-01-02',observed_at:'2026-01-02T22:00:00Z',level:9,current_exp:'10',percentage_bp:500,job:'Beginner'},
+    {utc_date:'2026-01-03',observed_at:'2026-01-03T22:00:00Z',level:4,current_exp:'10',percentage_bp:500,job:'Beginner'},
+    {utc_date:'2026-01-04',observed_at:'2026-01-04T22:00:00Z',level:12,current_exp:'10',percentage_bp:500,job:'Rogue'}]};
+  p.run("el('history-chart');dailyData=dailyFixture;chartMode='daily';dailyDrawKey='';drawHistory()");
+  const shapes=p.elements['history-chart'].children;
+  assert.equal(shapes.filter(n=>n.attributes.class==='trend').length,1);  // 4 to 12 only: never across a restart.
+  assert.equal(shapes.filter(n=>n.attributes.class==='reset-mark').length,2);
+  const marks=shapes.filter(n=>n.attributes.class==='reset-hit').map(n=>n.dataset.tipText);
+  assert.match(marks[0],/^1st restart\n.*Jan 1.*11:00:00 PM.*\nFrom Lv\. 61$/s);assert.match(marks[1],/^2nd restart\n.*\nFrom Lv\. 9$/s);
+  const tips=shapes.filter(n=>n.attributes.class==='point-hit').map(n=>n.dataset.tipText);
+  assert.match(tips[0],/Cleric · Lv\. 61/);assert.match(tips[1],/Beginner · Lv\. 9 .*Restarted$/s);assert.doesNotMatch(tips[3],/Restarted/);
+  assert.equal(p.run('[1,2,3,4,11,12,13,21,22,101,111].map(ordinal).join()'),'1st,2nd,3rd,4th,11th,12th,13th,21st,22nd,101st,111th');
+});
+
+test("a new stream's small Pace view spans its few minutes, growing to 2h",()=>{
+  const t0=Date.parse('2026-01-01T00:00:00Z'),iso=s=>new Date(t0+s*1000).toISOString();
+  const label=minutes=>{
+    const history=Array.from({length:minutes*3},(_,i)=>({connect_previous:i>0,timestamp:iso(i*20+20),gain:i?{start:iso(i*20),end:iso(i*20+20),value:{approximate:5000}}:null}));
+    const p=page('player');p.context.fixture={history,player:player({latest_attempt_at:iso(minutes*60)})};
+    p.run('data=fixture;chartMode="exp";drawHistory()');return p.run('pipParts').label.textContent;
+  };
+  // What the profile's Pace chart draws: from the first whole minute (so 4 min of readings span 3).
+  assert.equal(label(4),'Pace · last 3 min');assert.equal(label(8),'Pace · last 10 min');assert.equal(label(32),'Pace · last 35 min');
+  assert.equal(label(62),'Pace · last 1h 5m');assert.equal(label(140),'Pace · last 2h');
+  // The overlay's Pace graph spans the same, not a fixed 2h.
+  const history=Array.from({length:96},(_,i)=>({connect_previous:i>0,timestamp:iso(i*20+20),gain:i?{start:iso(i*20),end:iso(i*20+20),value:{approximate:5000}}:null}));
+  const o=page('overlay');o.context.fixture={history,player:player({latest_attempt_at:iso(32*60)})};
+  o.run('data=fixture;drawOverlayPace(el("overlay-chart"),7200)');
+  assert.equal(o.elements['overlay-chart'].children.filter(n=>/pace-time/.test(n.attributes.class)).map(n=>n.textContent).join(),'35 min ago,now');
+});
+
+test('an offline Pace chart says so and links to History; an empty bar view hides',()=>{
+  const p=page('player');
+  p.context.fixture={history:[],player:player({latest_attempt_at:new Date(Date.now()-3*86400000).toISOString()})};
+  p.run('data=fixture;chartMode="pace";drawHistory()');
+  const texts=p.elements['history-chart'].children.map(n=>[n.attributes.class,n.textContent]);
+  assert.deepEqual(texts.map(t=>t[1]),['No EXP in the last 2 hours','Last seen 3d ago','See past days in History']);
+  assert.equal(p.run('pipParts').box.hidden,true);
 });

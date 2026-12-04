@@ -93,3 +93,14 @@ def test_daily_api_does_not_replay_or_settle_live_history_and_allows_cache_and_c
 def test_daily_api_rejects_invalid_queries(archive, query):
     with create_server(archive[0], port=0, public_only=True) as httpd:
         assert request((httpd, None), '/api/players/streamer_a/daily-history?'+query)[0] == 400
+
+
+def test_each_day_carries_the_job_saved_by_then(archive):
+    """A challenge run that restarts may pick another job: each day shows the one it had."""
+    path, cid, _, _, _ = archive
+    with Store(path) as store:
+        for job, age in (('Magician', 3), (None, 1.5), ('Rogue', .5)):  # None: cleared, e.g. by a reset.
+            store.db.execute('INSERT INTO character_jobs(character_id,job,source,recorded_at) VALUES(?,?,?,?)',
+                             (cid, job, 'ocr', (NOW-timedelta(days=age)).isoformat()))
+        points = daily_history(store, 'streamer_a', days=30, now=NOW)['points']
+        assert [(p['utc_date'], p['job']) for p in points] == [('2026-10-24', 'Magician'), ('2026-10-26', 'Rogue')]

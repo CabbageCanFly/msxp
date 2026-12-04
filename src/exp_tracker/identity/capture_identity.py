@@ -10,7 +10,7 @@ import time
 
 from exp_tracker.evidence.diagnostic_evidence import CONFIRM_GAP_SECONDS, NEURAL_SEED_SCORE, WRAP_FROM_BP, WRAP_TO_BP
 from exp_tracker.evidence.exp_consistency import MODES, assess, displayed_bp
-from exp_tracker.identity.jobs import match, next_level, tier
+from exp_tracker.identity.jobs import match, min_level, next_level, tier
 from exp_tracker.ocr.models import Reading, same_character_name, split_w
 from exp_tracker.ocr.name_glyphs import refine, validated
 from exp_tracker.identity.validation import Observation, validate_transition
@@ -143,6 +143,8 @@ class IdentityCapture:
 
     def job_due(self, level, now):
         """Check unconfirmed jobs and eligible Beginners each minute. Recheck later jobs less often."""
+        if self.job is not None and level is not None and level < min_level(self.job):
+            self.job = self.job_seen = None  # A recreated character (an opted-in reset) starts over; the saved job only rises.
         if self.job is None or self.job_seen != self.job:
             wait = JOB_RETRY_SECONDS
         elif level is not None and (advance := next_level(self.job)) is not None and level >= advance:

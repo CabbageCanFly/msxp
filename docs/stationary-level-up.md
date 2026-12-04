@@ -71,6 +71,16 @@ is held as `level_confirmation_pending`; the second advances the floor to 57 and
 the next stationary capture updates the public reading at 0.14%. No gain, character
 switch, trusted observation or retrospective promotion is fabricated.
 
+**Since 2026-12 (held frames are restored, resets-allowed characters only).** For a character with resets
+allowed, once a level change is confirmed (a level-up, its first level, or a reset), the frames held while it waited are restored in
+place: `release_held` in `identity/character_automation.py` unwraps each trailing held frame (after
+the last accepted one, within 10 minutes) whose level reads all name one level between the old floor
+and the new one. Each frame is read at its own level under the proof that confirmed it, so Level %
+and the 15 s intervals no longer show ✕ gaps at level-ups. A lone misread between accepted frames
+stays held. A `level_releases` row is written for each restored frame, and its newest ID is part of
+the invalidation revision, so cached history and public pages rebuild. Other characters are unchanged:
+that rebuild per level-up is a cost they don't need. Measured by tests only, not yet on live footage.
+
 The supplied VPS extract confirms this failure mode: eleven held attempts retain
 the validated level-56 floor and report `unresolved_level_change` despite neural
 level 57 at scores above 0.96, with full pairs 1,437 / 0.14% or 1,441 / 0.14%.

@@ -52,7 +52,7 @@ with a 5-15 min average, and is disabled for 30 and 60 min averages (a chosen 2 
 URL). If the stream began inside the 125 minutes, the time before it is real zero and the line grows in from it.
 Sending 3 hours of intervals instead was measured and set aside: about 5 KB more compressed per resend (every ~22 s)
 to every profile and overlay, about 5% more data. Points already drawn never change as time passes (0 EXP/h over 30
-shared minutes, 2026-12-04). The explanation sits behind an ⓘ in the note rather than in the label. With only the
+shared minutes, 2026-12-04). With only the
 % read, 10 minutes hold about 9 of the 0.01% steps at Lv. 92, so the line shows the pace the 1 min bars could not.
 For a live profile whose minute bars hold under 5 steps (see above), the overlay builder still opens on
 **General**, like every profile, with **Graph: Pace** preselected should the **EXP chart** layout be picked
@@ -62,6 +62,19 @@ line with a fading fill, and the latest pace at the top right. It redraws only w
 changes (the overlay renders every second), and its latest-point dot pulses twice per new reading, then stays still.
 Pace in the General card's 20 px strip was tried and dropped: a 220-290K pace from 0 moved about 5 px and read
 as flat. A 3 hour range would need the server to send 3 hours of readings; its cost is not measured.
+
+**The small view** at the end of the pill row (2026-12-03) shows the other chart: Pace beside the bars, the last
+hour's 5 min bars beside Pace. A click on it swaps the two; its fold button turns it into a chip (remembered per
+browser), and on phones it is always a chip on the note line. Its Pace line spans the readings it has: whole minutes up
+to 5, then 5 minute steps (`Pace · last 35 min`, `1h 5m`), at most 2 h (1 h with a 30 or 60 min average), so a new
+stream's line fills the box instead of hugging the right edge of 2 hours. Fixed 5/10/15/30/60/120 spans were tried
+first: a 32 minute stream drew in the right half of a 1 h box. Since 2026-12-04 the span is the one the profile's Pace
+chart draws (after a break too, not from the day's first reading), a line as long as the 2 h of readings allow counts as
+the full 2 h, and the OBS overlay's Pace graph and its heading follow the same span. Expanded on a wide screen the small
+view floats over the chart's top right instead of making the pill row 64 px tall (it stays in the row when the pills
+would reach under it), and fades while the pointer is on the chart near it. Its bar view (`EXP · last hour`) hides when
+the hour holds no EXP, and a Pace chart with nothing to draw says `No EXP in the last 2 hours` with a link to History.
+After an opted-in character reset (see manual-exp-admin.md) the cards, bars and both Pace views count only from it.
 
 ## What contributes
 

@@ -347,7 +347,7 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .mini-chart .none { fill:#56637d; opacity:.45; }
 /* One inset for the whole panel, as the cards above use: pills, axis labels, data edge, small chart and note all sit
    25 px inside the panel (20 px on phones). The SVG is 13 px in; its labels end 50 px and its plot 12 px from its edges. */
-#history-controls { align-items:flex-start; padding-left:25px; padding-right:25px; }
+#history-controls { position:relative; align-items:flex-start; padding-left:25px; padding-right:25px; }
 @media(max-width:650px) {
   #history-controls { padding-left:20px; padding-right:20px; }
   .history-board .history-chart { padding-left:7px; padding-right:7px; }
@@ -357,6 +357,15 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .pip { position:relative; flex:none; margin:0 0 0 auto; width:230px; height:64px; border:1px solid var(--line); border-radius:10px;
   background:var(--surface-raised); box-shadow:0 4px 14px rgba(0,0,0,.28); transition:border-color .15s; }
 .pip:has(.pip-swap:is(:hover, :focus-visible)) { border-color:var(--gold); }
+/* Expanded, over the chart's top right (drawPip decides it fits): the pill row keeps a pill's height. */
+.pip.pip-float { position:absolute; top:12px; right:25px; z-index:2; transition:border-color .15s, opacity .2s; }
+.pip.pip-float[data-dim="true"]:not(:hover, :focus-within) { opacity:.22; }
+/* Quiet: muted text, no bold white, the link only a soft gold until hovered. */
+.history-chart .empty-title { fill:var(--text-muted); font:700 14px var(--font-ui); }
+.history-chart .empty-detail { fill:var(--text-muted); font:600 12px var(--font-ui); opacity:.75; }
+.history-chart .empty-link { fill:var(--gold); font:600 12px var(--font-ui); opacity:.7; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.history-chart .empty-link:is(:hover, :focus-visible) { opacity:1; }
+.history-chart .empty-link:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
 .pip-swap { all:unset; box-sizing:border-box; width:100%; height:100%; padding:6px 30px 4px 10px; display:grid; grid-template:auto 1fr / 1fr auto; column-gap:8px;
   color:var(--gold); font:700 10px/1.2 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; cursor:pointer; border-radius:inherit; }
 .pip-swap:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
@@ -383,7 +392,6 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .history-foot .segment-note { padding-bottom:0; }
 .history-foot .pip { margin:0 25px 0 0; }
 .history-foot { padding-bottom:14px; }
-.segment-note .info-mark { color:var(--gold); cursor:help; }
 .history-chart .exp-column.missing { fill:#8d98ad; opacity:.45; stroke:none; }
 .history-chart .exp-column:focus { outline:2px solid #fff0ba; opacity:1; }
 .product[data-view="player"] :is(#exp,#rate,#movement,#tracked-exp,#window-rate) { white-space:nowrap; overflow-wrap:normal; }
@@ -637,6 +645,13 @@ html, body.product { overflow-x:clip; }
 .player-board #player-job { display:inline-flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0;
   font-family:var(--font-display); font-size:17px; font-weight:600; color:var(--text-soft); text-shadow:0 1px 0 #4b3423; }
 .player-board #player-job[hidden] { display:none; }
+/* ↻ and a count beside a recreated character's name: quiet, a hover explains it. */
+.player-board #player-resets { display:inline-flex; align-items:center; gap:4px; flex:none; align-self:center; padding:3px 9px 3px 7px;
+  border-radius:20px; background:#00000026; color:#f6e3c4; font-size:12px; font-weight:800; line-height:1.2; cursor:default; }  /* The Twitch link's colours, no border. */
+.player-board #player-resets svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.player-board #player-resets[hidden] { display:none; }
+.history-chart .reset-mark { stroke:var(--text-muted); stroke-width:1; stroke-dasharray:3 4; opacity:.8; }
+.history-chart .reset-label { fill:var(--text-muted); font-size:12px; font-weight:700; }
 .player-board #player-job-icon { flex:none; width:32px; height:32px; }  /* 64 px source: full detail on 2x screens. */
 .player-board #player-job-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media(max-width:650px) { .player-board #player-job-name { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); } }

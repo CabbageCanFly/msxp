@@ -406,6 +406,8 @@ class Diagnostics:
         run = self.db.execute('SELECT rowid,* FROM diagnostic_runs WHERE session_id=?'+(' AND run_id=?' if run_id else '')+
             ' ORDER BY rowid DESC LIMIT 1', (session['id'],run_id) if run_id else (session['id'],)).fetchone() if session else None
         if selected and (job:=self.store.character_job(selected['id'])):selected=dict(selected,job=job['job'])
+        if selected and (resets:=self.store.character_resets(selected['id'])):  # Only recreated characters carry it.
+            selected=dict(selected,resets=dict(count=len(resets),events=resets))  # A few rows: rare, opted-in characters.
         result = dict(trusted=False, storage='sqlite_diagnostics', served_at=utc(now), log_status='ready',
             channel=state['channel'], selected_character=selected, session=session,
             source_status='waiting' if session else 'unconfigured', run_status='waiting', run_id=None,
@@ -423,7 +425,9 @@ class Diagnostics:
                 proof=json.loads(floor['proof_json'])
             if proof and not historical:
                 result['retention_display']=deepcopy(result['retention_display'])
-                if ((result['retention_display'].get('display_level') or {}).get('value') or 0)<floor['level']:
+                shown=result['retention_display'].get('display_level') or {}
+                if ((shown.get('value') or 0)<floor['level'] or proof.get('basis')=='character_reset'
+                        and (shown.get('timestamp') or '')<proof['received_at']):
                     # Same shape as every display level: the public page reads its evidence.
                     result['retention_display']['display_level']=dict(value=floor['level'],timestamp=proof['received_at'],
                         event_id=f"level-floor:{selected['id']}",status='validated_level_floor',trusted=False,
@@ -478,7 +482,7 @@ class Diagnostics:
                 value['source_identity']=config.get('source_identity') if re.fullmatch(r'[0-9a-f]{64}',str(config.get('source_identity'))) else None
                 value['coordinator_instance']=config.get('coordinator_instance') if re.fullmatch(r'[0-9a-f]{32}',str(config.get('coordinator_instance'))) else None
                 value.update(assigned_channel=state['channel'], character_id=selected['id'], session_id=session['id'],
-                             run_start_reason=config.get('start_reason') if config.get('start_reason') in ('process_start','scheduled_rotation','automatic_character_switch') else None,
+                             run_start_reason=config.get('start_reason') if config.get('start_reason') in ('process_start','scheduled_rotation','automatic_character_switch','character_reset') else None,
                              run_interrupted=interrupted)
                 value['hud_count'] = hud_count
                 value['capture_acquired'] = False if value['status'] == 'capture_failed' else (
@@ -629,6 +633,8 @@ class Diagnostics:
         for table,tag in (('character_invalidations','i'),('character_deletions','d')):
             if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
                 invalidation+=f"||COALESCE('/{tag}'||(SELECT MAX(id) FROM {table} WHERE streamer_id=s.id),'')"
+        if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='level_releases'").fetchone():  # Restored held frames.
+            invalidation+="||COALESCE('/l'||(SELECT MAX(l.id) FROM level_releases l JOIN characters c ON c.id=l.character_id WHERE c.streamer_id=s.id),'')"
         retention='(SELECT revision FROM retention_meta WHERE id=1)'
         # Last, so a job change rebuilds the page without the ownership checks on the revisions above.
         job=('(SELECT MAX(j.id) FROM character_jobs j JOIN characters c ON c.id=j.character_id WHERE c.streamer_id=s.id)'

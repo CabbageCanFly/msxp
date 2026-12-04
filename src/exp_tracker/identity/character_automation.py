@@ -1,7 +1,7 @@
 """Opt-in autonomous attribution. All mutations run on the serialized Store writer."""
 
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 import hashlib
 import json
 import math
@@ -24,6 +24,9 @@ NEURAL_PERCENTAGE_SAMPLES = 5
 NEURAL_PERCENTAGE_SECONDS = 300
 NEURAL_PERCENTAGE_MIN_SECONDS = 30
 NEURAL_PERCENTAGE_SCORE = .99
+# Opt-in resets (store.resets_allowed): RESET_SAMPLES frames at least RESET_MIN_SECONDS apart in total, with levels that
+# never fall, each at most half the old level (a restart is never first seen just below it; a one-digit misread is).
+RESET_SAMPLES, RESET_MIN_SECONDS, RESET_GAP_SECONDS = 3, 40, 300
 JOB_GAP_SECONDS = 300  # Job reads are a minute or more apart, so two agreeing ones may span several captures.
 
 
@@ -165,12 +168,67 @@ def reads_above(record, floor):
     return [v for v in reads if v is not None and floor < v <= 200]
 
 
+RELEASE_REASONS = ('level_confirmation_pending', 'unresolved_level_change', 'reset_confirmation_pending')
+RELEASE_SECONDS = 600
+
+
+def release_held(store, character, low, high, at, proof):
+    """A level change was just confirmed: restore the frames held while it waited, in place, as the records they held.
+    Only the trailing ones (after the character's last accepted frame, within RELEASE_SECONDS) whose level reads
+    all name one level in low..high; a misread among accepted frames stays held. Returns the attempt IDs."""
+    since = (datetime.fromisoformat(at) - timedelta(seconds=RELEASE_SECONDS)).isoformat()
+    released = []
+    for row in store.db.execute('''SELECT id,payload_json FROM diagnostic_attempts WHERE attempted_at>=?
+            AND session_id IN (SELECT id FROM sessions WHERE character_id=?) ORDER BY id DESC''', (since, character)).fetchall():
+        payload = json.loads(row['payload_json'])
+        hold = payload.get('level_hold') if payload.get('type') == 'attempt' else None
+        if hold is None:
+            if payload.get('current'):break  # Accepted: older frames were judged beside it.
+            continue
+        evidence = hold['evidence']
+        claims = {v for v in (evidence.get('visual_level'), (evidence.get('neural_level') or {}).get('level')) if v is not None}
+        if hold.get('reason') not in RELEASE_REASONS or len(claims) != 1 or not low <= min(claims) <= high:continue
+        restored = original(payload)
+        # Read as an accepted frame at its own level, under the proof that confirmed it (never the floor it was held below).
+        restored['level_policy'] = dict(validated_level=min(claims), proof=proof, reason='released_after_confirmation',
+                                        input_sha256=(restored.get('level_policy') or {}).get('input_sha256'))
+        store.db.execute('UPDATE diagnostic_attempts SET payload_json=? WHERE id=?', (encoded(restored), row['id']))
+        store.db.execute('INSERT INTO level_releases(character_id,attempt_id,level,recorded_at) VALUES(?,?,?,?)',
+                         (character, row['id'], min(claims), utc()))
+        released.append(row['id'])
+    return released
+
+
+def reset_vote(record, normalized, claims, label, floor):
+    """This frame's vote for a recreated character, or None: the right name, every level reader on one level at most
+    half the old one, and (when read) an EXP pair that fits that level."""
+    name = name_evidence(record)
+    if (not claims or len(set(claims)) != 1 or claims[0] * 2 > floor or not name or not same_character_name(name['name'], label)
+            or not normalized['received_at'] or not normalized['frame_sha256'] or record.get('automatic_identity_risk')):
+        return None
+    strict = full_reading(normalized) if normalized.get('candidate') else None
+    if strict and consistency(strict, claims[0])['status'] == 'invalid':
+        return None
+    return dict(level=claims[0], name=name['name'], received_at=normalized['received_at'], frame_sha256=normalized['frame_sha256'])
+
+
+def reset_chain(chain, vote):
+    """Adds vote to chain's votes; a falling level, a repeated frame or 5 quiet minutes start over. Returns the votes."""
+    votes = chain['votes'] if chain and chain.get('basis') == 'character_reset' else []
+    if votes:
+        last = votes[-1]
+        gap = (datetime.fromisoformat(vote['received_at']) - datetime.fromisoformat(last['received_at'])).total_seconds()
+        if vote['level'] < last['level'] or vote['frame_sha256'] == last['frame_sha256'] or not 0 < gap <= RESET_GAP_SECONDS:
+            votes = []
+    return votes + [vote]
+
+
 def guard_level(store, character, record, *, support=None):
     """Persistent monotone floor with bounded independent level confirmation."""
     if 'level_hold' in record and record.get('current') is False:
         return record
     row = store.db.execute('SELECT * FROM character_level_guard WHERE character_id=?', (character,)).fetchone()
-    floor = row['level'] if row else None
+    floor = stored = row['level'] if row else None
     pending = json.loads(row['pending_json']) if row and row['pending_json'] else None
     owner = store.db.execute('SELECT s.login,c.label FROM streamers s JOIN characters c ON c.streamer_id=s.id WHERE c.id=?', (character,)).fetchone()
     session=store.db.execute('SELECT id FROM sessions WHERE character_id=? AND ended_at IS NULL ORDER BY id DESC LIMIT 1', (character,)).fetchone()
@@ -199,7 +257,7 @@ def guard_level(store, character, record, *, support=None):
             and record.get('candidate') is None and record.get('neural') is None
             and record.get('visual_level') is None and (record.get('neural_level') or {}).get('level') is None
             and not record.get('automatic_identity_risk'))
-        if not unreadable:
+        if not unreadable and (pending or {}).get('basis') != 'character_reset':  # Unreadable frames pause a reset.
             store.db.execute('UPDATE character_level_guard SET pending_json=NULL WHERE character_id=? AND pending_json IS NOT NULL', (character,))
         return record
     # A saved policy receipt can predate today's floor; only exact stored retries bypass validation.
@@ -207,7 +265,9 @@ def guard_level(store, character, record, *, support=None):
     proof = json.loads(row['proof_json']) if row and row['proof_json'] else None
     login = owner['login']
     # Explicit operator baselines are validated assertions; OCR-only legacy maxima are not imported.
-    manual = [e for e in active(store.manual_history(login, character_id=character)) if e.get('level')]
+    resets = store.character_resets(character)
+    manual = [e for e in active(store.manual_history(login, character_id=character)) if e.get('level')
+              and (not resets or e['effective_at'] >= resets[-1]['received_at'])]
     if manual:
         highest = max(manual, key=lambda e: e['level'])
         if floor is None or highest['level'] > floor:
@@ -272,7 +332,26 @@ def guard_level(store, character, record, *, support=None):
     reason = None
     claims = [v for v in (normalized['visual_level'], (normalized.get('neural_level') or {}).get('level'),
                          (qualified or {}).get('level')) if v is not None]
-    if floor and any(v < floor for v in claims):
+    reset = None
+    if floor and any(v < floor for v in claims) and store.resets_allowed(character):
+        vote = reset_vote(record, normalized, claims, owner['label'], floor)
+        if vote is None:  # Not a clean vote: held, and any chain waits for the next one.
+            reason = 'level_regression'
+        else:
+            votes = reset_chain(pending, vote)
+            span = (datetime.fromisoformat(vote['received_at']) - datetime.fromisoformat(votes[0]['received_at'])).total_seconds()
+            if len(votes) >= RESET_SAMPLES and span >= RESET_MIN_SECONDS:
+                # The trigger blocks lowering a floor in place; the row is replaced, as floor repair does.
+                reset = dict(from_level=floor, to_level=vote['level'], received_at=votes[0]['received_at'], votes=votes)
+                store.db.execute('DELETE FROM character_level_guard WHERE character_id=?', (character,))
+                store.record_reset(character, floor, vote['level'], reset)
+                store.set_character_job(character, None, source='ocr', evidence=[dict(reset=reset['received_at'])])
+                # From the first vote at this level: the votes are restored below, and earlier ones read lower levels.
+                since = next(v['received_at'] for v in votes if v['level'] == vote['level'])
+                floor, proof, pending = vote['level'], dict(vote, received_at=since, basis='character_reset', votes=votes), None
+            else:
+                reason, pending = 'reset_confirmation_pending', dict(vote, basis='character_reset', votes=votes)
+    elif floor and any(v < floor for v in claims):
         reason, pending = 'level_regression', None
     elif qualified and (floor is None or qualified['level'] > floor):
         # A confident agreement frame rides along with a same-level vote chain instead of erasing it.
@@ -319,15 +398,20 @@ def guard_level(store, character, record, *, support=None):
     elif floor and (any(v > floor for v in claims) or
                     consistency(full_reading(normalized), floor)['status'] == 'invalid'):
         reason, pending = 'unresolved_level_change', None
-    elif pending:
+    elif pending and not (pending.get('basis') == 'character_reset' and not claims):  # No level read pauses a reset.
         pending = None
     store.db.execute('''INSERT INTO character_level_guard VALUES(?,?,?,?,?)
         ON CONFLICT(character_id) DO UPDATE SET level=excluded.level,proof_json=excluded.proof_json,
         pending_json=excluded.pending_json,updated_at=excluded.updated_at''',
         (character, floor, json.dumps(proof) if proof else None, json.dumps(pending) if pending else None, utc()))
+    # Only for characters with resets allowed: each release rebuilds the channel's cached history, a cost others don't need.
+    if (normalized['received_at'] and floor is not None and (proof or {}).get('basis') != 'manual_admin'
+            and (reset or stored is None or floor > stored) and store.resets_allowed(character)):
+        release_held(store, character, 1 if reset else floor if stored is None else stored + 1, floor, normalized['received_at'], proof)
     result = deepcopy(record)
     result['level_policy'] = dict(validated_level=floor, input_sha256=fingerprint(record),
                                   reason=reason or 'within_validated_level', proof=proof)
+    if reset:result['level_policy']['character_reset'] = {k: reset[k] for k in ('from_level', 'to_level', 'received_at')}
     return level_held(result, reason, floor) if reason else result
 
 
@@ -465,6 +549,21 @@ class AutonomousCharacters:
             # Level proof may use the first B frame, but its EXP is never moved out of A's held run.
             support = level_evidence(previous) if (switch or confirmed_adoption) and previous else None
             result = guard_level(self.store, target, result, support=support)
+            # A recreated character (opted-in reset) starts a new session, as a switch would, so cards and Pace start over.
+            reset = None if switch else (result.get('level_policy') or {}).get('character_reset')
+            rotated = bool(reset)
+            if rotated:
+                count = self.db.execute('SELECT COUNT(*) FROM diagnostic_attempts WHERE run_id=?', (run_id,)).fetchone()[0]
+                if record['index'] != count + 1: raise ValueError('Character reset attempt order changed')
+                when = datetime.fromisoformat(record['received_at'])
+                summary = dict(type='summary', trusted=False, attempts=count, interrupted=False,
+                               completion_reason='character_reset', next_run_id=following)
+                self.diagnostics._append(run_id, summary)
+                self.store._end(self.store._open_session(streamer['id']), utc(when), 'character_reset')
+                target_session = self.store.start_session(login, at=when, expected_character_id=target)
+                configuration = dict(configuration, start_reason='character_reset', previous_run_id=run_id, automatic_decision_id=event)
+                target_run = self.diagnostics._begin(following, login, configuration)['run_id']
+                result['index'] = 1
             self.diagnostics._append(target_run, result)
             result = json.loads(self.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE run_id=? AND attempt_index=?',
                                                (target_run, result['index'])).fetchone()[0])
@@ -474,11 +573,11 @@ class AutonomousCharacters:
                 except Exception as error:  # The job is a bonus: it must never stop this capture from being saved.
                     print(f'job not recorded for character {target}: {type(error).__name__}: {error}', file=sys.stderr, flush=True)
             receipt = dict(run_id=target_run, character_id=target, session_id=target_session,
-                           name=target_label if switch else selected, switched=switch,
-                           summary=summary, configuration=configuration if switch else None)
-            if switch:
-                receipt.update(decision=result.get('automatic_selection') or original(result)['automatic_selection'],
-                               selected_at=record['received_at'])
+                           name=target_label if switch else selected, switched=switch or rotated,
+                           summary=summary, configuration=configuration if switch or rotated else None)
+            if switch or rotated:  # Saved so a replayed frame returns this receipt instead of deciding again.
+                receipt.update(decision=(result.get('automatic_selection') or original(result)['automatic_selection']) if switch
+                               else dict(character_reset=reset), selected_at=record['received_at'])
                 self.db.execute('INSERT INTO automatic_character_events VALUES(?,?,?,?,?,?,?)',
                     (event, digest, streamer['id'], target, target_run, encoded(dict(type='receipt',trusted=False,**receipt)), utc()))
             if adopted:

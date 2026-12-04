@@ -670,6 +670,18 @@ function renderPlayer() {
   if(view==='overlay') { el('overlay-job').textContent=p.character?.job ?? '';el('streamer').textContent=p.channel;el('character').textContent=p.character?.label ?? p.channel;el('character').title=el('character').textContent;el('streamer').title=sourceText(p);el('card').dataset.stale=String((s.stale||failed) && faded(s.age));el('card').dataset.recovered=String(['grammar_recovered','conditional_symbol'].includes(r?.evidence)); }
   else {
     el('player-name').textContent=p.character?.label ?? p.channel;el('player-source').textContent=p.channel;
+    // A character restarted under the same name (opted-in resets): a restart icon and how often, beside the name.
+    // The page's own tooltip (hover, focus or tap), wired once; later renders only change its text.
+    const resets=p.character?.resets,mark=el('player-resets');
+    if(mark) {
+      mark.hidden=!resets;
+      if(resets) {
+        const count=node('span','');count.textContent=String(resets.count);
+        mark.replaceChildren(PIP_ICON('M13 8a5 5 0 1 1-1.5-3.55M12 1.6v3.2H8.8'),count);
+        const last=resets.events.at(-1),text=`Restarted ${resets.count===1?'once':`${resets.count} times`}\nLast: ${dayLabel(new Date(last.received_at))}, from Lv. ${last.from_level}`;
+        if(mark.dataset.tipKey)Object.assign(mark.dataset,{tipText:text}),mark.setAttribute('aria-label',text);else inspect(mark,'resets',text);
+      }
+    }
     // Each job shows its skill icon from web/jobs (slug of the job name); the name stays readable for assistive tech and tooltips.
     const job=p.character?.job;el('player-job').hidden=!job;el('player-job').title=job ?? '';el('player-job-name').textContent=job ?? '';
     if(job)el('player-job-icon').src=jobSrc(job);
@@ -877,14 +889,16 @@ function drawOverlayPace(svg,range=7200,window=600) {
   const key=[source.rows.length,source.latest,Math.floor(source.anchor/(range<=900?20000:60000)),range,window,svg.clientWidth,svg.clientHeight].join('|');
   if(key===svg.dataset.paceKey && svg.children.length)return;
   svg.dataset.paceKey=key;svg.replaceChildren();
-  const series=paceSeries(source.rows,source.anchor,window,range,source.horizon);
-  const start=series?series.end-range*1000:0,points=series?.points.filter(p=>p.time>=start) ?? [];
+  const series=paceSeries(source.rows,source.anchor,window,range,source.horizon),span=paceSpan(series,range/60,window/60)*60;
+  const start=series?series.end-span*1000:0,points=series?.points.filter(p=>p.time>=start) ?? [];
   el('hour-total').textContent=points.length?`${expText(points.at(-1).value)} / h`:'—';
+  const minutes=span/60,caption=`EXP / hour · last ${({60:'hour',120:'2 hours'})[minutes] ?? paceSpanText(minutes)}`;  // As the span grows.
+  el('hour-caption').textContent=caption;svg.setAttribute('aria-label',caption);
   if(points.length<2)return;
   const width=svg.clientWidth || 462,height=svg.clientHeight || 90,left=38,top=15,bottom=height-15;
   const scale=ExpBars.axis(0,Math.max(...points.map(p=>p.value)),3);
   // The line stops 6 px short of the right edge so its round end and the latest-point dot aren't clipped.
-  const x=t=>left+(t-start)/(range*1000)*(width-left-6),y=v=>bottom-Math.max(0,v)/scale.top*(bottom-top);
+  const x=t=>left+(t-start)/(span*1000)*(width-left-6),y=v=>bottom-Math.max(0,v)/scale.top*(bottom-top);
   const shape=(tag,attrs)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);svg.append(n);return n;};
   svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
   for(const value of scale.ticks.slice(1).reverse()){
@@ -892,7 +906,7 @@ function drawOverlayPace(svg,range=7200,window=600) {
     shape('text',{x:left-5,y:y(value)+3,'text-anchor':'end',class:'axis'}).textContent=ExpBars.axisLabel(value,expText);
   }
   paceShapes(svg,shape,points.map(p=>[x(p.time),y(p.value)]),bottom,'pace-fill-overlay',source.latest);
-  shape('text',{x:left,y:height-4,'text-anchor':'start',class:'axis pace-time'}).textContent=range>=3600?`${range/3600}h ago`:`${range/60} min ago`;
+  shape('text',{x:left,y:height-4,'text-anchor':'start',class:'axis pace-time'}).textContent=`${paceSpanText(span/60)} ago`;
   shape('text',{x:width-2,y:height-4,'text-anchor':'end',class:'axis pace-time'}).textContent='now';
 }
 // Overlay history uses the same minute intervals and 24h buckets as the player chart.
@@ -907,7 +921,7 @@ function drawHourChart(svg=el('overlay-chart'),seconds=300,range=3600) {
   el('hour-total').textContent=seen.length?`${expText(seen.reduce((sum,b)=>sum+b.value,0))} EXP`:'—';
 }
 // A small view of the chart the panel isn't showing: Pace beside the bars or Level %, 5 min bars beside Pace. Clicking it
-// swaps the two. On wide screens it sits at the right of the pill row (never over the chart) and folds into a chip in
+// swaps the two. On wide screens it floats over the chart's top right (faint while the pointer is near) and folds into a chip in
 // the same row (remembered in this browser); on phones it is always that chip, on the note line under the chart.
 const PIP_PHONE=globalThis.matchMedia?.('(max-width: 760px)');  // Absent in the Node tests: a wide screen.
 let pipFolded=(()=>{try {return localStorage.getItem('pip')==='folded';} catch {return false;}})();
@@ -938,6 +952,7 @@ function drawMiniBars(svg) {
   svg.dataset.key=key;svg.replaceChildren();svg.setAttribute('viewBox','0 0 462 76');svg.setAttribute('preserveAspectRatio','none');
   const chart=bucketHistory(source.rows,source.anchor,300,3600);
   if(chart)ExpBars.overlay(svg,chart.bins,false,expText);
+  svg.dataset.empty=chart?.bins.some(b=>b.value>0)?'':'1';
 }
 let pipParts=null;
 // Arrows pointing in to fold, out to expand; SVG so every system draws them alike.
@@ -955,6 +970,10 @@ function drawPip() {
     swap.addEventListener('click',()=>{chartMode=chartMode==='pace'?'exp':'pace';syncDailyHistory();drawHistory();});  // As the mode pills do.
     fold.addEventListener('click',()=>{pipFolded=!pipFolded;try {localStorage.setItem('pip',pipFolded?'folded':'open');} catch {}drawPip();});
     PIP_PHONE?.addEventListener('change',drawPip);
+    // Faint while the pointer is on the chart close to it, so the bars and line under it stay readable.
+    const chartSvg=el('history-chart');
+    chartSvg?.addEventListener('pointermove',e=>{const r=box.getBoundingClientRect();box.dataset.dim=String(e.clientX>=r.left-24 && e.clientY<=r.bottom+24);});
+    chartSvg?.addEventListener('pointerleave',()=>{box.dataset.dim='false';});
     pipParts={box,swap,fold,label,value,svg:miniSvg(swap,'mini-pip')};
   }
   const {box,swap,fold,label,value,svg}=pipParts,phone=!!PIP_PHONE?.matches,chip=phone || pipFolded,pace=chartMode!=='pace';
@@ -964,16 +983,25 @@ function drawPip() {
     if(!foot){foot=node('div','history-foot');foot.id='history-foot';el('history-note').before(foot);foot.append(el('history-note'));}
     if(box.parentElement!==foot)foot.append(box);
   } else if(box.parentElement!==el('history-controls'))el('history-controls').append(box);
-  box.className=`pip${chip?' pip-chip':''}${pace?'':' pip-bars'}`;
+  let float=false;
+  if(!chip){
+    const row=el('history-controls'),edge=row.getBoundingClientRect().right-25;  // Its right padding on wide screens.
+    const pills=Math.max(0,...[...row.children].filter(n=>n!==box && n.offsetParent).flatMap(n=>[...(n.children ?? [])]).map(n=>n.getBoundingClientRect().right));  // The groups stretch: their pills.
+    float=edge-230>=pills+16;  // .pip's width.
+  }
+  box.className=`pip${chip?' pip-chip':''}${pace?'':' pip-bars'}${float?' pip-float':''}`;
   fold.hidden=phone;fold.replaceChildren(PIP_ICON(chip?PIP_EXPAND:PIP_FOLD));fold.title=chip?'Expand':'Fold into a chip';
   fold.setAttribute('aria-label',fold.title);fold.setAttribute('aria-expanded',String(!chip));
   swap.title=pace?'Show the Pace chart':'Show the bar chart';
-  const range=paceRangeFor(120,paceWindow);
-  label.textContent=chip?(pace?'Pace':'Bars'):pace?`Pace · last ${range===120?'2h':'1h'}`:'EXP · 5 min bars';
+  // A new stream's few minutes would hug the right edge of 2h: the range follows the readings (whole minutes up to 5,
+  // then 5 min steps, so it moves rarely), up to 2h, and the line always fills the box.
+  const source=paceSource(rollingData?.character_id===data?.player?.character?.id?rollingData:null),cap=paceRangeFor(120,paceWindow);
+  const range=paceSpan(paceSeries(source.rows,source.anchor,paceWindow*60,cap*60,source.horizon),cap,paceWindow);
+  label.textContent=chip?(pace?'Pace':'EXP'):pace?`Pace · last ${paceSpanText(range)}`:'EXP · last hour';
   if(pace){
     const latest=drawMiniPace(svg,paceWindow,range,'pace-fill-pip');
     if(latest!==undefined){value.textContent=latest==null?'':`${expText(latest)} / h`;box.hidden=latest==null;}
-  } else {drawMiniBars(svg);value.textContent='';box.hidden=false;}
+  } else {drawMiniBars(svg);value.textContent='';box.hidden=svg.dataset.empty==='1';}
   box.style.visibility=chartMode==='daily'?'hidden':'';
 }
 function drawHistory() {
@@ -999,7 +1027,8 @@ function drawHistory() {
   el('level-event').title=!event?'':event.inferred?`Up from Lv. ${event.previous_level}, spotted when EXP reset${event.status==='corroborated'?' and since confirmed':'; not confirmed yet'}.`:`Reached ${localTime(event.timestamp)}.`;
   const targets=[...document.querySelectorAll('#history-chart [data-tip-key]')];
   if(focus){targets.find(n=>n.dataset.tipKey===focus)?.focus({preventScroll:true});if(!openKey)hideTip();}
-  if(openKey){const target=targets.find(n=>n.dataset.tipKey===openKey);if(target)showTip(target,position);else hideTip();}
+  // A tooltip outside the chart (the restart chip) stays open across redraws.
+  if(openKey){const target=targets.find(n=>n.dataset.tipKey===openKey);if(target)showTip(target,position);else if(![...document.querySelectorAll('[data-tip-key]')].some(n=>n.dataset.tipKey===openKey))hideTip();}
   drawPip();
 }
 function syncDailyHistory() {
@@ -1034,7 +1063,7 @@ async function loadDailyHistory() {
   }
 }
 function drawDailyHistory() {
-  const svg=el('history-chart'),key=JSON.stringify([dailyKey,dailyDays,timeZone,svg.clientWidth,dailyData?.served_at,dailyError,!!dailyController]);
+  const svg=el('history-chart'),key=JSON.stringify([dailyKey,dailyDays,timeZone,svg.clientWidth,dailyData?.served_at,dailyError,!!dailyController,data?.player?.character?.resets?.count]);
   if(dailyDrawKey===key)return;dailyDrawKey=key;svg.replaceChildren();
   svg.setAttribute('aria-label','Historical level and EXP progress');
   const end=Date.parse(dailyData?.served_at),start=end-dailyDays*86400000;
@@ -1069,7 +1098,8 @@ function drawDailyHistory() {
   shape('line',{x1:left,x2:left,y1:20,y2:190,class:'chart-axis'});
   points.forEach((r,i)=>{
     const previous=points[i-1];
-    if(previous)shape('line',{x1:x(previous.time),y1:y(previous.value),x2:x(r.time),y2:y(r.value),class:'trend'});
+    // Only a restarted character's level falls: no line across it (its restart is marked below).
+    if(previous && r.level>=previous.level)shape('line',{x1:x(previous.time),y1:y(previous.value),x2:x(r.time),y2:y(r.value),class:'trend'});
     shape('circle',{cx:x(r.time),cy:y(r.value),r:4,class:'sample'});
   });
   // A day that reached a new level: its dot in gold with the level above (a label too close to the last is left out).
@@ -1091,19 +1121,30 @@ function drawDailyHistory() {
   points.forEach((r,i)=>{
     const start=i?(x(points[i-1].time)+x(r.time))/2:left;
     const end=i+1<points.length?(x(r.time)+x(points[i+1].time))/2:right;
-    const text=`${localTime(r.observed_at)}\nLv. ${r.level} · ${(r.percentage_bp/100).toFixed(2)}%\n${expText(r.current_exp,true)} EXP`;
+    const restarted=i && r.level<points[i-1].level?'\nRestarted':'';
+    const text=`${localTime(r.observed_at)}\n${r.job?`${r.job} · `:''}Lv. ${r.level} · ${(r.percentage_bp/100).toFixed(2)}%\n${expText(r.current_exp,true)} EXP${restarted}`;
     inspect(shape('rect',{x:start,y:20,width:end-start,height:182,fill:'transparent',class:'point-hit'}),
       `daily:${dailyKey}:${r.utc_date}`,text);
     shape('line',{x1:x(r.time),x2:x(r.time),y1:20,y2:202,class:'point-guide','aria-hidden':'true'});
   });
+  // Each restart in the range: a faint dashed rule at its time, with its own tooltip (after the day strips, so on top).
+  (data?.player?.character?.resets?.events ?? []).forEach((e,i)=>{
+    const t=Date.parse(e.received_at);
+    if(!(t>=start && t<=end+86400000))return;
+    const at=Math.min(right,Math.max(left,x(t)));
+    shape('line',{x1:at,x2:at,y1:20,y2:190,class:'reset-mark'});
+    shape('text',{x:at,y:14,'text-anchor':'middle',class:'reset-label'}).textContent='↻';
+    inspect(shape('rect',{x:at-8,y:4,width:16,height:186,fill:'transparent',class:'reset-hit'}),
+      `reset:${dailyKey}:${i}`,`${ordinal(i+1)} restart\n${localTime(e.received_at)}\nFrom Lv. ${e.from_level}`);
+  });
 }
+function ordinal(n) { return n+(n%100>=11 && n%100<=13?'th':({1:'st',2:'nd',3:'rd'})[n%10] ?? 'th'); }
 // Pace: the EXP read over the average window before each point, per hour. A missed capture loses no EXP: the next reading
 // holds what was gained across the gap, counted evenly over it (as the window averages anyway), so the line stays smooth.
 // Time between readings that don't join (a new session, a reset, an invalid reading) counts as no EXP: a gradual dip.
 // window: the average's seconds; range: how far back, at most the 125 min of readings the profile carries
 // (rolling_history.recent_snapshot). Short ranges get a point every 20 s (a reading's spacing), longer ones every minute.
 // The line starts at the first reading, not a full average later: like the cards, gained EXP over the whole average, so it grows in.
-const paceNote=minutes=>`Each point is the EXP gained in the ${minutes} minutes before it, as an hourly rate, counted as the cards count it: EXP across a missed capture or a level-up evenly over the gap, time off stream as none. So a new stream's line grows in over the first average.`;
 // Draws a Pace line as a smooth curve through every point (monotone, so it never overshoots a reading), a fill fading
 // down to the axis, and a dot on the latest point that pulses when a new reading arrives (latest: its timestamp).
 // pts: [[x,y]...] left to right; base: the y of 0.
@@ -1143,6 +1184,15 @@ function paceSource(tracked) {
 }
 // 2 h with a 30 or 60 min average would need 150-180 min of readings: those choices go to 1 h instead.
 function paceRangeFor(range,window){return window>=30 && range>60?60:range;}
+// The minutes a small Pace view (the panel's small view, the overlay) spans: what the profile's Pace chart draws (the
+// stream so far, after a break too), in whole minutes up to 5, then 5 min steps so it moves rarely, up to cap.
+// A line as long as the readings allow (its average can't reach back past the horizon) is the full cap.
+function paceSpan(series,cap,window){
+  const have=series?(series.end-series.start)/60000:NaN;
+  if(!Number.isFinite(have) || have>=Math.min(cap,PACE_HISTORY_MINUTES-window)-1)return cap;
+  return Math.min(cap,have<5?Math.max(1,Math.ceil(have)):Math.ceil(have/5)*5);
+}
+function paceSpanText(minutes){return minutes<60?`${minutes} min`:`${Math.floor(minutes/60)}h${minutes%60?` ${minutes%60}m`:''}`;}
 // A point whose average reaches back past the horizon would miss EXP it never received and sag, so it isn't drawn;
 // unless the first reading came over a minute after the horizon: the stream began inside, and the zeros are real.
 function paceSeries(history,anchor,window=600,range=125*60,horizon=-Infinity) {
@@ -1176,7 +1226,20 @@ function drawPaceHistory() {
   const series=paceSeries(source.rows,source.anchor,paceWindow*60,paceRange*60,source.horizon);
   const width=Math.max(300,svg.clientWidth||960),plotWidth=width-72;
   svg.setAttribute('viewBox',`0 20 ${width} 230`);
-  if(!series || !series.points.length){el('history-note').textContent=`EXP / hour · ${source.rows.length?'collecting readings':'no readings in the last 2 hours'}`;el('history-note').title='';return;}
+  if(!series || !series.points.length){
+    const collecting=source.rows.length>0,seen=Date.parse(data?.player?.latest_attempt_at);
+    svg.setAttribute('viewBox',`0 20 ${width} 230`);
+    const text=(y,cls,content)=>{const n=document.createElementNS('http://www.w3.org/2000/svg','text');n.setAttribute('x',width/2);n.setAttribute('y',y);
+      n.setAttribute('text-anchor','middle');n.setAttribute('class',cls);n.textContent=content;svg.append(n);return n;};
+    text(118,'empty-title',collecting?'Collecting readings':'No EXP in the last 2 hours');
+    text(142,'empty-detail',collecting?'The line starts after a few minutes of play.':Number.isFinite(seen)?`Last seen ${ageText(Math.max(0,(Date.now()-seen)/1000))}`:'');
+    if(!collecting){
+      const link=text(172,'empty-link','See past days in History');link.setAttribute('role','button');link.setAttribute('tabindex','0');
+      const open=()=>document.querySelector('[data-chart="daily"]')?.click();
+      link.addEventListener('click',open);link.addEventListener('keydown',e=>{if(e.key==='Enter' || e.key===' '){e.preventDefault();open();}});
+    }
+    el('history-note').textContent='EXP / hour';el('history-note').title='';return;
+  }
   svg.dataset.start=new Date(series.start).toISOString();svg.dataset.end=new Date(series.end).toISOString();
   function shape(tag,attrs,title){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);if(title)n.append(node('title','',title));svg.append(n);return n;}
   const values=series.points.map(p=>p.value),bottom=0;
@@ -1198,8 +1261,7 @@ function drawPaceHistory() {
       `${localTime(new Date(p.time).toISOString())}\n${expText(p.value,true)} EXP / hour`);
   });
   const span=series.end-series.start,hours=Math.floor(span/3600000),minutes=Math.round(span%3600000/60000);
-  el('history-note').replaceChildren(`EXP / hour · last ${hours?hours+'h ':''}${minutes}m · times in ${zoneLabel()} `,
-    Object.assign(node('span','info-mark','ⓘ'),{title:paceNote(paceWindow),tabIndex:0,role:'img',ariaLabel:paceNote(paceWindow)}));
+  el('history-note').replaceChildren(`EXP / hour · last ${hours?hours+'h ':''}${minutes}m · times in ${zoneLabel()}`);
   el('history-note').title='';
 }
 function drawPercentageHistory() {

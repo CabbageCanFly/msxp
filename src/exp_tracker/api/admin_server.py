@@ -21,6 +21,7 @@ from ..evidence.invalidations import Invalidations, states, validate_reason
 WEB = Path(__file__).parents[1] / 'web'
 PREVIEW_SECONDS = 900
 CHARACTER_ACTIONS = ('invalidate_character', 'restore_character', 'delete_character')
+RESET_ACTIONS = ('allow_resets', 'disallow_resets')
 CHARACTER_NOTICES = dict(
     invalidate_character="Hides this character from public pages within about 30 seconds, and automatic tracking won't switch to "
         "this name again (those frames are held). If currently selected, selection switches to the most recently seen valid character, "
@@ -31,7 +32,11 @@ CHARACTER_NOTICES = dict(
     delete_character="Permanently removes this invalidated character and everything recorded for it: readings, sessions, corrections "
         "and history. This can't be undone; only a receipt (name, reason, rows removed) is kept. The name is freed: if capture "
         "reads it again, it starts as a new character.",
-    set_job="Shows on the profile within about 30 seconds. Automatic reading can still move it up a tier later; it never lowers it.")
+    set_job="Shows on the profile within about 30 seconds. Automatic reading can still move it up a tier later; it never lowers it.",
+    allow_resets="From the next capture, 3 frames with this name at half its level or lower, over 40 seconds or more, start it over "
+        "at that level with no job: for a streamer who deletes and recreates it under the same name (challenge runs). Its history "
+        "and daily totals stay, and the profile shows how often it was recreated. A misread could reset it too; that's the trade.",
+    disallow_resets='A lower level is held as a misread again, as for every other character. Past resets stay recorded.')
 ROSTER_NOTICE = ('Rename preserves the character ID. A database-managed roster reconciles the name at a safe capture boundary. '
                  'For JSON-managed capture, update the private roster character label before restarting. '
                  'This dashboard does not restart capture.')
@@ -59,7 +64,7 @@ def operation(data):
     if not isinstance(data, dict):
         raise ValueError('expected a JSON object')
     action = data.get('action')
-    if action not in ('set', 'correct', 'amend', 'undo', 'clear', 'rename', 'set_job', *CHARACTER_ACTIONS):
+    if action not in ('set', 'correct', 'amend', 'undo', 'clear', 'rename', 'set_job', *CHARACTER_ACTIONS, *RESET_ACTIONS):
         raise ValueError('unknown administration action')
     allowed = {'action', 'channel', 'character_id', 'reason'}
     if action == 'rename':
@@ -68,7 +73,7 @@ def operation(data):
         allowed |= {'job'}
     elif action == 'undo':
         allowed |= {'correction_id'}
-    elif action in CHARACTER_ACTIONS:
+    elif action in CHARACTER_ACTIONS or action in RESET_ACTIONS:
         pass
     else:
         allowed |= {'session_id', 'effective_at', 'use_now'}
@@ -86,7 +91,7 @@ def operation(data):
         raise ValueError('select an existing Twitch channel')
     integer(data.get('character_id'), 'character ID')
     result = dict(data, event_id=uuid.uuid4().hex)
-    if action not in ('rename', 'undo', 'set_job', *CHARACTER_ACTIONS):
+    if action not in ('rename', 'undo', 'set_job', *CHARACTER_ACTIONS, *RESET_ACTIONS):
         now = data.get('use_now', False)
         if type(now) is not bool or now and 'effective_at' in data:
             raise ValueError('choose an explicit timestamp or Use current timestamp, exclusively')
@@ -106,6 +111,9 @@ def apply(store, data):
     if action == 'set_job':  # An empty choice clears the operator's entry.
         store.set_character_job(selected['id'], data.get('job') or None, source='manual_admin')
         return dict(action='set_job', label=selected['label'], job=data.get('job') or None)
+    if action in RESET_ACTIONS:
+        store.set_resets_allowed(selected['id'], action == 'allow_resets')
+        return dict(action=action, label=selected['label'], resets_allowed=action == 'allow_resets')
     if action == 'delete_character':
         return character_deletion.delete(store, channel, selected['id'], reason=reason)
     if action in CHARACTER_ACTIONS:
@@ -156,6 +164,7 @@ def details(store, channel, cid, session=None):
     result['invalidated_characters']=sorted(store.invalidated_characters(store._channel(channel)['id']))
     from ..identity.jobs import table
     result['job'],result['jobs']=store.character_job(selected['id']),list(table()['jobs'])
+    result['resets_allowed'],result['resets']=store.resets_allowed(selected['id']),store.character_resets(selected['id'])
     result['character_invalidations']=store.character_invalidation_history(selected['id'])
     result['invalidated']=invalidations.excluded(channel,selected['id'])
     result['invalidation_history']=invalidations.history(channel,selected['id'])
@@ -212,7 +221,7 @@ class AdminServer(ThreadingHTTPServer):
         if isinstance(raw,dict) and raw.get('action') in ('invalidate','restore','restore_batch'):
             return self.preview_readings(raw)
         data = operation(raw)
-        with writable_store(self.database, True, quick=data['action'] in ('rename', 'set_job', *CHARACTER_ACTIONS)) as store:
+        with writable_store(self.database, True, quick=data['action'] in ('rename', 'set_job', *CHARACTER_ACTIONS, *RESET_ACTIONS)) as store:
             selected = character(store, data['channel'], data['character_id'])
             event = apply(store, data)
             result = dict(action=data['action'], channel=data['channel'], character=selected, event=event,
