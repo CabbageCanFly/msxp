@@ -404,7 +404,9 @@ def guard_level(store, character, record, *, support=None):
         ON CONFLICT(character_id) DO UPDATE SET level=excluded.level,proof_json=excluded.proof_json,
         pending_json=excluded.pending_json,updated_at=excluded.updated_at''',
         (character, floor, json.dumps(proof) if proof else None, json.dumps(pending) if pending else None, utc()))
-    if normalized['received_at'] and floor is not None and (proof or {}).get('basis') != 'manual_admin' and (reset or stored is None or floor > stored):
+    # Only for characters with resets allowed: each release rebuilds the channel's cached history, a cost others don't need.
+    if (normalized['received_at'] and floor is not None and (proof or {}).get('basis') != 'manual_admin'
+            and (reset or stored is None or floor > stored) and store.resets_allowed(character)):
         release_held(store, character, 1 if reset else floor if stored is None else stored + 1, floor, normalized['received_at'], proof)
     result = deepcopy(record)
     result['level_policy'] = dict(validated_level=floor, input_sha256=fingerprint(record),
