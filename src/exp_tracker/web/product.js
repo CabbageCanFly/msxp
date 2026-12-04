@@ -613,17 +613,17 @@ function renderPlayer() {
   const p=data?.player,r=p?.reading;
   // The chart opens on 1 min bars over the last hour while EXP is being read (46% of profile views, 2026-12-03), else on
   // 30 min bars over 24h, since the hour ends now and would be empty. When only the % is read, EXP moves in 0.01% steps:
-  // where a minute's bar holds fewer than 5 (Lv. 91-92 held 1-2 on 2026-12-03, Lv. 69-85 held 9-21), the bars look like a
-  // picket fence, so Pace opens instead, here and as the overlay builder's EXP chart; its EXP view keeps 5 min bars, or
-  // 24h once 8 of the 48 bars hold EXP (4 h; streams last a median 4.3 h). Decided once per visit; a pressed interval wins.
+  // where a minute's bar holds fewer than 5 (Lv. 91-92 held 1-2 on 2026-12-03, Lv. 69-85 held 9-21), 1 min bars look like a
+  // picket fence, so 5 min bars open instead, or 24h once 8 of the 48 bars hold EXP (4 h; streams last a median 4.3 h),
+  // and the overlay builder preselects Pace for its EXP chart. The chart always opens on bars: the small view beside it
+  // shows Pace. Decided once per visit; a pressed interval wins.
   if(view==='player' && p && !bucketDecided){
     bucketDecided=true;
     const tracked=rollingData && rollingData.character_id===p.character?.id?rollingData:null;
     const filled=(tracked?.buckets ?? []).filter(b=>b.chart_value?.approximate>0).length;
     const live=Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000,smooth=r?.exp!=null || stepsPerMinute(p,tracked)>=5;
     bucketSeconds=!live?1800:smooth?60:filled>=8?1800:300;
-    if(live && !smooth && r?.percentage!=null)chartMode='pace';
-    syncBuilder?.(chartMode==='pace');
+    syncBuilder?.(live && !smooth && r?.percentage!=null);
   }
   if(view==='player') {
     const uptime=streamUptime(p),label=uptime?`Live for ${uptime}`:'';
@@ -839,18 +839,18 @@ function drawExpHistory() {
   }:bucketHistory(bucketSeconds===1800?[]:rows,bucketSeconds===1800?Date.parse(data?.served_at):anchor,bucketSeconds,bucketSeconds===1800?null:chartWindow*60);
   if(!chart || !Number.isFinite(chart.start) || !Number.isFinite(chart.end)){el('history-note').textContent='';return;}
   if(bucketSeconds===1800 && longChartWindow===720){chart.bins=chart.bins.slice(-24);chart.range=43200;chart.start=chart.end-43200000;}
-  const width=Math.max(300,Math.min(960,svg.clientWidth||960)),plotWidth=width-76;
+  const width=Math.max(300,svg.clientWidth||960),plotWidth=width-72;
   // Starts at y=20: nothing is drawn above the bars' hover area (y=25), and 230 tall matches the CSS box, so it is not shrunk.
   svg.setAttribute('viewBox',`0 20 ${width} 230`);svg.setAttribute('aria-label','EXP gained over time; dashes mean no data');
   svg.dataset.start=new Date(chart.start).toISOString();svg.dataset.end=new Date(chart.end).toISOString();
   const values=chart.bins.map(b=>b.value ?? 0),bottom=Math.min(0,...values);
   const {top,ticks:axisTicks}=ExpBars.axis(bottom,Math.max(0,...values),4),yValue=v=>200-(v-bottom)/(top-bottom)*168;
-  const x=t=>54+(t-chart.start)/(chart.end-chart.start)*plotWidth;
+  const x=t=>60+(t-chart.start)/(chart.end-chart.start)*plotWidth;
   function shape(tag,attrs,title){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);if(title)n.append(node('title','',title));svg.append(n);return n;}
   for(const value of axisTicks){
     const y=yValue(value);
-    shape('line',{x1:54,x2:width-22,y1:y,y2:y,class:'chart-grid'});
-    shape('text',{x:44,y:y+4,'text-anchor':'end'}).textContent=ExpBars.axisLabel(value,expText);
+    shape('line',{x1:60,x2:width-12,y1:y,y2:y,class:'chart-grid'});
+    shape('text',{x:50,y:y+4,'text-anchor':'end'}).textContent=ExpBars.axisLabel(value,expText);
   }
   for(const bin of chart.bins){
     const left=x(bin.start)+2,w=Math.max(2,x(bin.end)-x(bin.start)-4),height=bin.value==null?0:Math.max(2,Math.abs(yValue(bin.value)-yValue(0)));
@@ -862,7 +862,7 @@ function drawExpHistory() {
   const ticks=width<600?3:5;
   for(let i=0;i<ticks;i++){
     const tick=new Date(chart.start+(chart.end-chart.start)*i/(ticks-1)).toISOString();
-    const attrs={x:54+plotWidth*i/(ticks-1),'text-anchor':i===0?'start':i===ticks-1?'end':'middle'};
+    const attrs={x:60+plotWidth*i/(ticks-1),'text-anchor':i===0?'start':i===ticks-1?'end':'middle'};
     shape('text',{...attrs,y:232}).textContent=clockMinutes.format(new Date(tick));
     if(chart.range>=43200)shape('text',{...attrs,y:248}).textContent=dayLabel(new Date(tick));
   }
@@ -906,6 +906,76 @@ function drawHourChart(svg=el('overlay-chart'),seconds=300,range=3600) {
   const seen=chart.bins.filter(b=>b.value!=null);
   el('hour-total').textContent=seen.length?`${expText(seen.reduce((sum,b)=>sum+b.value,0))} EXP`:'—';
 }
+// A small view of the chart the panel isn't showing: Pace beside the bars or Level %, 5 min bars beside Pace. Clicking it
+// swaps the two. On wide screens it sits at the right of the pill row (never over the chart) and folds into a chip in
+// the same row (remembered in this browser); on phones it is always that chip, on the note line under the chart.
+const PIP_PHONE=globalThis.matchMedia?.('(max-width: 760px)');  // Absent in the Node tests: a wide screen.
+let pipFolded=(()=>{try {return localStorage.getItem('pip')==='folded';} catch {return false;}})();
+function miniSvg(host,id) {
+  let svg=el(id);
+  if(!svg){svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id=id;svg.setAttribute('class','mini-chart');svg.setAttribute('aria-hidden','true');host.append(svg);}
+  return svg;
+}
+// Draws only when a reading, the window or the size changed. Returns the latest pace, null when there is none, or
+// undefined when nothing changed.
+function drawMiniPace(svg,window,range,fill) {
+  const source=paceSource(rollingData?.character_id===data?.player?.character?.id?rollingData:null);
+  const width=svg.clientWidth || 200,height=svg.clientHeight || 40;
+  const key=['pace',source.rows.length,source.latest,Math.floor(source.anchor/60000),window,range,width,height].join('|');
+  if(svg.dataset.key===key)return undefined;
+  svg.dataset.key=key;svg.replaceChildren();svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('preserveAspectRatio','xMidYMid meet');  // The bars stretch.
+  const series=paceSeries(source.rows,source.anchor,window*60,range*60,source.horizon),points=series?.points ?? [];
+  if(points.length<2)return null;
+  const top=Math.max(1,...points.map(p=>p.value))*1.1,start=series.end-range*60000,inset=Math.min(4,height/8);
+  const shape=(tag,attrs)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);svg.append(n);return n;};
+  paceShapes(svg,shape,points.map(p=>[inset+(p.time-start)/(range*60000)*(width-2.5*inset),height-inset-p.value/top*(height-2*inset)]),height,fill,source.latest);
+  return points.at(-1).value;
+}
+function drawMiniBars(svg) {
+  const source=paceSource(rollingData?.character_id===data?.player?.character?.id?rollingData:null);
+  const key=['bars',source.rows.length,source.latest,Math.floor(source.anchor/60000)].join('|');
+  if(svg.dataset.key===key)return;
+  svg.dataset.key=key;svg.replaceChildren();svg.setAttribute('viewBox','0 0 462 76');svg.setAttribute('preserveAspectRatio','none');
+  const chart=bucketHistory(source.rows,source.anchor,300,3600);
+  if(chart)ExpBars.overlay(svg,chart.bins,false,expText);
+}
+let pipParts=null;
+// Arrows pointing in to fold, out to expand; SVG so every system draws them alike.
+function PIP_ICON(d) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');path.setAttribute('d',d);svg.append(path);return svg;
+}
+const PIP_FOLD='M13.5 2.5 9.5 6.5M9.5 3v3.5H13M2.5 13.5l4-4M6.5 13V9.5H3',PIP_EXPAND='M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9';
+function drawPip() {
+  if(view!=='player' || !data?.player)return;
+  if(!pipParts){
+    const box=node('div','pip'),swap=node('button','pip-swap'),fold=node('button','pip-fold'),label=node('span','pip-label'),value=node('span','pip-value');
+    box.id='pip';box.setAttribute('role','group');box.setAttribute('aria-label','Other chart');swap.type=fold.type='button';
+    swap.append(label,value);box.append(swap,fold);
+    swap.addEventListener('click',()=>{chartMode=chartMode==='pace'?'exp':'pace';syncDailyHistory();drawHistory();});  // As the mode pills do.
+    fold.addEventListener('click',()=>{pipFolded=!pipFolded;try {localStorage.setItem('pip',pipFolded?'folded':'open');} catch {}drawPip();});
+    PIP_PHONE?.addEventListener('change',drawPip);
+    pipParts={box,swap,fold,label,value,svg:miniSvg(swap,'mini-pip')};
+  }
+  const {box,swap,fold,label,value,svg}=pipParts,phone=!!PIP_PHONE?.matches,chip=phone || pipFolded,pace=chartMode!=='pace';
+  // Wide: the pill row's end; phone: the note line, which becomes a row of note and chip.
+  if(phone){
+    let foot=el('history-foot');
+    if(!foot){foot=node('div','history-foot');foot.id='history-foot';el('history-note').before(foot);foot.append(el('history-note'));}
+    if(box.parentElement!==foot)foot.append(box);
+  } else if(box.parentElement!==el('history-controls'))el('history-controls').append(box);
+  box.className=`pip${chip?' pip-chip':''}${pace?'':' pip-bars'}`;
+  fold.hidden=phone;fold.replaceChildren(PIP_ICON(chip?PIP_EXPAND:PIP_FOLD));fold.title=chip?'Expand':'Fold into a chip';
+  fold.setAttribute('aria-label',fold.title);fold.setAttribute('aria-expanded',String(!chip));
+  swap.title=pace?'Show the Pace chart':'Show the bar chart';
+  const range=paceRangeFor(120,paceWindow);
+  label.textContent=chip?(pace?'Pace':'Bars'):pace?`Pace · last ${range===120?'2h':'1h'}`:'EXP · 5 min bars';
+  if(pace){
+    const latest=drawMiniPace(svg,paceWindow,range,'pace-fill-pip');
+    if(latest!==undefined){value.textContent=latest==null?'':`${expText(latest)} / h`;box.hidden=latest==null;}
+  } else {drawMiniBars(svg);value.textContent='';box.hidden=false;}
+  box.style.visibility=chartMode==='daily'?'hidden':'';
+}
 function drawHistory() {
   const focus=document.activeElement?.dataset?.tipKey,openKey=tipKey,position=tipPosition;
   document.querySelectorAll('[data-chart]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.chart===chartMode)));
@@ -930,6 +1000,7 @@ function drawHistory() {
   const targets=[...document.querySelectorAll('#history-chart [data-tip-key]')];
   if(focus){targets.find(n=>n.dataset.tipKey===focus)?.focus({preventScroll:true});if(!openKey)hideTip();}
   if(openKey){const target=targets.find(n=>n.dataset.tipKey===openKey);if(target)showTip(target,position);else hideTip();}
+  drawPip();
 }
 function syncDailyHistory() {
   const id=viewCharacter ?? data?.view?.character_id ?? data?.player?.character?.id ?? roster.find(r=>r.current)?.id;
@@ -969,7 +1040,7 @@ function drawDailyHistory() {
   const end=Date.parse(dailyData?.served_at),start=end-dailyDays*86400000;
   const points=(dailyData?.points ?? []).filter(r=>r.level!=null && r.percentage_bp!=null && Date.parse(r.observed_at)>=start)
     .map(r=>({...r,time:Date.parse(r.observed_at),value:r.level*10000+r.percentage_bp}));
-  const width=Math.max(300,Math.min(960,svg.clientWidth||960)),left=60,right=width-40;
+  const width=Math.max(300,svg.clientWidth||960),left=60,right=width-40;
   svg.setAttribute('viewBox',`0 0 ${width} 230`);
   const shape=(tag,attrs)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);svg.append(n);return n;};
   if(!points.length) {
@@ -1103,26 +1174,26 @@ function drawPaceHistory() {
   delete svg.dataset.start;delete svg.dataset.end;
   const source=paceSource(rollingData?.character_id===data?.player?.character?.id?rollingData:null);
   const series=paceSeries(source.rows,source.anchor,paceWindow*60,paceRange*60,source.horizon);
-  const width=Math.max(300,Math.min(960,svg.clientWidth||960)),plotWidth=width-76;
+  const width=Math.max(300,svg.clientWidth||960),plotWidth=width-72;
   svg.setAttribute('viewBox',`0 20 ${width} 230`);
   if(!series || !series.points.length){el('history-note').textContent=`EXP / hour · ${source.rows.length?'collecting readings':'no readings in the last 2 hours'}`;el('history-note').title='';return;}
   svg.dataset.start=new Date(series.start).toISOString();svg.dataset.end=new Date(series.end).toISOString();
   function shape(tag,attrs,title){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);if(title)n.append(node('title','',title));svg.append(n);return n;}
   const values=series.points.map(p=>p.value),bottom=0;
   const {top,ticks:axisTicks}=ExpBars.axis(bottom,Math.max(0,...values),4);
-  const x=t=>54+(t-series.start)/Math.max(1,series.end-series.start)*plotWidth,y=v=>200-(v-bottom)/(top-bottom)*168;
+  const x=t=>60+(t-series.start)/Math.max(1,series.end-series.start)*plotWidth,y=v=>200-(v-bottom)/(top-bottom)*168;
   for(const value of axisTicks){
-    shape('line',{x1:54,x2:width-22,y1:y(value),y2:y(value),class:'chart-grid'});
-    shape('text',{x:44,y:y(value)+4,'text-anchor':'end'}).textContent=ExpBars.axisLabel(value,expText);
+    shape('line',{x1:60,x2:width-12,y1:y(value),y2:y(value),class:'chart-grid'});
+    shape('text',{x:50,y:y(value)+4,'text-anchor':'end'}).textContent=ExpBars.axisLabel(value,expText);
   }
   paceShapes(svg,shape,series.points.map(p=>[x(p.time),y(p.value)]),y(0),'pace-fill-profile',source.latest);
   const ticks=width<600?3:5;
   for(let i=0;i<ticks;i++){
     const time=series.start+(series.end-series.start)*i/(ticks-1);
-    shape('text',{x:54+plotWidth*i/(ticks-1),y:232,'text-anchor':i===0?'start':i===ticks-1?'end':'middle'}).textContent=clockMinutes.format(new Date(time));
+    shape('text',{x:60+plotWidth*i/(ticks-1),y:232,'text-anchor':i===0?'start':i===ticks-1?'end':'middle'}).textContent=clockMinutes.format(new Date(time));
   }
   series.points.forEach((p,i)=>{
-    const left=i?(x(series.points[i-1].time)+x(p.time))/2:54,right=i+1<series.points.length?(x(p.time)+x(series.points[i+1].time))/2:width-22;
+    const left=i?(x(series.points[i-1].time)+x(p.time))/2:60,right=i+1<series.points.length?(x(p.time)+x(series.points[i+1].time))/2:width-12;
     inspect(shape('rect',{x:left,y:25,width:Math.max(1,right-left),height:183,fill:'transparent',class:'point-hit'}),`pace:${p.time}`,
       `${localTime(new Date(p.time).toISOString())}\n${expText(p.value,true)} EXP / hour`);
   });
@@ -1135,7 +1206,7 @@ function drawPercentageHistory() {
   const svg=el('history-chart');svg.replaceChildren();
   svg.setAttribute('aria-label','Level % over time; level-ups are marked');
   delete svg.dataset.start;delete svg.dataset.end;
-  const width=Math.max(300,Math.min(960,svg.clientWidth||960)),plotWidth=width-100;
+  const width=Math.max(300,svg.clientWidth||960),plotWidth=width-100;
   svg.setAttribute('viewBox',`0 0 ${width} 230`);
   const all=(data?.history ?? []).map(r=>({...r,time:Date.parse(r.timestamp)})).filter(r=>Number.isFinite(r.time));
   const anchor=Date.parse(data?.tracked_history?.as_of ?? data?.player?.recent_windows?.[String(windowMinutes)]?.end) || (all.length?Math.max(...all.map(p=>p.time)):0);

@@ -60,11 +60,11 @@ test('profile chart opens on 1 min bars while EXP is being read, else on 24h, an
   assert.equal((await opened(10)).run('bucketSeconds'),60);
   assert.equal((await opened(11)).run('bucketSeconds'),1800);  // The last hour would be mostly empty.
   // Only the % read: it depends on how many 0.01% steps a minute's bar holds. Lv. 92 (a 5,265 EXP step) gaining one a
-  // minute is a picket fence: Pace first, and its EXP view on 5 min bars or 24h. The overlay builder stays on General
-  // (a URL without options), with Pace preselected for the EXP chart layout.
+  // minute is a picket fence in 1 min bars: 5 min bars, or 24h. The chart stays on bars (the small view shows Pace); the
+  // overlay builder stays on General (a URL without options), with Pace preselected for the EXP chart layout.
   const pct=to_next=>({exp:null,evidence:'strict_percentage_only',estimated_exp:{value:{approximate:1000000},requirement:{to_next}}});
   const high=await opened(2,undefined,pct(52650000),0,5265);
-  assert.equal(high.run('chartMode'),'pace');assert.equal(high.run('bucketSeconds'),300);
+  assert.equal(high.run('chartMode'),'exp');assert.equal(high.run('bucketSeconds'),300);
   assert.doesNotMatch(high.elements['overlay-url'].value,/layout=|plot=|pace/);  // General, with its bars' interval only.
   high.chartLayoutButton.listeners.click();assert.match(high.elements['overlay-url'].value,/\?layout=chart&plot=pace&/);
   assert.equal((await opened(2,undefined,pct(52650000),3.5,5265)).run('bucketSeconds'),300);
@@ -76,7 +76,7 @@ test('profile chart opens on 1 min bars while EXP is being read, else on 24h, an
   const fresh=changes=>opened(2,undefined,changes,0,0);
   const early=await page('player',async()=>({ok:true,json:async()=>({player:player({reading:{...player().reading,timestamp:'2026-01-01T11:58:00Z',...pct(52650000)},
     responsive_pace:{estimates:{exp_per_hour:{value:{approximate:300000}}}}}),served_at:'2026-01-01T12:00:00Z',tracked_history:{as_of:'2026-01-01T12:00:00Z',buckets:[],chart_intervals:[]}})}),'?defaults');
-  await new Promise(setImmediate);assert.equal(early.run('chartMode'),'pace');  // 5K a minute: about 1 step.
+  await new Promise(setImmediate);assert.equal(early.run('bucketSeconds'),300);  // 5K a minute: about 1 step.
   assert.equal((await fresh(pct(null))).run('chartMode'),'exp');  // Unknown requirement: bars.
   assert.equal((await opened(30,undefined,pct(52650000),0,5265)).run('chartMode'),'exp');  // Offline: the day.
   assert.equal((await opened(2)).run('chartMode'),'exp');
@@ -2128,7 +2128,7 @@ test('EXP bars just over 10K fill the plot and their overlay label stays inside 
   ]};
   p.run("data={player:{character:{id:1}},tracked_history:tracked};rollingData=tracked;bucketSeconds=60;chartWindow=60;drawExpHistory();drawHourChart(el('overlay-chart'),60,3600)");
   const profile=p.elements['history-chart'].children;
-  assert.deepEqual(profile.filter(n=>n.tag==='text' && n.attributes.x==='44').map(n=>n.textContent),['0','2.5K','5.0K','7.5K','10.0K']);
+  assert.deepEqual(profile.filter(n=>n.tag==='text' && n.attributes.x==='50').map(n=>n.textContent),['0','2.5K','5.0K','7.5K','10.0K']);
   const column=profile.find(n=>n.attributes.class==='exp-column');
   assert.ok(Number(column.attributes.height)>150);
   const overlay=p.elements['overlay-chart'].children;
@@ -2585,6 +2585,25 @@ test("Pace adds the older readings to the cards' last hour, draws no sagging sta
   p.paceRangeButtons[5].listeners.click();assert.equal(p.run('paceRange'),120);
   const o=page('overlay',undefined,'?layout=chart&plot=pace&pacerange=120&pacewindow=60');
   assert.equal(o.context.document.body.dataset.pacerange,'60');assert.equal(o.elements['hour-caption'].textContent,'EXP / hour · last hour');
+});
+
+test('a small view of the other chart sits at the end of the pill row, swaps the charts and folds into a chip',()=>{
+  const t0=Date.parse('2026-01-01T00:00:00Z'),iso=s=>new Date(t0+s*1000).toISOString();
+  const history=Array.from({length:180},(_,i)=>({connect_previous:i>0,timestamp:iso(i*20+20),gain:i?{start:iso(i*20),end:iso(i*20+20),value:{approximate:5000}}:null}));
+  const p=page('player');
+  p.context.fixture={history,player:player({latest_attempt_at:iso(3600)})};
+  p.run('data=fixture;chartMode="exp";drawHistory()');
+  const parts=()=>p.run('pipParts'),controls=p.elements['history-controls'];
+  assert.equal(parts().box.parentElement,controls);assert.equal(parts().box.className,'pip');
+  assert.equal(parts().label.textContent,'Pace · last 2h');assert.equal(parts().value.textContent,'900K / h');
+  parts().swap.listeners.click();  // Bars beside Pace, and back.
+  assert.equal(p.run('chartMode'),'pace');assert.equal(parts().label.textContent,'EXP · 5 min bars');assert.equal(parts().box.className,'pip pip-bars');
+  parts().swap.listeners.click();assert.equal(p.run('chartMode'),'exp');
+  parts().fold.listeners.click();  // A chip in the same row, with a short label.
+  assert.equal(parts().box.className,'pip pip-chip');assert.equal(parts().label.textContent,'Pace');assert.equal(parts().fold.attributes['aria-expanded'],'false');
+  assert.equal(controls.children.filter(c=>c===parts().box).length,1);  // Redraws never add it twice.
+  p.run('data={...data,history:[]};delete pipParts.svg.dataset.key;drawHistory()');
+  assert.ok(parts().box.hidden);  // No Pace to show (an offline streamer): no small view.
 });
 
 test('Pace average and range reach the profile chart and the overlay URL; Bars then Pace redraws Pace',()=>{

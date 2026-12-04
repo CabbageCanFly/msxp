@@ -15,11 +15,12 @@ last hour when its latest reading is at most 10 minutes old, and otherwise on 30
 When only the percentage is read, EXP moves in 0.01% steps, and what matters is how many a minute holds,
 not the level or the missing EXP number. The page takes the median filled 1 min bar of the last hour (or the
 cards' recent pace while fewer than 5 bars are filled) in steps: at 5 or more the profile opens on 1 min bars like
-anyone else; below that the bars are a picket fence of one-step and empty bars, and it opens on **Pace**.
-Measured on production (2026-12-03, every live %-only streamer): Lv. 91-92 held 1-2 steps a minute (a step is
-2.5-5.3K EXP), Lv. 69-85 held 9-21 (a step is 196-459 EXP), so Lv. 79 keeps its bars and Lv. 90+ gets Pace. The
-EXP view of a Pace profile opens on 5 min bars (4-9 steps at Lv. 91-92), or on the 24 h view once 8 of its 48
-half-hour bars hold EXP (4 hours; streams lasted a median 4.3 h). An unknown requirement keeps the bars.
+anyone else; below that 1 min bars are a picket fence of one-step and empty bars, and it opens on 5 min bars
+(4-9 steps at Lv. 91-92), or on the 24 h view once 8 of its 48 half-hour bars hold EXP (4 hours; streams lasted a
+median 4.3 h). Measured on production (2026-12-03, every live %-only streamer): Lv. 91-92 held 1-2 steps a minute (a
+step is 2.5-5.3K EXP), Lv. 69-85 held 9-21 (a step is 196-459 EXP), so Lv. 79 keeps its 1 min bars. An unknown
+requirement keeps them too. Every profile opens on bars: the small view beside the chart (below) shows Pace. For a
+while Lv. 90+ profiles opened on Pace instead; with Pace always in view, bars came back as the one default.
 On 2026-12-03 that was 7 bars for one Lv. 92 streamer and 14 and 34 for two Lv. 91 ones. (The history's `coverage_seconds`
 is not that count: it read 24-29 h for all three; what it measures was not investigated.)
 It is decided once, when the page's data first arrives; a pressed interval wins, and the overlay builder
@@ -53,7 +54,7 @@ Sending 3 hours of intervals instead was measured and set aside: about 5 KB more
 to every profile and overlay, about 5% more data. Points already drawn never change as time passes (0 EXP/h over 30
 shared minutes, 2026-12-04). The explanation sits behind an ⓘ in the note rather than in the label. With only the
 % read, 10 minutes hold about 9 of the 0.01% steps at Lv. 92, so the line shows the pace the 1 min bars could not.
-A live profile whose minute bars hold under 5 steps opens on Pace (see above). Its overlay builder still opens on
+For a live profile whose minute bars hold under 5 steps (see above), the overlay builder still opens on
 **General**, like every profile, with **Graph: Pace** preselected should the **EXP chart** layout be picked
 (`?layout=chart&plot=pace`; the Pace options stay out of other layouts' URLs, which don't read them): the Pace line
 with the same choices (`pacewindow=5|10|15|30|60`, `pacerange=5|10|15|30|60|120`), the bars' axis, a smooth
