@@ -986,7 +986,7 @@ function drawPip() {
   const first=source.rows.map(r=>Date.parse(r.gain?.start)).find(Number.isFinite),have=(source.anchor-first)/60000;
   const range=Number.isFinite(have)?Math.min(cap,have<5?Math.max(1,Math.ceil(have)):Math.ceil(have/5)*5):cap;
   const span=range<60?`${range} min`:`${Math.floor(range/60)}h${range%60?` ${range%60}m`:''}`;
-  label.textContent=chip?(pace?'Pace':'Bars'):pace?`Pace · last ${span}`:'EXP · 5 min bars';
+  label.textContent=chip?(pace?'Pace':'EXP'):pace?`Pace · last ${span}`:'EXP · last hour';
   if(pace){
     const latest=drawMiniPace(svg,paceWindow,range,'pace-fill-pip');
     if(latest!==undefined){value.textContent=latest==null?'':`${expText(latest)} / h`;box.hidden=latest==null;}
@@ -1134,7 +1134,6 @@ function ordinal(n) { return n+(n%100>=11 && n%100<=13?'th':({1:'st',2:'nd',3:'r
 // window: the average's seconds; range: how far back, at most the 125 min of readings the profile carries
 // (rolling_history.recent_snapshot). Short ranges get a point every 20 s (a reading's spacing), longer ones every minute.
 // The line starts at the first reading, not a full average later: like the cards, gained EXP over the whole average, so it grows in.
-const paceNote=minutes=>`Each point is the EXP gained in the ${minutes} minutes before it, as an hourly rate, counted as the cards count it: EXP across a missed capture or a level-up evenly over the gap, time off stream as none. So a new stream's line grows in over the first average.`;
 // Draws a Pace line as a smooth curve through every point (monotone, so it never overshoots a reading), a fill fading
 // down to the axis, and a dot on the latest point that pulses when a new reading arrives (latest: its timestamp).
 // pts: [[x,y]...] left to right; base: the y of 0.
@@ -1229,8 +1228,7 @@ function drawPaceHistory() {
       `${localTime(new Date(p.time).toISOString())}\n${expText(p.value,true)} EXP / hour`);
   });
   const span=series.end-series.start,hours=Math.floor(span/3600000),minutes=Math.round(span%3600000/60000);
-  el('history-note').replaceChildren(`EXP / hour · last ${hours?hours+'h ':''}${minutes}m · times in ${zoneLabel()} `,
-    Object.assign(node('span','info-mark','ⓘ'),{title:paceNote(paceWindow),tabIndex:0,role:'img',ariaLabel:paceNote(paceWindow)}));
+  el('history-note').replaceChildren(`EXP / hour · last ${hours?hours+'h ':''}${minutes}m · times in ${zoneLabel()}`);
   el('history-note').title='';
 }
 function drawPercentageHistory() {

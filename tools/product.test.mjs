@@ -2597,7 +2597,7 @@ test('a small view of the other chart sits at the end of the pill row, swaps the
   assert.equal(parts().box.parentElement,controls);assert.equal(parts().box.className,'pip');
   assert.equal(parts().label.textContent,'Pace · last 1h');assert.equal(parts().value.textContent,'900K / h');  // An hour of readings.
   parts().swap.listeners.click();  // Bars beside Pace, and back.
-  assert.equal(p.run('chartMode'),'pace');assert.equal(parts().label.textContent,'EXP · 5 min bars');assert.equal(parts().box.className,'pip pip-bars');
+  assert.equal(p.run('chartMode'),'pace');assert.equal(parts().label.textContent,'EXP · last hour');assert.equal(parts().box.className,'pip pip-bars');
   parts().swap.listeners.click();assert.equal(p.run('chartMode'),'exp');
   parts().fold.listeners.click();  // A chip in the same row, with a short label.
   assert.equal(parts().box.className,'pip pip-chip');assert.equal(parts().label.textContent,'Pace');assert.equal(parts().fold.attributes['aria-expanded'],'false');

@@ -52,7 +52,7 @@ with a 5-15 min average, and is disabled for 30 and 60 min averages (a chosen 2 
 URL). If the stream began inside the 125 minutes, the time before it is real zero and the line grows in from it.
 Sending 3 hours of intervals instead was measured and set aside: about 5 KB more compressed per resend (every ~22 s)
 to every profile and overlay, about 5% more data. Points already drawn never change as time passes (0 EXP/h over 30
-shared minutes, 2026-12-04). The explanation sits behind an ⓘ in the note rather than in the label. With only the
+shared minutes, 2026-12-04). With only the
 % read, 10 minutes hold about 9 of the 0.01% steps at Lv. 92, so the line shows the pace the 1 min bars could not.
 For a live profile whose minute bars hold under 5 steps (see above), the overlay builder still opens on
 **General**, like every profile, with **Graph: Pace** preselected should the **EXP chart** layout be picked

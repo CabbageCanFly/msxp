@@ -383,7 +383,6 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .history-foot .segment-note { padding-bottom:0; }
 .history-foot .pip { margin:0 25px 0 0; }
 .history-foot { padding-bottom:14px; }
-.segment-note .info-mark { color:var(--gold); cursor:help; }
 .history-chart .exp-column.missing { fill:#8d98ad; opacity:.45; stroke:none; }
 .history-chart .exp-column:focus { outline:2px solid #fff0ba; opacity:1; }
 .product[data-view="player"] :is(#exp,#rate,#movement,#tracked-exp,#window-rate) { white-space:nowrap; overflow-wrap:normal; }
