@@ -276,6 +276,13 @@ def tracked_checkpoint(state,start):
     return dict(state,rows=rows,exclusion_counts=counts)
 
 
+def reset_cut(store,character):
+    """When a recreated character's new run began (its last opted-in reset), or None: readings before it belong
+    to the old run, so the cards, the bars and Pace start there. Applied after replay; caches never hold it."""
+    resets=store.character_resets(character) if character else []
+    return datetime.fromisoformat(resets[-1]['received_at']) if resets else None
+
+
 def recent_snapshot(diagnostic,channel,*,now,_historical=False,eta_cache=None,checkpoints=None,character=None):
     """Two hours plus causal warmup for boundary-crossing 60m intervals.
 
@@ -303,6 +310,8 @@ def recent_snapshot(diagnostic,channel,*,now,_historical=False,eta_cache=None,ch
         if getattr(diagnostic,'_retention_prefix',None) is not None:
             start=datetime.min.replace(tzinfo=timezone.utc)
         shown=start
+    cut=None if _historical else reset_cut(diagnostic.store,(base['selected_character'] or {}).get('id'))
+    if cut:shown=max(shown,cut)
     def step(state,run,batch):
         # select_runs already limits every independently bounded session to the selected character.
         batch,reviewed=judge(state,run,batch,now=now,clock='previous_time')
@@ -449,6 +458,8 @@ def aggregate(diagnostic,channel,*,now,checkpoints=None,character=None):
             keep=lambda s:tracked_checkpoint(s,start),character=character)
     except HistoryLimit:
         limited=True
+    if cut:=reset_cut(store,character):  # A copy: the replayed state may be a cached checkpoint.
+        state=dict(state,rows=[r for r in state['rows'] if datetime.fromisoformat(r['timestamp'])>=cut])
     result['exclusion_counts']=dict(state['exclusion_counts']);level=state['level']
     transition=(((state['last_row'] or {}).get('experimental_level') or {}).get('level_context') or {}).get('transition') or {}
     session=diagnostic.character_session(channel,character) if inactive else store._open_session(streamer['id'])

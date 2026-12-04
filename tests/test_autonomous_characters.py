@@ -1310,8 +1310,9 @@ def resets_run(auto, frames, *, allowed=True):
     run=rows[-1]['run_id'];reasons=[]
     for i,frame in enumerate(frames,4):
         level,bp,name=(*frame,'Alpha')[:3]
-        value=record(i,name,level=level,bp=bp,at=AT+timedelta(seconds=i*15)) if level else dict(
-            record(i,level=60,at=AT+timedelta(seconds=i*15)),visual_level=None,candidate=None,status='malformed_or_unavailable',neural=dict(text='unreadable'))
+        index=store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts WHERE run_id=?',(run,)).fetchone()[0]+1  # A reset starts a new run.
+        value=record(index,name,level=level,bp=bp,at=AT+timedelta(seconds=i*15)) if level else dict(
+            record(index,level=60,at=AT+timedelta(seconds=i*15)),visual_level=None,candidate=None,status='malformed_or_unavailable',neural=dict(text='unreadable'))
         r=policy.append(run,value,f'r{i}',config(f'r{i}'));run=r['run_id']
         reasons.append((r['record'].get('level_hold') or {}).get('reason'))
     return cid,reasons
@@ -1328,10 +1329,12 @@ def test_opted_in_character_is_recreated_by_a_rising_run_of_low_levels(auto):
     d=Diagnostics(store);now=AT+timedelta(seconds=12*15)
     card=d.directory({},now=now)['streams'][0]
     assert card['character']['resets']['count']==1 and card['player']['display_level']['value']<=3
-    # The old run's EXP stays counted; nothing spans the drop and nothing is negative.
-    intervals=d.rolling_history('alpha',now=now)['chart_intervals']
-    assert {g['level'] for g in intervals}<={60,2,3} and all(g['value']['numerator']>=0 for g in intervals)
-    assert any(g['level']==60 for g in intervals) and any(g['level']<=3 for g in intervals)
+    # A new session, and the cards, bars and Pace start over at the reset: the Lv. 60 run's EXP is not in them.
+    assert [r[0] for r in store.db.execute('SELECT end_reason FROM sessions ORDER BY id')]==['character_reset',None]
+    rolling=d.rolling_history('alpha',now=now)
+    assert {g['level'] for g in rolling['chart_intervals']}=={3} and rolling['tracked_exp']['approximate']<100
+    assert card['player']['recent_windows']['15']['gain']['approximate']<100
+    assert all(o['received_at']>=store.character_resets(cid)[0]['received_at'] for o in d.recent_snapshot('alpha',now=now)['observations'])
 
 
 def test_reset_needs_the_flag_a_real_drop_and_levels_that_never_fall(auto):
@@ -1365,3 +1368,13 @@ def test_manual_baselines_before_a_reset_do_not_lift_the_new_run(auto):
     store.correct_manual('alpha','baseline',cid,level=60,current_exp=10,effective_at=AT+timedelta(seconds=5))
     cid,_=resets_run(auto,[(1,1000),(1,3000),(2,500),(2,2000)])
     assert store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(cid,)).fetchone()[0]==2
+
+
+def test_held_level_up_frames_lose_no_exp(auto):
+    """The frame waiting to confirm a level-up is skipped, but the interval across it keeps its EXP."""
+    _,store,_=auto
+    sequence(auto,['Alpha']*6,levels=[30,30,30,31,31,31],bps=[9000,9400,9800,200,600,1000])
+    intervals=Diagnostics(store).rolling_history('alpha',now=AT+timedelta(seconds=7*15))['chart_intervals']
+    across=[g for g in intervals if g['start'][11:19]==(AT+timedelta(seconds=45)).isoformat()[11:19]]
+    t30,t31=requirement(30)['to_next'],requirement(31)['to_next']
+    assert len(across)==1 and across[0]['value']['approximate']==t30-t30*9800//10000+t31*600//10000

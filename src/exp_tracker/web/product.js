@@ -673,7 +673,8 @@ function renderPlayer() {
     // A character recreated from scratch under the same name (opted-in resets): ↻ and how often, quietly beside the name.
     const resets=p.character?.resets,mark=el('player-resets');
     if(mark) {
-      mark.hidden=!resets;mark.textContent=resets?`↻${resets.count}`:'';
+      const count=node('span','');count.textContent=resets?String(resets.count):'';
+      mark.hidden=!resets;mark.replaceChildren(PIP_ICON('M13 8a5 5 0 1 1-1.5-3.55M12 1.6v3.2H8.8'),count);
       const times=resets?.count===1?'once':`${resets?.count} times`;
       if(resets){mark.title=`Recreated from scratch ${times} · last on ${dayLabel(new Date(resets.last.received_at))}, from Lv. ${resets.last.from_level}`;mark.setAttribute('aria-label',mark.title);}
     }
@@ -975,8 +976,13 @@ function drawPip() {
   fold.hidden=phone;fold.replaceChildren(PIP_ICON(chip?PIP_EXPAND:PIP_FOLD));fold.title=chip?'Expand':'Fold into a chip';
   fold.setAttribute('aria-label',fold.title);fold.setAttribute('aria-expanded',String(!chip));
   swap.title=pace?'Show the Pace chart':'Show the bar chart';
-  const range=paceRangeFor(120,paceWindow);
-  label.textContent=chip?(pace?'Pace':'Bars'):pace?`Pace · last ${range===120?'2h':'1h'}`:'EXP · 5 min bars';
+  // A new stream's few minutes would hug the right edge of 2h: the range follows the readings (whole minutes up to 5,
+  // then 5 min steps, so it moves rarely), up to 2h, and the line always fills the box.
+  const source=paceSource(rollingData?.character_id===data?.player?.character?.id?rollingData:null),cap=paceRangeFor(120,paceWindow);
+  const first=source.rows.map(r=>Date.parse(r.gain?.start)).find(Number.isFinite),have=(source.anchor-first)/60000;
+  const range=Number.isFinite(have)?Math.min(cap,have<5?Math.max(1,Math.ceil(have)):Math.ceil(have/5)*5):cap;
+  const span=range<60?`${range} min`:`${Math.floor(range/60)}h${range%60?` ${range%60}m`:''}`;
+  label.textContent=chip?(pace?'Pace':'Bars'):pace?`Pace · last ${span}`:'EXP · 5 min bars';
   if(pace){
     const latest=drawMiniPace(svg,paceWindow,range,'pace-fill-pip');
     if(latest!==undefined){value.textContent=latest==null?'':`${expText(latest)} / h`;box.hidden=latest==null;}

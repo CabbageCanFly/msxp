@@ -512,6 +512,21 @@ class AutonomousCharacters:
             # Level proof may use the first B frame, but its EXP is never moved out of A's held run.
             support = level_evidence(previous) if (switch or confirmed_adoption) and previous else None
             result = guard_level(self.store, target, result, support=support)
+            # A recreated character (opted-in reset) starts a new session, as a switch would, so cards and Pace start over.
+            reset = None if switch else (result.get('level_policy') or {}).get('character_reset')
+            rotated = bool(reset)
+            if rotated:
+                count = self.db.execute('SELECT COUNT(*) FROM diagnostic_attempts WHERE run_id=?', (run_id,)).fetchone()[0]
+                if record['index'] != count + 1: raise ValueError('Character reset attempt order changed')
+                when = datetime.fromisoformat(record['received_at'])
+                summary = dict(type='summary', trusted=False, attempts=count, interrupted=False,
+                               completion_reason='character_reset', next_run_id=following)
+                self.diagnostics._append(run_id, summary)
+                self.store._end(self.store._open_session(streamer['id']), utc(when), 'character_reset')
+                target_session = self.store.start_session(login, at=when, expected_character_id=target)
+                configuration = dict(configuration, start_reason='character_reset', previous_run_id=run_id, automatic_decision_id=event)
+                target_run = self.diagnostics._begin(following, login, configuration)['run_id']
+                result['index'] = 1
             self.diagnostics._append(target_run, result)
             result = json.loads(self.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE run_id=? AND attempt_index=?',
                                                (target_run, result['index'])).fetchone()[0])
@@ -521,11 +536,11 @@ class AutonomousCharacters:
                 except Exception as error:  # The job is a bonus: it must never stop this capture from being saved.
                     print(f'job not recorded for character {target}: {type(error).__name__}: {error}', file=sys.stderr, flush=True)
             receipt = dict(run_id=target_run, character_id=target, session_id=target_session,
-                           name=target_label if switch else selected, switched=switch,
-                           summary=summary, configuration=configuration if switch else None)
-            if switch:
-                receipt.update(decision=result.get('automatic_selection') or original(result)['automatic_selection'],
-                               selected_at=record['received_at'])
+                           name=target_label if switch else selected, switched=switch or rotated,
+                           summary=summary, configuration=configuration if switch or rotated else None)
+            if switch or rotated:  # Saved so a replayed frame returns this receipt instead of deciding again.
+                receipt.update(decision=(result.get('automatic_selection') or original(result)['automatic_selection']) if switch
+                               else dict(character_reset=reset), selected_at=record['received_at'])
                 self.db.execute('INSERT INTO automatic_character_events VALUES(?,?,?,?,?,?,?)',
                     (event, digest, streamer['id'], target, target_run, encoded(dict(type='receipt',trusted=False,**receipt)), utc()))
             if adopted:

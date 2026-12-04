@@ -2595,7 +2595,7 @@ test('a small view of the other chart sits at the end of the pill row, swaps the
   p.run('data=fixture;chartMode="exp";drawHistory()');
   const parts=()=>p.run('pipParts'),controls=p.elements['history-controls'];
   assert.equal(parts().box.parentElement,controls);assert.equal(parts().box.className,'pip');
-  assert.equal(parts().label.textContent,'Pace · last 2h');assert.equal(parts().value.textContent,'900K / h');
+  assert.equal(parts().label.textContent,'Pace · last 1h');assert.equal(parts().value.textContent,'900K / h');  // An hour of readings.
   parts().swap.listeners.click();  // Bars beside Pace, and back.
   assert.equal(p.run('chartMode'),'pace');assert.equal(parts().label.textContent,'EXP · 5 min bars');assert.equal(parts().box.className,'pip pip-bars');
   parts().swap.listeners.click();assert.equal(p.run('chartMode'),'exp');
@@ -2632,7 +2632,7 @@ test('a recreated character shows ↻ and its count by the name, and History mar
   const p=page('player');
   p.render(player({character:{label:'CharA',resets:{count:2,last:{from_level:61,to_level:1,received_at:'2026-01-03T12:00:00Z'}}}}));
   const mark=p.elements['player-resets'];
-  assert.equal(mark.hidden,false);assert.equal(mark.textContent,'↻2');assert.match(mark.title,/Recreated from scratch 2 times · last on .*Jan 3.*, from Lv\. 61/);
+  assert.equal(mark.hidden,false);assert.equal(mark.children.at(-1).textContent,'2');assert.match(mark.title,/Recreated from scratch 2 times · last on .*Jan 3.*, from Lv\. 61/);
   p.render(player({character:{label:'CharA'}}));assert.equal(p.elements['player-resets'].hidden,true);
   p.context.dailyFixture={...dailyFixture(),points:[
     {utc_date:'2026-01-01',observed_at:'2026-01-01T23:00:00Z',level:61,current_exp:'100',percentage_bp:1000,job:'Cleric'},
@@ -2644,4 +2644,15 @@ test('a recreated character shows ↻ and its count by the name, and History mar
   assert.equal(shapes.filter(n=>n.attributes.class==='reset-mark').length,1);
   const tips=shapes.filter(n=>n.attributes.class==='point-hit').map(n=>n.dataset.tipText);
   assert.match(tips[0],/Cleric · Lv\. 61/);assert.match(tips[1],/Beginner · Lv\. 8 .*Recreated from scratch/s);assert.doesNotMatch(tips[2],/Recreated/);
+});
+
+test("a new stream's small Pace view spans its few minutes, growing to 2h",()=>{
+  const t0=Date.parse('2026-01-01T00:00:00Z'),iso=s=>new Date(t0+s*1000).toISOString();
+  const label=minutes=>{
+    const history=Array.from({length:minutes*3},(_,i)=>({connect_previous:i>0,timestamp:iso(i*20+20),gain:i?{start:iso(i*20),end:iso(i*20+20),value:{approximate:5000}}:null}));
+    const p=page('player');p.context.fixture={history,player:player({latest_attempt_at:iso(minutes*60)})};
+    p.run('data=fixture;chartMode="exp";drawHistory()');return p.run('pipParts').label.textContent;
+  };
+  assert.equal(label(4),'Pace · last 4 min');assert.equal(label(8),'Pace · last 10 min');assert.equal(label(32),'Pace · last 35 min');
+  assert.equal(label(62),'Pace · last 1h 5m');assert.equal(label(125),'Pace · last 2h');
 });

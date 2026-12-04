@@ -482,7 +482,7 @@ class Diagnostics:
                 value['source_identity']=config.get('source_identity') if re.fullmatch(r'[0-9a-f]{64}',str(config.get('source_identity'))) else None
                 value['coordinator_instance']=config.get('coordinator_instance') if re.fullmatch(r'[0-9a-f]{32}',str(config.get('coordinator_instance'))) else None
                 value.update(assigned_channel=state['channel'], character_id=selected['id'], session_id=session['id'],
-                             run_start_reason=config.get('start_reason') if config.get('start_reason') in ('process_start','scheduled_rotation','automatic_character_switch') else None,
+                             run_start_reason=config.get('start_reason') if config.get('start_reason') in ('process_start','scheduled_rotation','automatic_character_switch','character_reset') else None,
                              run_interrupted=interrupted)
                 value['hud_count'] = hud_count
                 value['capture_acquired'] = False if value['status'] == 'capture_failed' else (

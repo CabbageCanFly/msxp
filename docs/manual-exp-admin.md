@@ -36,8 +36,12 @@ the new level, the job is cleared (capture reads it again), a `character_resets`
 new level, and manual baselines from before the reset stop lifting the floor. The first two votes are
 held like any unconfirmed level, so a reset shows about 40 s late and those frames stay out of the
 history. Unreadable frames, other names and non-voting low frames only pause a chain; a frame at the
-old level or above ends it, and votes 5 minutes apart start over. History and daily totals stay: no
-interval spans the drop (tested), the profile shows ↻ and the count by the name, and the History tab
+old level or above ends it, and votes 5 minutes apart start over. The reset ends the session and starts a
+new one for the same character, through the path a character switch takes (the capture rotates its run and
+forgets its remembered numbers and job). The cards, bars and Pace then count only from the first vote
+(`rolling_history.reset_cut`, applied after replay so caches never hold it), so a Lv. 3 run is not measured
+with the Lv. 60 run's EXP; daily History keeps every day. The profile shows a restart icon and the count
+by the name, and the History tab
 breaks its line at the drop with a dashed ↻ rule; each day's tooltip shows the job saved by then. A
 misread could still reset an opted-in character (three agreeing frames at half its level); the operator
 accepts that. **Stop resets** returns it to normal; past resets stay recorded. A reset can only be seen

@@ -63,6 +63,14 @@ changes (the overlay renders every second), and its latest-point dot pulses twic
 Pace in the General card's 20 px strip was tried and dropped: a 220-290K pace from 0 moved about 5 px and read
 as flat. A 3 hour range would need the server to send 3 hours of readings; its cost is not measured.
 
+**The small view** at the end of the pill row (2026-12-03) shows the other chart: Pace beside the bars, the last
+hour's 5 min bars beside Pace. A click on it swaps the two; its fold button turns it into a chip (remembered per
+browser), and on phones it is always a chip on the note line. Its Pace line spans the readings it has: whole minutes up
+to 5, then 5 minute steps (`Pace · last 35 min`, `1h 5m`), at most 2 h (1 h with a 30 or 60 min average), so a new
+stream's line fills the box instead of hugging the right edge of 2 hours. Fixed 5/10/15/30/60/120 spans were tried
+first: a 32 minute stream drew in the right half of a 1 h box.
+After an opted-in character reset (see manual-exp-admin.md) the cards, bars and both Pace views count only from it.
+
 ## What contributes
 
 `GET /api/players/CHANNEL/history` returns 48 compact buckets and a total for the
