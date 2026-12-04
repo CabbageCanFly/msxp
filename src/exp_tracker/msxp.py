@@ -70,7 +70,8 @@ msxp: MapleStory Classic EXP tracker
                  msxp streamer disable LOGIN  pause tracking, preserve history
                  msxp streamer hide LOGIN     hide publicly, keep tracking setting
                  msxp streamer 1440p LOGIN    capture 1440p when offered (--off to stop)
-                 msxp streamer merge OLD --into NEW  preview a Twitch username change (see --help)
+                 msxp streamer rename OLD --into NEW  preview a Twitch username change (see --help)
+                 msxp streamer merge OLD --into NEW   combine two tracked profiles (see --help)
                  msxp tracker     capture the streams + your local website (normal decoding for faster first pictures)
   More           msxp api         website only, for an existing database
                  msxp dashboard   operator view: every capture's details per streamer (read-only)
@@ -360,6 +361,22 @@ def streamer(args, s):
     db = path(args.db or s['MSXP_DATABASE']).resolve()
     if not db.is_file():
         print(f'No tracker database at {db}. Check msxp where or supply --db PATH.');return 1
+    if args.action=='rename':
+        from .storage import streamer_merge
+        import json
+        try:
+            if not args.into:raise ValueError('rename requires --into NEW_USERNAME')
+            if args.reason or args.map_character:raise ValueError('rename takes only --into, --preview/--apply and --backup')
+            old,new=args.login.lower(),args.into.lower()
+            if args.apply:
+                if not args.backup:raise ValueError('--apply requires --backup NEW_FILE')
+                result=streamer_merge.rename(db,old,new,path(args.backup))
+            else:
+                if args.backup:raise ValueError('--backup is used only with --apply')
+                with Store(db,read_only=True) as store,store._transaction():result=streamer_merge.rename_preview(store,old,new)
+            print(json.dumps(result,indent=2));return 0
+        except (ValueError,OSError,sqlite3.Error) as error:
+            print(f'Rename not completed: {error}');return 1
     if args.action=='merge':
         from .storage import streamer_merge
         import json
@@ -383,7 +400,7 @@ def streamer(args, s):
         except (ValueError,OSError,sqlite3.Error) as error:
             print(f'Merge not completed: {error}');return 1
     if args.into or args.map_character or args.apply or args.backup or args.preview:
-        print('Merge options require streamer merge.');return 1
+        print('Merge options require streamer rename or merge.');return 1
     if args.off and args.action != '1440p':
         print('--off requires streamer 1440p.');return 1
     raw = dict(action='roster_add' if args.action == 'add' else 'roster_update', channel=args.login,
@@ -540,16 +557,16 @@ def main(argv=None):
             sub.add_argument('minutes', nargs='?', help='streamer action: minutes, or default to remove its override')
         if name == 'sql':sub.add_argument('query', nargs='?', help='optional SQL to execute instead of opening the shell')
         if name == 'streamer':
-            sub.add_argument('action', choices=['add', 'disable', 'hide', '1440p', 'merge'], help='add enables tracking; 1440p opts into 1440p capture; merge previews a username change')
+            sub.add_argument('action', choices=['add', 'disable', 'hide', '1440p', 'rename', 'merge'], help='add enables tracking; 1440p opts into 1440p capture; rename previews a username change; merge combines two tracked profiles')
             sub.add_argument('--off', action='store_true', help='1440p: go back to the normal rendition')
             sub.add_argument('login', help='Twitch login, not a URL or character name')
             sub.add_argument('--reason', help='single-line audit reason (default: msxp streamer ACTION)')
-            sub.add_argument('--into', help='merge: current Twitch username, already tracked')
+            sub.add_argument('--into', help='rename: the new Twitch username; merge: current username, already tracked')
             sub.add_argument('--map-character', action='append', default=[], metavar='OLD_ID:NEW_ID', help='merge: explicitly verified duplicate character (repeatable)')
             merge_mode=sub.add_mutually_exclusive_group()
-            merge_mode.add_argument('--preview', action='store_true', help='merge: read-only review (default)')
-            merge_mode.add_argument('--apply', action='store_true', help='merge: back up, drain only these lanes, merge and resume the destination')
-            sub.add_argument('--backup', help='merge --apply: new backup SQLite file; never overwritten')
+            merge_mode.add_argument('--preview', action='store_true', help='rename/merge: read-only review (default)')
+            merge_mode.add_argument('--apply', action='store_true', help='rename/merge: back up, drain only these lanes, apply and resume')
+            sub.add_argument('--backup', help='rename/merge --apply: new backup SQLite file; never overwritten')
         if name == 'server':
             sub.add_argument('--no-browser', action='store_true')
             sub.add_argument('remote', nargs=argparse.REMAINDER, help='the msxp command to run there (default: doctor)')

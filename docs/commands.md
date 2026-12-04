@@ -74,9 +74,9 @@ For streamers who showcase viewers, the admin page's Configure can turn off **Al
 discovery of new characters** while keeping automatic switching between saved characters
 ([details](database-streamer-roster.md)).
 
-For a Twitch username change, `msxp streamer merge Streamer_A --into Streamer_B` previews a merge
-into the already-tracked current profile. Applying it requires a new backup file and explicitly
-verified mappings for duplicate characters; see [username changes](streamer-username-changes.md).
+For a Twitch username change, `msxp streamer rename Streamer_A --into Streamer_B` previews renaming
+the profile in place; `--apply --backup NEW_FILE` applies it. If the new username was already tracked
+separately, `msxp streamer merge` combines the two profiles instead; see [username changes](streamer-username-changes.md).
 
 ## Search and browse logs
 

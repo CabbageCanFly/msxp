@@ -92,7 +92,8 @@ MapleStory. Capture options and details: [commands reference](docs/commands.md).
 | `msxp streamer disable LOGIN` | Disable tracking without deleting history or changing visibility |
 | `msxp streamer hide LOGIN` | Hide a streamer from public views without changing tracking |
 | `msxp streamer 1440p LOGIN` | Capture 1440p when the channel offers it, read at 1080p (`--off` to stop; needs the playback token) |
-| `msxp streamer merge OLD --into NEW` | Preview a username change; [merge guide](docs/streamer-username-changes.md) |
+| `msxp streamer rename OLD --into NEW` | Preview a username change; [guide](docs/streamer-username-changes.md) |
+| `msxp streamer merge OLD --into NEW` | Combine two tracked profiles; [merge guide](docs/streamer-username-changes.md) |
 | `msxp tracker` | Captures the streams and serves the leaderboard |
 | `msxp api` | Only the website, from an existing database, without capturing |
 | `msxp dashboard` | Operator view: every capture's details per streamer, read-only (`msxp tracker` includes it at `/dev/streams`) |

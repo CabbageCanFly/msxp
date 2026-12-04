@@ -1,4 +1,4 @@
-"""Read-only username metadata; tables are installed only by an explicit merge."""
+"""Read-only username metadata; tables are installed only by an explicit merge or rename."""
 import json
 from urllib.parse import parse_qs, urlencode
 
@@ -12,6 +12,9 @@ DDL = (
     '''CREATE TABLE IF NOT EXISTS streamer_merges (
         id INTEGER PRIMARY KEY, source_streamer_id INTEGER NOT NULL REFERENCES streamers(id),
         streamer_id INTEGER NOT NULL REFERENCES streamers(id), receipt_json TEXT NOT NULL, recorded_at TEXT NOT NULL)''',
+    # A rename keeps one streamer row; its former login has no row of its own.
+    '''CREATE TABLE IF NOT EXISTS streamer_renames (
+        login TEXT PRIMARY KEY, streamer_id INTEGER NOT NULL REFERENCES streamers(id), recorded_at TEXT NOT NULL)''',
     '''CREATE TRIGGER IF NOT EXISTS retired_streamer_capture BEFORE UPDATE ON streamer_capture
         WHEN (NEW.tracking_enabled=1 OR NEW.public_visible=1)
             AND EXISTS(SELECT 1 FROM streamer_aliases WHERE source_streamer_id=NEW.streamer_id)
@@ -21,11 +24,17 @@ DDL = (
 )
 
 
+QUERIES = dict(
+    streamer_aliases='''SELECT a.login,s.login,a.character_map_json,a.recorded_at FROM streamer_aliases a JOIN streamers s ON s.id=a.streamer_id''',
+    streamer_renames='''SELECT r.login,s.login,'{}',r.recorded_at FROM streamer_renames r JOIN streamers s ON s.id=r.streamer_id''')
+
+
 def load(store):
-    if not store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='streamer_aliases'").fetchone():return {}
-    return {r['login']:dict(channel=r['channel'],characters=json.loads(r['character_map_json']))
-        for r in store.db.execute('''SELECT a.login,s.login AS channel,a.character_map_json FROM streamer_aliases a
-            JOIN streamers s ON s.id=a.streamer_id ORDER BY a.recorded_at DESC,a.login''')}
+    queries=[q for table,q in QUERIES.items()
+        if store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone()]
+    if not queries:return {}
+    return {r[0]:dict(channel=r[1],characters=json.loads(r[2]))
+        for r in store.db.execute(' UNION ALL '.join(queries)+' ORDER BY 4 DESC,1')}
 
 
 def previous(aliases):

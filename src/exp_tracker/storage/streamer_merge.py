@@ -1,4 +1,4 @@
-"""Explicit username merge: preserve archived evidence; never combine live OCR state machines."""
+"""Explicit username merge or rename: preserve archived evidence; never combine live OCR state machines."""
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
@@ -105,6 +105,7 @@ def commit(store, plan):
                 WHERE excluded.observed_at>daily_character_exp.observed_at''',(duplicate['target'],duplicate['id']))
         mapping.update({cid:cid for cid in moved})
         # Flatten older aliases when an account changes username again, including its old character links.
+        store.db.execute('UPDATE streamer_renames SET streamer_id=? WHERE streamer_id=?',(new,old))
         for row in store.db.execute('SELECT * FROM streamer_aliases WHERE streamer_id=?',(old,)).fetchall():
             composed={k:mapping.get(v,v) for k,v in json.loads(row['character_map_json']).items()}
             store.db.execute('UPDATE streamer_aliases SET streamer_id=?,character_map_json=? WHERE source_streamer_id=?',
@@ -122,10 +123,20 @@ def commit(store, plan):
     return dict(saved=True,**plan)
 
 
-def _tracking(store,login,enabled):
+def _tracking(store,login,enabled,reason='Twitch username merge lane drain'):
     if streamer_roster.entry(store,login)['tracking_enabled']==enabled:return
-    plan=streamer_roster.preview(store,dict(action='roster_update',channel=login,tracking_enabled=enabled,reason='Twitch username merge lane drain'))
+    plan=streamer_roster.preview(store,dict(action='roster_update',channel=login,tracking_enabled=enabled,reason=reason))
     streamer_roster.commit(store,plan)
+
+
+def _backup(database,backup):
+    if backup==database:raise ValueError('backup must be a new, separate file')
+    backup.parent.mkdir(parents=True,exist_ok=True)
+    with backup.open('xb'):pass
+    os.chmod(backup,0o600)
+    with sqlite3.connect(database) as original,sqlite3.connect(backup) as copy:
+        original.backup(copy)
+        if copy.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise ValueError('backup validation failed')
 
 
 def apply(database,source,destination,mapping,backup,*,timeout=180):
@@ -135,13 +146,7 @@ def apply(database,source,destination,mapping,backup,*,timeout=180):
         initial=preview(store,source,destination,mapping)
         if initial.get('duplicate'):return initial
         restore={n:streamer_roster.entry(store,n)['tracking_enabled'] for n in (source,destination)}
-    if backup==database:raise ValueError('backup must be a new, separate file')
-    backup.parent.mkdir(parents=True,exist_ok=True)
-    with backup.open('xb'):pass
-    os.chmod(backup,0o600)
-    with sqlite3.connect(database) as original,sqlite3.connect(backup) as copy:
-        original.backup(copy)
-        if copy.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise ValueError('backup validation failed')
+    _backup(database,backup)
     saved=False
     try:
         with Store(database,allow_migration=False) as store:
@@ -161,3 +166,58 @@ def apply(database,source,destination,mapping,backup,*,timeout=180):
             for login,enabled in restore.items():
                 if saved and login==source:continue
                 _tracking(store,login,enabled)
+
+
+def rename_preview(store, old, new):
+    """Same streamer row and IDs under a new login; the old login becomes a redirecting alias."""
+    if not streamer_roster.ready(store):raise ValueError('database-managed streamers required')
+    if any(not re.fullmatch('[a-z0-9_]{1,25}',n) for n in (old,new)) or old==new:
+        raise ValueError('two distinct Twitch usernames required')
+    aliases=streamer_aliases.load(store)
+    if old in aliases:raise ValueError(f'{old} is a former username of {aliases[old]["channel"]}; rename its current profile')
+    if store.db.execute('SELECT 1 FROM streamers WHERE login=?',(new,)).fetchone():
+        raise ValueError(f'{new} already has a profile; use streamer merge to combine them')
+    if new in aliases and aliases[new]['channel']!=old:
+        raise ValueError(f'{new} is a former username of {aliases[new]["channel"]}; review that alias before reusing it')
+    row=store._channel(old)
+    if not streamer_roster.entry(store,old):raise ValueError('streamer is not managed')
+    return dict(old=old,new=new,streamer_id=row['id'],characters=[r[0] for r in store.db.execute(
+        'SELECT label FROM characters WHERE streamer_id=? AND label!=? ORDER BY id',(row['id'],PLACEHOLDER_CHARACTER))])
+
+
+def rename_commit(store, plan):
+    """Only a drained lane; one transaction with an append-only receipt."""
+    with store._transaction():
+        if rename_preview(store,plan['old'],plan['new'])['streamer_id']!=plan['streamer_id']:
+            raise ValueError('rename preview changed; review again')
+        if not _paused(store,plan['old']):raise ValueError('the streamer lane must be paused and confirmed drained by the running tracker')
+        for statement in streamer_aliases.DDL:store.db.execute(statement)
+        sid=plan['streamer_id']
+        store.db.execute('DELETE FROM streamer_renames WHERE login=?',(plan['new'],))  # Renamed back to an earlier login.
+        store.db.execute('UPDATE streamers SET login=? WHERE id=?',(plan['new'],sid))
+        store.db.execute('INSERT INTO streamer_renames VALUES(?,?,?)',(plan['old'],sid,utc()))
+        store.db.execute('INSERT INTO streamer_merges(source_streamer_id,streamer_id,receipt_json,recorded_at) VALUES(?,?,?,?)',
+            (sid,sid,json.dumps(dict(action='rename',**plan)),utc()))
+    return dict(saved=True,**plan)
+
+
+def rename(database,old,new,backup,*,timeout=180):
+    """Backup, drain this lane, rename, then restore its tracking setting under the new login."""
+    database=Path(database).resolve();backup=Path(backup).resolve()
+    with Store(database,read_only=True) as store,store._transaction():
+        plan=rename_preview(store,old,new)
+        enabled=streamer_roster.entry(store,old)['tracking_enabled']
+    _backup(database,backup)
+    saved=False;reason='Twitch username rename lane drain'
+    try:
+        with Store(database,allow_migration=False) as store:
+            since=datetime.now(timezone.utc)
+            _tracking(store,old,False,reason)
+            deadline=time.monotonic()+timeout
+            while not _paused(store,old,after=since):
+                if time.monotonic()>=deadline:raise ValueError('tracker did not confirm lane drain; rename not applied')
+                time.sleep(.25)
+            result=rename_commit(store,plan);saved=True
+            return dict(result,backup=str(backup))
+    finally:
+        with Store(database,allow_migration=False) as store:_tracking(store,new if saved else old,enabled,reason)
