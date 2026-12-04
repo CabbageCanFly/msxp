@@ -24,6 +24,9 @@ NEURAL_PERCENTAGE_SAMPLES = 5
 NEURAL_PERCENTAGE_SECONDS = 300
 NEURAL_PERCENTAGE_MIN_SECONDS = 30
 NEURAL_PERCENTAGE_SCORE = .99
+# Opt-in resets (store.resets_allowed): RESET_SAMPLES frames at least RESET_MIN_SECONDS apart in total, with levels that
+# never fall, each at most half the old level (a restart is never first seen just below it; a one-digit misread is).
+RESET_SAMPLES, RESET_MIN_SECONDS, RESET_GAP_SECONDS = 3, 40, 300
 JOB_GAP_SECONDS = 300  # Job reads are a minute or more apart, so two agreeing ones may span several captures.
 
 
@@ -165,6 +168,30 @@ def reads_above(record, floor):
     return [v for v in reads if v is not None and floor < v <= 200]
 
 
+def reset_vote(record, normalized, claims, label, floor):
+    """This frame's vote for a recreated character, or None: the right name, every level reader on one level at most
+    half the old one, and (when read) an EXP pair that fits that level."""
+    name = name_evidence(record)
+    if (not claims or len(set(claims)) != 1 or claims[0] * 2 > floor or not name or not same_character_name(name['name'], label)
+            or not normalized['received_at'] or not normalized['frame_sha256'] or record.get('automatic_identity_risk')):
+        return None
+    strict = full_reading(normalized) if normalized.get('candidate') else None
+    if strict and consistency(strict, claims[0])['status'] == 'invalid':
+        return None
+    return dict(level=claims[0], name=name['name'], received_at=normalized['received_at'], frame_sha256=normalized['frame_sha256'])
+
+
+def reset_chain(chain, vote):
+    """Adds vote to chain's votes; a falling level, a repeated frame or 5 quiet minutes start over. Returns the votes."""
+    votes = chain['votes'] if chain and chain.get('basis') == 'character_reset' else []
+    if votes:
+        last = votes[-1]
+        gap = (datetime.fromisoformat(vote['received_at']) - datetime.fromisoformat(last['received_at'])).total_seconds()
+        if vote['level'] < last['level'] or vote['frame_sha256'] == last['frame_sha256'] or not 0 < gap <= RESET_GAP_SECONDS:
+            votes = []
+    return votes + [vote]
+
+
 def guard_level(store, character, record, *, support=None):
     """Persistent monotone floor with bounded independent level confirmation."""
     if 'level_hold' in record and record.get('current') is False:
@@ -199,7 +226,7 @@ def guard_level(store, character, record, *, support=None):
             and record.get('candidate') is None and record.get('neural') is None
             and record.get('visual_level') is None and (record.get('neural_level') or {}).get('level') is None
             and not record.get('automatic_identity_risk'))
-        if not unreadable:
+        if not unreadable and (pending or {}).get('basis') != 'character_reset':  # Unreadable frames pause a reset.
             store.db.execute('UPDATE character_level_guard SET pending_json=NULL WHERE character_id=? AND pending_json IS NOT NULL', (character,))
         return record
     # A saved policy receipt can predate today's floor; only exact stored retries bypass validation.
@@ -207,7 +234,9 @@ def guard_level(store, character, record, *, support=None):
     proof = json.loads(row['proof_json']) if row and row['proof_json'] else None
     login = owner['login']
     # Explicit operator baselines are validated assertions; OCR-only legacy maxima are not imported.
-    manual = [e for e in active(store.manual_history(login, character_id=character)) if e.get('level')]
+    resets = store.character_resets(character)
+    manual = [e for e in active(store.manual_history(login, character_id=character)) if e.get('level')
+              and (not resets or e['effective_at'] >= resets[-1]['received_at'])]
     if manual:
         highest = max(manual, key=lambda e: e['level'])
         if floor is None or highest['level'] > floor:
@@ -272,7 +301,24 @@ def guard_level(store, character, record, *, support=None):
     reason = None
     claims = [v for v in (normalized['visual_level'], (normalized.get('neural_level') or {}).get('level'),
                          (qualified or {}).get('level')) if v is not None]
-    if floor and any(v < floor for v in claims):
+    reset = None
+    if floor and any(v < floor for v in claims) and store.resets_allowed(character):
+        vote = reset_vote(record, normalized, claims, owner['label'], floor)
+        if vote is None:  # Not a clean vote: held, and any chain waits for the next one.
+            reason = 'level_regression'
+        else:
+            votes = reset_chain(pending, vote)
+            span = (datetime.fromisoformat(vote['received_at']) - datetime.fromisoformat(votes[0]['received_at'])).total_seconds()
+            if len(votes) >= RESET_SAMPLES and span >= RESET_MIN_SECONDS:
+                # The trigger blocks lowering a floor in place; the row is replaced, as floor repair does.
+                reset = dict(from_level=floor, to_level=vote['level'], received_at=votes[0]['received_at'], votes=votes)
+                store.db.execute('DELETE FROM character_level_guard WHERE character_id=?', (character,))
+                store.record_reset(character, floor, vote['level'], reset)
+                store.set_character_job(character, None, source='ocr', evidence=[dict(reset=reset['received_at'])])
+                floor, proof, pending = vote['level'], dict(vote, basis='character_reset', votes=votes), None
+            else:
+                reason, pending = 'reset_confirmation_pending', dict(vote, basis='character_reset', votes=votes)
+    elif floor and any(v < floor for v in claims):
         reason, pending = 'level_regression', None
     elif qualified and (floor is None or qualified['level'] > floor):
         # A confident agreement frame rides along with a same-level vote chain instead of erasing it.
@@ -319,7 +365,7 @@ def guard_level(store, character, record, *, support=None):
     elif floor and (any(v > floor for v in claims) or
                     consistency(full_reading(normalized), floor)['status'] == 'invalid'):
         reason, pending = 'unresolved_level_change', None
-    elif pending:
+    elif pending and not (pending.get('basis') == 'character_reset' and not claims):  # No level read pauses a reset.
         pending = None
     store.db.execute('''INSERT INTO character_level_guard VALUES(?,?,?,?,?)
         ON CONFLICT(character_id) DO UPDATE SET level=excluded.level,proof_json=excluded.proof_json,
@@ -328,6 +374,7 @@ def guard_level(store, character, record, *, support=None):
     result = deepcopy(record)
     result['level_policy'] = dict(validated_level=floor, input_sha256=fingerprint(record),
                                   reason=reason or 'within_validated_level', proof=proof)
+    if reset:result['level_policy']['character_reset'] = {k: reset[k] for k in ('from_level', 'to_level', 'received_at')}
     return level_held(result, reason, floor) if reason else result
 
 

@@ -406,6 +406,8 @@ class Diagnostics:
         run = self.db.execute('SELECT rowid,* FROM diagnostic_runs WHERE session_id=?'+(' AND run_id=?' if run_id else '')+
             ' ORDER BY rowid DESC LIMIT 1', (session['id'],run_id) if run_id else (session['id'],)).fetchone() if session else None
         if selected and (job:=self.store.character_job(selected['id'])):selected=dict(selected,job=job['job'])
+        if selected and (resets:=self.store.character_resets(selected['id'])):  # Only recreated characters carry it.
+            selected=dict(selected,resets=dict(count=len(resets),last=resets[-1]))
         result = dict(trusted=False, storage='sqlite_diagnostics', served_at=utc(now), log_status='ready',
             channel=state['channel'], selected_character=selected, session=session,
             source_status='waiting' if session else 'unconfigured', run_status='waiting', run_id=None,
@@ -423,7 +425,9 @@ class Diagnostics:
                 proof=json.loads(floor['proof_json'])
             if proof and not historical:
                 result['retention_display']=deepcopy(result['retention_display'])
-                if ((result['retention_display'].get('display_level') or {}).get('value') or 0)<floor['level']:
+                shown=result['retention_display'].get('display_level') or {}
+                if ((shown.get('value') or 0)<floor['level'] or proof.get('basis')=='character_reset'
+                        and (shown.get('timestamp') or '')<proof['received_at']):
                     # Same shape as every display level: the public page reads its evidence.
                     result['retention_display']['display_level']=dict(value=floor['level'],timestamp=proof['received_at'],
                         event_id=f"level-floor:{selected['id']}",status='validated_level_floor',trusted=False,

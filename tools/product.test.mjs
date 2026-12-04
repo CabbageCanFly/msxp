@@ -2627,3 +2627,21 @@ test('Pace average and range reach the profile chart and the overlay URL; Bars t
   o.run('drawOverlayPace(el("overlay-chart"))');  // The same data as before the bars: it must still redraw.
   assert.ok(o.elements['overlay-chart'].children.some(n=>n.attributes?.class==='pace-line'));
 });
+
+test('a recreated character shows ↻ and its count by the name, and History marks the drop instead of joining it',()=>{
+  const p=page('player');
+  p.render(player({character:{label:'CharA',resets:{count:2,last:{from_level:61,to_level:1,received_at:'2026-01-03T12:00:00Z'}}}}));
+  const mark=p.elements['player-resets'];
+  assert.equal(mark.hidden,false);assert.equal(mark.textContent,'↻2');assert.match(mark.title,/Recreated from scratch 2 times · last on .*Jan 3.*, from Lv\. 61/);
+  p.render(player({character:{label:'CharA'}}));assert.equal(p.elements['player-resets'].hidden,true);
+  p.context.dailyFixture={...dailyFixture(),points:[
+    {utc_date:'2026-01-01',observed_at:'2026-01-01T23:00:00Z',level:61,current_exp:'100',percentage_bp:1000,job:'Cleric'},
+    {utc_date:'2026-01-02',observed_at:'2026-01-02T22:00:00Z',level:8,current_exp:'10',percentage_bp:500,job:'Beginner'},
+    {utc_date:'2026-01-03',observed_at:'2026-01-03T22:00:00Z',level:12,current_exp:'10',percentage_bp:500,job:'Rogue'}]};
+  p.run("el('history-chart');dailyData=dailyFixture;chartMode='daily';dailyDrawKey='';drawHistory()");
+  const shapes=p.elements['history-chart'].children;
+  assert.equal(shapes.filter(n=>n.attributes.class==='trend').length,1);  // 8 to 12 only: never 61 down to 8.
+  assert.equal(shapes.filter(n=>n.attributes.class==='reset-mark').length,1);
+  const tips=shapes.filter(n=>n.attributes.class==='point-hit').map(n=>n.dataset.tipText);
+  assert.match(tips[0],/Cleric · Lv\. 61/);assert.match(tips[1],/Beginner · Lv\. 8 .*Recreated from scratch/s);assert.doesNotMatch(tips[2],/Recreated/);
+});

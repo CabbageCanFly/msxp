@@ -670,6 +670,13 @@ function renderPlayer() {
   if(view==='overlay') { el('overlay-job').textContent=p.character?.job ?? '';el('streamer').textContent=p.channel;el('character').textContent=p.character?.label ?? p.channel;el('character').title=el('character').textContent;el('streamer').title=sourceText(p);el('card').dataset.stale=String((s.stale||failed) && faded(s.age));el('card').dataset.recovered=String(['grammar_recovered','conditional_symbol'].includes(r?.evidence)); }
   else {
     el('player-name').textContent=p.character?.label ?? p.channel;el('player-source').textContent=p.channel;
+    // A character recreated from scratch under the same name (opted-in resets): ↻ and how often, quietly beside the name.
+    const resets=p.character?.resets,mark=el('player-resets');
+    if(mark) {
+      mark.hidden=!resets;mark.textContent=resets?`↻${resets.count}`:'';
+      const times=resets?.count===1?'once':`${resets?.count} times`;
+      if(resets){mark.title=`Recreated from scratch ${times} · last on ${dayLabel(new Date(resets.last.received_at))}, from Lv. ${resets.last.from_level}`;mark.setAttribute('aria-label',mark.title);}
+    }
     // Each job shows its skill icon from web/jobs (slug of the job name); the name stays readable for assistive tech and tooltips.
     const job=p.character?.job;el('player-job').hidden=!job;el('player-job').title=job ?? '';el('player-job-name').textContent=job ?? '';
     if(job)el('player-job-icon').src=jobSrc(job);
@@ -1069,7 +1076,12 @@ function drawDailyHistory() {
   shape('line',{x1:left,x2:left,y1:20,y2:190,class:'chart-axis'});
   points.forEach((r,i)=>{
     const previous=points[i-1];
-    if(previous)shape('line',{x1:x(previous.time),y1:y(previous.value),x2:x(r.time),y2:y(r.value),class:'trend'});
+    // Only a recreated character's level falls: no line across it, a faint dashed rule and ↻ between the two days instead.
+    if(previous && r.level<previous.level) {
+      const mid=(x(previous.time)+x(r.time))/2;
+      shape('line',{x1:mid,x2:mid,y1:20,y2:190,class:'reset-mark'});
+      shape('text',{x:mid,y:14,'text-anchor':'middle',class:'reset-label'}).textContent='↻';
+    } else if(previous)shape('line',{x1:x(previous.time),y1:y(previous.value),x2:x(r.time),y2:y(r.value),class:'trend'});
     shape('circle',{cx:x(r.time),cy:y(r.value),r:4,class:'sample'});
   });
   // A day that reached a new level: its dot in gold with the level above (a label too close to the last is left out).
@@ -1091,7 +1103,8 @@ function drawDailyHistory() {
   points.forEach((r,i)=>{
     const start=i?(x(points[i-1].time)+x(r.time))/2:left;
     const end=i+1<points.length?(x(r.time)+x(points[i+1].time))/2:right;
-    const text=`${localTime(r.observed_at)}\nLv. ${r.level} · ${(r.percentage_bp/100).toFixed(2)}%\n${expText(r.current_exp,true)} EXP`;
+    const restarted=i && r.level<points[i-1].level?'\nRecreated from scratch':'';
+    const text=`${localTime(r.observed_at)}\n${r.job?`${r.job} · `:''}Lv. ${r.level} · ${(r.percentage_bp/100).toFixed(2)}%\n${expText(r.current_exp,true)} EXP${restarted}`;
     inspect(shape('rect',{x:start,y:20,width:end-start,height:182,fill:'transparent',class:'point-hit'}),
       `daily:${dailyKey}:${r.utc_date}`,text);
     shape('line',{x1:x(r.time),x2:x(r.time),y1:20,y2:202,class:'point-guide','aria-hidden':'true'});

@@ -637,6 +637,11 @@ html, body.product { overflow-x:clip; }
 .player-board #player-job { display:inline-flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0;
   font-family:var(--font-display); font-size:17px; font-weight:600; color:var(--text-soft); text-shadow:0 1px 0 #4b3423; }
 .player-board #player-job[hidden] { display:none; }
+/* ↻ and a count beside a recreated character's name: quiet, a hover explains it. */
+.player-board #player-resets { flex:none; align-self:center; color:var(--text-muted); font-size:13px; font-weight:700; cursor:help; }
+.player-board #player-resets[hidden] { display:none; }
+.history-chart .reset-mark { stroke:var(--text-muted); stroke-width:1; stroke-dasharray:3 4; opacity:.8; }
+.history-chart .reset-label { fill:var(--text-muted); font-size:12px; font-weight:700; }
 .player-board #player-job-icon { flex:none; width:32px; height:32px; }  /* 64 px source: full detail on 2x screens. */
 .player-board #player-job-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media(max-width:650px) { .player-board #player-job-name { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); } }

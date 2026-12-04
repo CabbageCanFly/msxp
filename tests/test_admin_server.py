@@ -374,3 +374,17 @@ def test_operator_sets_and_clears_a_job_that_the_profile_shows(admin):
         assert json.loads(public_request((public, None), '/api/players/alpha')[2])['player']['character']['job'] == 'Cleric'
     commit(server, dict(data, job=''))
     assert store.character_job(selected) is None
+
+
+def test_operator_allows_and_stops_resets(admin):
+    server, store, d = admin
+    save(d, 'run', 1, 0, 3300)
+    selected = store.state('alpha')['selected_character_id']
+    data = dict(action='allow_resets', channel='alpha', character_id=str(selected))
+    assert preview(server, data)['event']['resets_allowed'] is True and not store.resets_allowed(selected)  # A preview never writes.
+    assert request(server, '/api/preview', 'POST', dict(data, job='Cleric'))[0] == 400
+    assert 'recreates' in commit(server, data)['notice'] and store.resets_allowed(selected)
+    inspected = request(server, f'/api/inspect?channel=alpha&character_id={selected}')[2]
+    assert inspected['resets_allowed'] is True and inspected['resets'] == []
+    commit(server, dict(data, action='disallow_resets'))
+    assert not store.resets_allowed(selected)

@@ -1298,3 +1298,70 @@ def test_run_writer_metadata_matches_committed_runs_without_per_attempt_reload(c
     assert len(seen)==128 and len(set(seen))>2
 
 
+
+
+def resets_run(auto, frames, *, allowed=True):
+    """frames: (level, bp) or (level, bp, name); 15 s apart after three Lv. 60 frames. Returns hold reasons."""
+    _,store,policy=auto
+    cid=store._channel('alpha')['selected_character_id']
+    if allowed:store.set_resets_allowed(cid,True)
+    store.set_character_job(cid,'Page',source='ocr')
+    rows=sequence(auto,['Alpha']*3,levels=[60,60,60],bps=[4000,4100,4200])
+    run=rows[-1]['run_id'];reasons=[]
+    for i,frame in enumerate(frames,4):
+        level,bp,name=(*frame,'Alpha')[:3]
+        value=record(i,name,level=level,bp=bp,at=AT+timedelta(seconds=i*15)) if level else dict(
+            record(i,level=60,at=AT+timedelta(seconds=i*15)),visual_level=None,candidate=None,status='malformed_or_unavailable',neural=dict(text='unreadable'))
+        r=policy.append(run,value,f'r{i}',config(f'r{i}'));run=r['run_id']
+        reasons.append((r['record'].get('level_hold') or {}).get('reason'))
+    return cid,reasons
+
+
+def test_opted_in_character_is_recreated_by_a_rising_run_of_low_levels(auto):
+    """Streamer_A deletes CharA and starts over: Lv. 1, 1, 2 over 30 s, then a 4th frame 45 s after the first."""
+    _,store,_=auto
+    cid,reasons=resets_run(auto,[(1,1000),(1,3000),(2,500),(2,2000),(3,100),(3,900),(3,1500),(3,2500)])
+    assert reasons[:3]==['reset_confirmation_pending']*3 and reasons[3] is None  # 3 votes, 45 s: the 4th confirms.
+    assert store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(cid,)).fetchone()[0]==3  # Then levels up as usual.
+    assert store.character_job(cid) is None
+    assert [(r['from_level'],r['to_level']) for r in store.character_resets(cid)]==[(60,2)]
+    d=Diagnostics(store);now=AT+timedelta(seconds=12*15)
+    card=d.directory({},now=now)['streams'][0]
+    assert card['character']['resets']['count']==1 and card['player']['display_level']['value']<=3
+    # The old run's EXP stays counted; nothing spans the drop and nothing is negative.
+    intervals=d.rolling_history('alpha',now=now)['chart_intervals']
+    assert {g['level'] for g in intervals}<={60,2,3} and all(g['value']['numerator']>=0 for g in intervals)
+    assert any(g['level']==60 for g in intervals) and any(g['level']<=3 for g in intervals)
+
+
+def test_reset_needs_the_flag_a_real_drop_and_levels_that_never_fall(auto):
+    _,store,_=auto
+    cid,reasons=resets_run(auto,[(1,1000),(1,3000),(2,500),(2,2000)],allowed=False)
+    assert set(reasons)=={'level_regression'} and not store.character_resets(cid)
+    assert store.character_job(cid)=={**store.character_job(cid),'job':'Page'}
+
+
+@pytest.mark.parametrize('frames',[
+    [(45,1000),(45,2000),(46,500),(46,900)],         # Under 60 but over half: a misread, held.
+    [(1,1000),(9,3000),(2,500),(2,2000)],            # A falling level restarts the chain, so 3 votes never span 40 s.
+    [(1,1000,None),(1,3000,None),(2,500,None),(2,2000,None)],  # No name read: no votes.
+])
+def test_misreads_never_reset(auto,frames):
+    _,store,_=auto
+    cid,_=resets_run(auto,frames)
+    assert not store.character_resets(cid)
+    assert store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(cid,)).fetchone()[0]==60
+
+
+def test_unreadable_frames_pause_a_reset_chain(auto):
+    _,store,_=auto
+    cid,reasons=resets_run(auto,[(1,1000),(None,0),(1,3000),(None,0),(2,500)])
+    assert [(r['from_level'],r['to_level']) for r in store.character_resets(cid)]==[(60,2)] and reasons[-1] is None
+
+
+def test_manual_baselines_before_a_reset_do_not_lift_the_new_run(auto):
+    _,store,_=auto
+    cid=store._channel('alpha')['selected_character_id']
+    store.correct_manual('alpha','baseline',cid,level=60,current_exp=10,effective_at=AT+timedelta(seconds=5))
+    cid,_=resets_run(auto,[(1,1000),(1,3000),(2,500),(2,2000)])
+    assert store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(cid,)).fetchone()[0]==2

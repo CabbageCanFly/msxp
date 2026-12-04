@@ -659,6 +659,8 @@ def test_job_reads_are_rare_and_only_move_up_a_tier():
     assert state.job == 'Cleric'  # A lower tier is a misread, never a demotion.
     assert read('Alpha') == dict(status='unrecognized', job=None, tier=None, text='Alpha', score=.99, box=job_region_box(layout))
     state.select('Other', NOW.isoformat()); assert state.job is None and state.job_due(None, 0)
+    state.job = state.job_seen = 'Cleric'
+    assert state.job_due(5, 30_000) and state.job is None  # Below Cleric's levels: recreated (opted-in reset), read again.
 
 
 def test_eligible_beginner_waits_for_a_full_frame_to_read_job():
