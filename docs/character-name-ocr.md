@@ -1073,9 +1073,11 @@ with the same worker as the name, on the same eligible frame, only when due
 | No further job in Classic (2nd job) | never |
 
 A future 3rd job gets a 3-hour first window (`JOB_WINDOW_SECONDS`). The level is the
-character's confirmed level, which the writer passes to the capture worker after each
-commit; a frame's own level reading is never used, so a Lv 91 read as "1" no longer
-resets the job. The job line sits at a fixed place above the name, so a cached HUD reads
+character's confirmed level, which the writer passes to the capture worker at start and
+after each commit; a frame's own level reading is never used, so a Lv 91 read as "1" no
+longer resets the job. The saved job is passed the same way, so a restart or switch reads
+the job line only when the character could have advanced (unless the confirmed level is
+below the saved job, as after an opted-in restart). The job line sits at a fixed place above the name, so a cached HUD reads
 it too: the writer counts the read when that frame's name reads the selected character
 (`name_evidence(cached=True)`), and no full-frame scan is requested (before, each due
 check on a cached HUD cost one, about 3 s). Name votes for another character still need

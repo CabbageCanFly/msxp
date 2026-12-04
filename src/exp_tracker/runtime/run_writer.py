@@ -12,6 +12,7 @@ import uuid
 from exp_tracker.runtime import capture
 from exp_tracker.runtime.capture_report import report_attempt
 from exp_tracker.identity.character_automation import AutonomousCharacters, original
+from exp_tracker.identity.jobs import min_level
 from exp_tracker.identity.automatic_adoption import APP
 from exp_tracker.history.diagnostics import Diagnostics, identity_held
 from exp_tracker.ocr.models import PLACEHOLDER_CHARACTER
@@ -122,9 +123,7 @@ class RunWriter:
                 # A vote rejected by the writer must leave job checks enabled.
                 saved_job = self.store.character_job(lane['character_id'])
                 lane['options']['identity'].job = saved_job['job'] if saved_job else None
-        if identity:=lane['options'].get('identity'):  # Job checks follow the confirmed level, not one frame's reading.
-            row=self.store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(lane['character_id'],)).fetchone()
-            identity.level=row[0] if row else None
+        self.sync_identity(lane)
         lane['commits']+=1
         self.report(lane,receipt['record'],True)
 
@@ -168,6 +167,17 @@ class RunWriter:
             old.close()
         self.active_runs.discard(previous);self.active_runs.add(following)
         print(f"{lane['channel']}: scheduled rotation after 60 committed attempts; session {lane['session_id']} retained",flush=True)
+
+    def sync_identity(self, lane):
+        """Job checks follow the saved level and job, not one frame's readings: a restart or switch reads
+        the job only when the character could have advanced."""
+        identity=lane['options'].get('identity')
+        if identity is None:return
+        row=self.store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(lane['character_id'],)).fetchone()
+        identity.level=row[0] if row else None
+        if identity.job is None and (saved:=self.store.character_job(lane['character_id'])):
+            if identity.level is None or min_level(saved['job'])<=identity.level:  # A restarted character starts over.
+                identity.job=identity.job_seen=saved['job']
 
     def saved_names(self, channel):
         # shortcut: admin renames/invalidations mid-run reach capture on the next switch or restart; automation still refuses ruled-out names.

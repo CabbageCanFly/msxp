@@ -426,6 +426,7 @@ def main(argv=None):
                                 from exp_tracker.identity.capture_identity import IdentityCapture
                                 lane['options']['identity']=IdentityCapture(lane['channel'],confirmed=lane['character'],
                                     **({'confirmation_source':'persisted_selection','known':writer.saved_names(lane['channel'])} if lane['args'].automatic_characters else {}))
+                                writer.sync_identity(lane)
                         for lane in lanes:lane_options(lane)
                         if db_mode:
                             from exp_tracker.runtime.roster_runtime import Reconciler

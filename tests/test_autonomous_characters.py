@@ -1266,6 +1266,27 @@ def test_a_job_read_on_a_frame_named_for_another_character_is_not_counted(auto):
     assert store.character_job(store._channel('alpha')['selected_character_id']) is None
 
 
+def test_capture_starts_with_the_saved_job_unless_the_level_is_below_it(auto):
+    from exp_tracker.identity.capture_identity import IdentityCapture
+    from exp_tracker.runtime.run_writer import RunWriter
+    _, store, policy = auto; run = 'first'
+    for i in (1, 2, 3):
+        run = policy.append(run, record(i, level=30, bp=4000 + i * 10, at=AT + timedelta(seconds=i * 15)), f'next{i}', config(f'next{i}'))['run_id']
+    cid = store._channel('alpha')['selected_character_id']
+    writer = RunWriter.__new__(RunWriter); writer.store = store
+    lane = dict(character_id=cid, options=dict(identity=IdentityCapture('alpha')))
+    writer.sync_identity(lane); identity = lane['options']['identity']
+    assert identity.level == 30 and identity.job is None  # Nothing saved yet: the job is read.
+    store.set_character_job(cid, 'Cleric', source='manual_admin')
+    writer.sync_identity(lane)
+    assert identity.job == identity.job_seen == 'Cleric' and not identity.job_due(0)  # No further job: no read after a restart.
+    other = store.add_character('alpha', 'Restarted'); store.set_character_job(other, 'Cleric', source='manual_admin')
+    store.db.execute("INSERT INTO character_level_guard(character_id,level,updated_at) VALUES(?,5,'2026-12-04')", (other,))
+    lane = dict(character_id=other, options=dict(identity=IdentityCapture('alpha')))
+    writer.sync_identity(lane); identity = lane['options']['identity']
+    assert identity.level == 5 and identity.job is None  # A restarted Lv 5 character is no Cleric: read it again.
+
+
 def test_job_reads_on_cached_hud_frames_count_when_the_name_matches(auto):
     _, store, policy = auto; run = 'first'
     for i, (name, job) in enumerate([('Alpha', None), ('Alpha', 'Hunter'), ('Alpha', None), ('Alpha', 'Hunter')], 1):
