@@ -30,10 +30,15 @@ viewer's own play. Not done: showing a long-offline streamer's last session inst
 **Pace** (a fourth chart mode, 2026-12-03) draws EXP per hour averaged over the minutes before each point
 (**Average** 5, 10, 15, 30 or 60 min; 10 by default) across the **Last** 5, 10, 15 or 30 min, 1 h or 2 h (2 h by
 default) of the profile's 125 minutes of readings; ranges up to 15 min get a point per 20 s reading, longer ones a
-point a minute. The chart's pills and the overlay builder's are one choice, as the bar pills are. A missed capture loses no EXP: the next reading holds what was gained
-across the gap, which counts evenly over it, as the average would anyway; time between readings that
-don't join (a new session, a reset, an invalid reading) counts as no EXP. So the line never breaks: it dips
-gradually instead (gaps were tried first and read as broken). The explanation sits behind an ⓘ in the note
+point a minute. The chart's pills and the overlay builder's are one choice, as the bar pills are. It reads the
+same intervals as the EXP bars and the cards (`chart_intervals`), so a level-up or an unread frame between two
+readings is bridged as the cards bridge it; the first version used only readings that joined the previous one and
+read 20% under the cards for a Lv. 11-13 character levelling every few minutes. A missed capture loses no EXP: the
+EXP gained across it counts evenly over the gap; time off stream counts as none. So the line never breaks: it dips
+gradually instead (gaps were tried first and read as broken). A new stream's line starts at its first reading and
+grows in over the first average, as the cards' 10/15/60 min paces do (it first waited a full average). Measured on a
+live Lv. 13 stream 13 minutes in: the line's latest point was within 3% of the 5, 10, 15 and 60 min cards (the line
+ends on the last whole minute, the cards at the latest reading). The explanation sits behind an ⓘ in the note
 rather than in the label. With only the % read,
 10 minutes hold about 9 of the 0.01% steps at Lv. 92, so the line shows the pace the 1 min bars could not.
 More than 2 hours would mean a longer recent replay on the server for every live channel; not measured yet.

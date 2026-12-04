@@ -860,12 +860,12 @@ function drawExpHistory() {
 }
 // The EXP chart overlay's Pace graph: the profile's Pace line over the last range seconds, with the bars' axis.
 function drawOverlayPace(svg,range=7200,window=600) {
-  const history=data?.history ?? [];
-  // The overlay renders every second; rebuild only when a reading, the range or the size changed (colours are CSS).
-  const key=[history.length,history.at(-1)?.timestamp,data?.player?.latest_attempt_at,range,window,svg.clientWidth,svg.clientHeight].join('|');
+  const source=paceSource(data?.tracked_history);
+  // The overlay renders every second; rebuild only when a reading, the range, the step or the size changed (colours are CSS).
+  const key=[source.rows.length,source.latest,Math.floor(source.anchor/(range<=900?20000:60000)),range,window,svg.clientWidth,svg.clientHeight].join('|');
   if(key===svg.dataset.paceKey && svg.children.length)return;
   svg.dataset.paceKey=key;svg.replaceChildren();
-  const series=paceSeries(history,Date.parse(data?.player?.latest_attempt_at ?? history.at(-1)?.timestamp),window,range);
+  const series=paceSeries(source.rows,source.anchor,window,range);
   const start=series?series.end-range*1000:0,points=series?.points.filter(p=>p.time>=start) ?? [];
   el('hour-total').textContent=points.length?`${expText(points.at(-1).value)} / h`:'—';
   if(points.length<2)return;
@@ -879,7 +879,7 @@ function drawOverlayPace(svg,range=7200,window=600) {
     shape('line',{x1:left,x2:width,y1:y(value),y2:y(value),class:'grid'});
     shape('text',{x:left-5,y:y(value)+3,'text-anchor':'end',class:'axis'}).textContent=ExpBars.axisLabel(value,expText);
   }
-  paceShapes(svg,shape,points.map(p=>[x(p.time),y(p.value)]),bottom,'pace-fill-overlay',history.at(-1)?.timestamp);
+  paceShapes(svg,shape,points.map(p=>[x(p.time),y(p.value)]),bottom,'pace-fill-overlay',source.latest);
   shape('text',{x:left,y:height-4,'text-anchor':'start',class:'axis pace-time'}).textContent=range>=3600?`${range/3600}h ago`:`${range/60} min ago`;
   shape('text',{x:width-2,y:height-4,'text-anchor':'end',class:'axis pace-time'}).textContent='now';
 }
@@ -1018,7 +1018,8 @@ function drawDailyHistory() {
 // Time between readings that don't join (a new session, a reset, an invalid reading) counts as no EXP: a gradual dip.
 // window: the average's seconds; range: how far back, at most the 125 min of readings the profile carries
 // (rolling_history.recent_snapshot). Short ranges get a point every 20 s (a reading's spacing), longer ones every minute.
-const paceNote=minutes=>`Each point is the EXP gained in the ${minutes} minutes before it, as an hourly rate. EXP gained across a missed capture counts evenly over the gap; time without joined readings counts as none.`;
+// The line starts at the first reading, not a full average later: like the cards, gained EXP over the whole average, so it grows in.
+const paceNote=minutes=>`Each point is the EXP gained in the ${minutes} minutes before it, as an hourly rate, counted as the cards count it: EXP across a missed capture or a level-up evenly over the gap, time off stream as none. So a new stream's line grows in over the first average.`;
 // Draws a Pace line as a smooth curve through every point (monotone, so it never overshoots a reading), a fill fading
 // down to the axis, and a dot on the latest point that pulses when a new reading arrives (latest: its timestamp).
 // pts: [[x,y]...] left to right; base: the y of 0.
@@ -1044,15 +1045,24 @@ function paceShapes(svg,shape,pts,base,id,latest) {
   if(age<PACE_PULSE_MS)shape('circle',{cx:pts[n-1][0].toFixed(1),cy:pts[n-1][1].toFixed(1),r:3.5,class:'pace-pulse',style:`animation-delay:-${Math.round(age)}ms`});
   shape('circle',{cx:pts[n-1][0].toFixed(1),cy:pts[n-1][1].toFixed(1),r:3.5,class:'pace-now'});
 }
+// Pace reads the intervals the EXP bars and the cards use (level-ups and unread frames bridged, so it agrees with
+// the cards), else the joined readings. tracked: rolling_history; latest: the newest reading's time, for the pulse.
+function paceSource(tracked) {
+  const intervals=tracked?.chart_intervals,history=data?.history ?? [];
+  return intervals?{rows:intervals.map(g=>({gain:g,connect_previous:true})),anchor:Date.parse(tracked.as_of),latest:intervals.at(-1)?.end}
+    :{rows:history,anchor:Date.parse(data?.player?.latest_attempt_at ?? history.at(-1)?.timestamp),latest:history.at(-1)?.timestamp};
+}
 function paceSeries(history,anchor,window=600,range=125*60) {
+  if(!Number.isFinite(anchor))return null;
+  const step=range<=900?20000:60000,end=Math.floor(anchor/step)*step,from=end-(range+window)*1000;
   const spans=[];let previousEnd=-Infinity;
   for(const row of history) {
     const g=row.gain,a=Date.parse(g?.start),b=Date.parse(g?.end),amount=g?.value?.approximate;
     if(!row.connect_previous || !Number.isFinite(a) || !Number.isFinite(b) || b<=a || a<previousEnd || b>anchor || !Number.isFinite(amount) || amount<0)continue;
-    previousEnd=b;spans.push({a,b,amount});
+    previousEnd=b;if(b>from)spans.push({a,b,amount});  // A day of intervals: average only those reaching the range.
   }
-  if(!spans.length || !Number.isFinite(anchor))return null;
-  const step=range<=900?20000:60000,end=Math.floor(anchor/step)*step,start=Math.max(Math.ceil((spans[0].a+window*1000)/step)*step,end-range*1000);
+  if(!spans.length)return null;
+  const start=Math.max(Math.ceil(spans[0].a/step)*step,end-range*1000);
   const points=[];
   for(let t=start;t<=end;t+=step) {
     let gained=0;
@@ -1068,11 +1078,11 @@ function drawPaceHistory() {
   const svg=el('history-chart');svg.replaceChildren();
   svg.setAttribute('aria-label','EXP per hour over time');
   delete svg.dataset.start;delete svg.dataset.end;
-  const history=data?.history ?? [],anchor=Date.parse(data?.player?.latest_attempt_at ?? history.at(-1)?.timestamp);
-  const series=paceSeries(history,anchor,paceWindow*60,paceRange*60);
+  const source=paceSource(rollingData?.character_id===data?.player?.character?.id?rollingData:null);
+  const series=paceSeries(source.rows,source.anchor,paceWindow*60,paceRange*60);
   const width=Math.max(300,Math.min(960,svg.clientWidth||960)),plotWidth=width-76;
   svg.setAttribute('viewBox',`0 20 ${width} 230`);
-  if(!series || !series.points.length){el('history-note').textContent=`EXP / hour · ${history.length?`needs ${paceWindow} min of readings`:'no readings in the last 2 hours'}`;el('history-note').title='';return;}
+  if(!series || !series.points.length){el('history-note').textContent=`EXP / hour · ${source.rows.length?'collecting readings':'no readings in the last 2 hours'}`;el('history-note').title='';return;}
   svg.dataset.start=new Date(series.start).toISOString();svg.dataset.end=new Date(series.end).toISOString();
   function shape(tag,attrs,title){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);if(title)n.append(node('title','',title));svg.append(n);return n;}
   const values=series.points.map(p=>p.value),bottom=0;
@@ -1082,7 +1092,7 @@ function drawPaceHistory() {
     shape('line',{x1:54,x2:width-22,y1:y(value),y2:y(value),class:'chart-grid'});
     shape('text',{x:44,y:y(value)+4,'text-anchor':'end'}).textContent=ExpBars.axisLabel(value,expText);
   }
-  paceShapes(svg,shape,series.points.map(p=>[x(p.time),y(p.value)]),y(0),'pace-fill-profile',history.at(-1)?.timestamp);
+  paceShapes(svg,shape,series.points.map(p=>[x(p.time),y(p.value)]),y(0),'pace-fill-profile',source.latest);
   const ticks=width<600?3:5;
   for(let i=0;i<ticks;i++){
     const time=series.start+(series.end-series.start)*i/(ticks-1);

@@ -2488,7 +2488,7 @@ test('Pace counts EXP read across a missed capture evenly over it, lets unjoined
   p.context.fixture=[...every(0,1800),span(1800,2100,75000),...every(2100,3000),...every(3300,3900,false)];
   const series=p.run(`paceSeries(fixture,${t0+3900000})`);
   const at=minutes=>Math.round(series.points.find(q=>q.time===t0+minutes*60000).value);
-  assert.equal(series.points[0].time,t0+600000);
+  assert.equal(series.points[0].time,t0);assert.equal(at(5),450000);  // Starts at the first reading and grows in, as the cards do.
   assert.ok(series.points.every(q=>Number.isFinite(q.value)));  // No gaps, ever.
   assert.equal(at(10),900000);assert.equal(at(33),900000);assert.equal(at(40),900000);  // Through the missed capture.
   assert.equal(at(55),450000);  // 5 of the last 10 min unjoined: a gradual dip, not a break.
@@ -2503,15 +2503,29 @@ test('the EXP chart overlay can draw Pace over the last 1 or 2 hours, with its a
   p.context.fixture={history,player:player({latest_attempt_at:new Date(t0+3600000).toISOString()})};
   p.run('data=fixture;drawOverlayPace(el("overlay-chart"),7200)');
   const kids=p.elements['overlay-chart'].children,line=kids.find(n=>n.attributes?.class==='pace-line');
-  assert.equal(line.attributes.d.split('C').length,51);  // Minutes 10-60: the 2 hours start before the first reading.
+  assert.equal(line.attributes.d.split('C').length,61);  // Minutes 0-60: the 2 hours start before the first reading.
   assert.ok(kids.some(n=>n.attributes?.class==='pace-area') && kids.some(n=>n.attributes?.class==='pace-now'));
   assert.ok(kids.some(n=>n.attributes?.class==='pace-pulse'));  // A new reading pulses.
+  assert.equal(p.elements['hour-total'].textContent,'900K / h');
   p.run('drawOverlayPace(el("overlay-chart"),7200)');
   assert.equal(p.elements['overlay-chart'].children,kids);  // Nothing new: the every-second render keeps the drawing.
-  p.run('performance.now=()=>1e9;data={...data,player:{...data.player,latest_attempt_at:new Date(Date.parse(data.player.latest_attempt_at)+20000).toISOString()}};drawOverlayPace(el("overlay-chart"),7200)');
-  assert.ok(!p.elements['overlay-chart'].children.some(n=>n.attributes?.class==='pace-pulse'));  // A redraw without a new reading doesn't pulse again.
+  p.run('performance.now=()=>1e9;data={...data,player:{...data.player,latest_attempt_at:new Date(Date.parse(data.player.latest_attempt_at)+60000).toISOString()}};drawOverlayPace(el("overlay-chart"),7200)');
+  assert.notEqual(p.elements['overlay-chart'].children,kids);  // The next minute's point redraws...
+  assert.ok(!p.elements['overlay-chart'].children.some(n=>n.attributes?.class==='pace-pulse'));  // ...without a new reading, so no second pulse.
   assert.ok(kids.some(n=>n.tag==='text' && n.attributes.class==='axis'));
-  assert.equal(p.elements['hour-total'].textContent,'900K / h');
+});
+
+test('Pace reads the intervals the cards use, so a level-up the readings do not join still counts',()=>{
+  const t0=Date.parse('2026-01-01T00:00:00Z'),iso=s=>new Date(t0+s*1000).toISOString();
+  const gain=(a,b)=>({start:iso(a),end:iso(b),value:{approximate:(b-a)*250}});  // 900K/h
+  // The readings miss the level-up from 280 to 320 s; the cards' intervals bridge it.
+  const history=Array.from({length:30},(_,i)=>i*20).filter(s=>s!==280 && s!==300).map(s=>({connect_previous:s!==320,timestamp:iso(s+20),gain:gain(s,s+20)}));
+  const chart_intervals=[...Array.from({length:14},(_,i)=>gain(i*20,i*20+20)),gain(280,320),...Array.from({length:14},(_,i)=>gain(320+i*20,340+i*20))];
+  const p=page('player');
+  p.context.fixture={history,player:{latest_attempt_at:iso(600),character:{id:7}}},p.context.rolling={character_id:7,as_of:iso(600),chart_intervals};
+  p.run('data=fixture');
+  assert.ok(Math.round(p.run('paceSeries(paceSource(null).rows,paceSource(null).anchor).points.at(-1).value'))<900000);
+  assert.equal(Math.round(p.run('paceSeries(paceSource(rolling).rows,paceSource(rolling).anchor).points.at(-1).value')),900000);
 });
 
 test('Pace average and range reach the profile chart and the overlay URL; Bars then Pace redraws Pace',()=>{
