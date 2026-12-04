@@ -18,8 +18,14 @@ def validate_reason(reason):
 
 
 def revision(store, login):
-    return store.db.execute('SELECT COALESCE(MAX(c.id),0) FROM reading_commits c JOIN reading_batches b ON b.id=c.batch_id '
-                           'WHERE b.streamer_id=?',(store._channel(login)['id'],)).fetchone()[0]
+    """Changes when an operator (in)validates readings or a confirmed level change releases held frames."""
+    streamer = store._channel(login)['id']
+    commits = store.db.execute('SELECT COALESCE(MAX(c.id),0) FROM reading_commits c JOIN reading_batches b ON b.id=c.batch_id '
+                               'WHERE b.streamer_id=?',(streamer,)).fetchone()[0]
+    if not store.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='level_releases'").fetchone():return commits
+    released = store.db.execute('SELECT MAX(l.id) FROM level_releases l JOIN characters c ON c.id=l.character_id WHERE c.streamer_id=?',
+                                (streamer,)).fetchone()[0]
+    return commits if released is None else f'{commits}:{released}'
 
 
 def states(store, character_id, kind=None, *, active_only=False):

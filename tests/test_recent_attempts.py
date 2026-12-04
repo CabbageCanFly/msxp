@@ -15,5 +15,6 @@ def test_switch_shows_saved_character_and_the_name_a_held_capture_read(auto):
     assert 'saved as: Alpha read: Beta unavailable hold: identity floor: None tesseract: 30' in newest_first[1]
     assert 'saved as: Beta read: Beta diagnostic_pair hold: None floor: 30 tesseract: 30' in newest_first[0]
     assert 'saved as: Alpha read: Alpha diagnostic_pair hold: None floor: 30' in newest_first[2]
-    assert 'saved as: Alpha read: Alpha unavailable hold: level_confirmation_pending floor: None' in newest_first[3]
+    # The first capture waited for its level to be confirmed, then was restored as read.
+    assert 'saved as: Alpha read: Alpha diagnostic_pair hold: None floor: 30' in newest_first[3]
     assert lines(auto[0], 'nobody') == []

@@ -8,7 +8,7 @@ import re
 import sqlite3
 
 from ..ocr.models import PLACEHOLDER_CHARACTER
-from .schema import CHARACTER_DELETIONS, CHARACTER_INVALIDATIONS, CHARACTER_JOBS, CHARACTER_RESETS, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9, MIGRATION_10, MIGRATION_11, STATEMENTS, VERSION
+from .schema import CHARACTER_DELETIONS, CHARACTER_INVALIDATIONS, CHARACTER_JOBS, CHARACTER_RESETS, LEVEL_RELEASES, MIGRATION_2, MIGRATION_3, MIGRATION_4, MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9, MIGRATION_10, MIGRATION_11, STATEMENTS, VERSION
 
 
 def utc(value=None):
@@ -85,7 +85,7 @@ class Store:
                     version = 11
                 if version not in (10,VERSION):
                     raise ValueError(f"unsupported schema version {version}")
-                for statement in (CHARACTER_INVALIDATIONS,CHARACTER_JOBS,CHARACTER_RESETS,*CHARACTER_DELETIONS):self.db.execute(statement)
+                for statement in (CHARACTER_INVALIDATIONS,CHARACTER_JOBS,CHARACTER_RESETS,LEVEL_RELEASES,*CHARACTER_DELETIONS):self.db.execute(statement)
                 self.db.execute(f"PRAGMA user_version={version}")
                 self.schema_version=version
             self.db.execute("PRAGMA journal_mode=WAL")

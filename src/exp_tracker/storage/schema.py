@@ -258,6 +258,13 @@ CHARACTER_RESETS = '''CREATE TABLE IF NOT EXISTS character_resets (
     evidence_json TEXT, recorded_at TEXT NOT NULL
 )'''
 
+# Frames held while a level-up or reset awaited confirmation, restored in place once it was confirmed (one row each).
+# Its newest ID is part of the invalidation revision, so cached history rebuilds. Additive like character_jobs.
+LEVEL_RELEASES = '''CREATE TABLE IF NOT EXISTS level_releases (
+    id INTEGER PRIMARY KEY, character_id INTEGER NOT NULL REFERENCES characters(id), attempt_id INTEGER NOT NULL,
+    level INTEGER NOT NULL, recorded_at TEXT NOT NULL
+)'''
+
 # Desired settings are separate from immutable capture ownership and operational status.
 MIGRATION_11 = (
     '''CREATE TABLE streamer_capture (

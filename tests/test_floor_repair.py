@@ -71,7 +71,9 @@ def test_preview_is_read_only_and_repair_resumes_without_erasing_history(poisone
     assert old['observations'][1]['visual_level'] == 67
     assert all(r.get('reading_invalidated') for r in old['observations'][2:])
     retained = Diagnostics(store).rolling_history('alpha', now=BASELINE)
-    assert retained['tracked_exp'] is None and retained['chart_intervals'] == []
+    # Only frames 1 to 2 (both truly Lv. 67; the first was restored once 67 was confirmed): nothing from the 87 misreads.
+    first_gain = record(2, level=67, bp=4020)['candidate'][0] - record(1, level=67, bp=4010)['candidate'][0]
+    assert retained['tracked_exp']['approximate'] == first_gain and {g['level'] for g in retained['chart_intervals']} == {67}
     Diagnostics(store).begin('repaired', 'alpha', config('repaired'))
     for index in (1, 2, 3):
         result = policy.append('repaired', record(index, level=67, at=BASELINE+timedelta(seconds=index*15)),
@@ -314,7 +316,7 @@ def test_earlier_legitimate_exp_and_public_history_are_preserved(auto):
     plan = preview(auto, since=AT+timedelta(seconds=60))
     apply(auto, plan)
     history = Diagnostics(store).rolling_history('alpha', now=BASELINE)
-    gain = record(3, level=67, bp=4030)['candidate'][0]-record(2, level=67, bp=4020)['candidate'][0]
+    gain = record(3, level=67, bp=4030)['candidate'][0]-record(1, level=67, bp=4010)['candidate'][0]  # Frame 1 restored.
     assert history['tracked_exp']['approximate'] == gain
     assert history['windows']['5']['gain']['approximate'] == gain
     assert history['windows']['5']['rate']['approximate'] == gain*12

@@ -841,7 +841,9 @@ def test_pending_level_jump_requests_full_frames_until_confirmed(running_roster,
     with Store(path, read_only=True) as store:
         rows = [json.loads(r[0]) for r in store.db.execute('''SELECT a.payload_json FROM diagnostic_attempts a
             JOIN diagnostic_runs r ON r.run_id=a.run_id WHERE r.character_id=? ORDER BY a.id''', (cid,))]
-        assert [r['current'] for r in rows] == [True, False, False, True, True]
+        # Frames 2 and 3 were held (and asked for full frames) until Lv. 4 was confirmed, then restored.
+        assert [r['current'] for r in rows] == [True, True, True, True, True]
+        assert [r['level_policy']['reason'] for r in rows[1:3]] == ['released_after_confirmation'] * 2
         assert store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?', (cid,)).fetchone()[0] == 4
 
 

@@ -16,7 +16,7 @@ RUNS = 'SELECT run_id FROM diagnostic_runs WHERE character_id=:c'
 STEPS = (('reading_commits', f'batch_id IN ({BATCHES})'),
          ('reading_events', f'batch_id IN ({BATCHES}) OR session_id IN ({SESSIONS})'),
          *((table, 'character_id=:c') for table in ('reading_batches', 'manual_corrections', 'character_renames',
-             'character_invalidations', 'character_jobs', 'character_resets', 'daily_character_exp', 'character_level_guard', 'retention_state',
+             'character_invalidations', 'character_jobs', 'character_resets', 'level_releases', 'daily_character_exp', 'character_level_guard', 'retention_state',
              'automatic_character_events', 'tracking_state', 'observations')),
          ('trusted_checkpoints', f'session_id IN ({SESSIONS})'),
          ('diagnostic_attempts', f'run_id IN ({RUNS}) OR session_id IN ({SESSIONS})'),

@@ -407,7 +407,7 @@ class Diagnostics:
             ' ORDER BY rowid DESC LIMIT 1', (session['id'],run_id) if run_id else (session['id'],)).fetchone() if session else None
         if selected and (job:=self.store.character_job(selected['id'])):selected=dict(selected,job=job['job'])
         if selected and (resets:=self.store.character_resets(selected['id'])):  # Only recreated characters carry it.
-            selected=dict(selected,resets=dict(count=len(resets),last=resets[-1]))
+            selected=dict(selected,resets=dict(count=len(resets),events=resets))  # A few rows: rare, opted-in characters.
         result = dict(trusted=False, storage='sqlite_diagnostics', served_at=utc(now), log_status='ready',
             channel=state['channel'], selected_character=selected, session=session,
             source_status='waiting' if session else 'unconfigured', run_status='waiting', run_id=None,
@@ -633,6 +633,8 @@ class Diagnostics:
         for table,tag in (('character_invalidations','i'),('character_deletions','d')):
             if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
                 invalidation+=f"||COALESCE('/{tag}'||(SELECT MAX(id) FROM {table} WHERE streamer_id=s.id),'')"
+        if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='level_releases'").fetchone():  # Restored held frames.
+            invalidation+="||COALESCE('/l'||(SELECT MAX(l.id) FROM level_releases l JOIN characters c ON c.id=l.character_id WHERE c.streamer_id=s.id),'')"
         retention='(SELECT revision FROM retention_meta WHERE id=1)'
         # Last, so a job change rebuilds the page without the ownership checks on the revisions above.
         job=('(SELECT MAX(j.id) FROM character_jobs j JOIN characters c ON c.id=j.character_id WHERE c.streamer_id=s.id)'

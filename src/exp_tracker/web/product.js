@@ -670,13 +670,17 @@ function renderPlayer() {
   if(view==='overlay') { el('overlay-job').textContent=p.character?.job ?? '';el('streamer').textContent=p.channel;el('character').textContent=p.character?.label ?? p.channel;el('character').title=el('character').textContent;el('streamer').title=sourceText(p);el('card').dataset.stale=String((s.stale||failed) && faded(s.age));el('card').dataset.recovered=String(['grammar_recovered','conditional_symbol'].includes(r?.evidence)); }
   else {
     el('player-name').textContent=p.character?.label ?? p.channel;el('player-source').textContent=p.channel;
-    // A character recreated from scratch under the same name (opted-in resets): ↻ and how often, quietly beside the name.
+    // A character restarted under the same name (opted-in resets): a restart icon and how often, beside the name.
+    // The page's own tooltip (hover, focus or tap), wired once; later renders only change its text.
     const resets=p.character?.resets,mark=el('player-resets');
     if(mark) {
-      const count=node('span','');count.textContent=resets?String(resets.count):'';
-      mark.hidden=!resets;mark.replaceChildren(PIP_ICON('M13 8a5 5 0 1 1-1.5-3.55M12 1.6v3.2H8.8'),count);
-      const times=resets?.count===1?'once':`${resets?.count} times`;
-      if(resets){mark.title=`Recreated from scratch ${times} · last on ${dayLabel(new Date(resets.last.received_at))}, from Lv. ${resets.last.from_level}`;mark.setAttribute('aria-label',mark.title);}
+      mark.hidden=!resets;
+      if(resets) {
+        const count=node('span','');count.textContent=String(resets.count);
+        mark.replaceChildren(PIP_ICON('M13 8a5 5 0 1 1-1.5-3.55M12 1.6v3.2H8.8'),count);
+        const last=resets.events.at(-1),text=`Restarted ${resets.count===1?'once':`${resets.count} times`}\nLast: ${dayLabel(new Date(last.received_at))}, from Lv. ${last.from_level}`;
+        if(mark.dataset.tipKey)Object.assign(mark.dataset,{tipText:text}),mark.setAttribute('aria-label',text);else inspect(mark,'resets',text);
+      }
     }
     // Each job shows its skill icon from web/jobs (slug of the job name); the name stays readable for assistive tech and tooltips.
     const job=p.character?.job;el('player-job').hidden=!job;el('player-job').title=job ?? '';el('player-job-name').textContent=job ?? '';
@@ -1012,7 +1016,8 @@ function drawHistory() {
   el('level-event').title=!event?'':event.inferred?`Up from Lv. ${event.previous_level}, spotted when EXP reset${event.status==='corroborated'?' and since confirmed':'; not confirmed yet'}.`:`Reached ${localTime(event.timestamp)}.`;
   const targets=[...document.querySelectorAll('#history-chart [data-tip-key]')];
   if(focus){targets.find(n=>n.dataset.tipKey===focus)?.focus({preventScroll:true});if(!openKey)hideTip();}
-  if(openKey){const target=targets.find(n=>n.dataset.tipKey===openKey);if(target)showTip(target,position);else hideTip();}
+  // A tooltip outside the chart (the restart chip) stays open across redraws.
+  if(openKey){const target=targets.find(n=>n.dataset.tipKey===openKey);if(target)showTip(target,position);else if(![...document.querySelectorAll('[data-tip-key]')].some(n=>n.dataset.tipKey===openKey))hideTip();}
   drawPip();
 }
 function syncDailyHistory() {
@@ -1047,7 +1052,7 @@ async function loadDailyHistory() {
   }
 }
 function drawDailyHistory() {
-  const svg=el('history-chart'),key=JSON.stringify([dailyKey,dailyDays,timeZone,svg.clientWidth,dailyData?.served_at,dailyError,!!dailyController]);
+  const svg=el('history-chart'),key=JSON.stringify([dailyKey,dailyDays,timeZone,svg.clientWidth,dailyData?.served_at,dailyError,!!dailyController,data?.player?.character?.resets?.count]);
   if(dailyDrawKey===key)return;dailyDrawKey=key;svg.replaceChildren();
   svg.setAttribute('aria-label','Historical level and EXP progress');
   const end=Date.parse(dailyData?.served_at),start=end-dailyDays*86400000;
@@ -1082,12 +1087,8 @@ function drawDailyHistory() {
   shape('line',{x1:left,x2:left,y1:20,y2:190,class:'chart-axis'});
   points.forEach((r,i)=>{
     const previous=points[i-1];
-    // Only a recreated character's level falls: no line across it, a faint dashed rule and ↻ between the two days instead.
-    if(previous && r.level<previous.level) {
-      const mid=(x(previous.time)+x(r.time))/2;
-      shape('line',{x1:mid,x2:mid,y1:20,y2:190,class:'reset-mark'});
-      shape('text',{x:mid,y:14,'text-anchor':'middle',class:'reset-label'}).textContent='↻';
-    } else if(previous)shape('line',{x1:x(previous.time),y1:y(previous.value),x2:x(r.time),y2:y(r.value),class:'trend'});
+    // Only a restarted character's level falls: no line across it (its restart is marked below).
+    if(previous && r.level>=previous.level)shape('line',{x1:x(previous.time),y1:y(previous.value),x2:x(r.time),y2:y(r.value),class:'trend'});
     shape('circle',{cx:x(r.time),cy:y(r.value),r:4,class:'sample'});
   });
   // A day that reached a new level: its dot in gold with the level above (a label too close to the last is left out).
@@ -1109,13 +1110,24 @@ function drawDailyHistory() {
   points.forEach((r,i)=>{
     const start=i?(x(points[i-1].time)+x(r.time))/2:left;
     const end=i+1<points.length?(x(r.time)+x(points[i+1].time))/2:right;
-    const restarted=i && r.level<points[i-1].level?'\nRecreated from scratch':'';
+    const restarted=i && r.level<points[i-1].level?'\nRestarted':'';
     const text=`${localTime(r.observed_at)}\n${r.job?`${r.job} · `:''}Lv. ${r.level} · ${(r.percentage_bp/100).toFixed(2)}%\n${expText(r.current_exp,true)} EXP${restarted}`;
     inspect(shape('rect',{x:start,y:20,width:end-start,height:182,fill:'transparent',class:'point-hit'}),
       `daily:${dailyKey}:${r.utc_date}`,text);
     shape('line',{x1:x(r.time),x2:x(r.time),y1:20,y2:202,class:'point-guide','aria-hidden':'true'});
   });
+  // Each restart in the range: a faint dashed rule at its time, with its own tooltip (after the day strips, so on top).
+  (data?.player?.character?.resets?.events ?? []).forEach((e,i)=>{
+    const t=Date.parse(e.received_at);
+    if(!(t>=start && t<=end+86400000))return;
+    const at=Math.min(right,Math.max(left,x(t)));
+    shape('line',{x1:at,x2:at,y1:20,y2:190,class:'reset-mark'});
+    shape('text',{x:at,y:14,'text-anchor':'middle',class:'reset-label'}).textContent='↻';
+    inspect(shape('rect',{x:at-8,y:4,width:16,height:186,fill:'transparent',class:'reset-hit'}),
+      `reset:${dailyKey}:${i}`,`${ordinal(i+1)} restart\n${localTime(e.received_at)}\nFrom Lv. ${e.from_level}`);
+  });
 }
+function ordinal(n) { return n+(n%100>=11 && n%100<=13?'th':({1:'st',2:'nd',3:'rd'})[n%10] ?? 'th'); }
 // Pace: the EXP read over the average window before each point, per hour. A missed capture loses no EXP: the next reading
 // holds what was gained across the gap, counted evenly over it (as the window averages anyway), so the line stays smooth.
 // Time between readings that don't join (a new session, a reset, an invalid reading) counts as no EXP: a gradual dip.

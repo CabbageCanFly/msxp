@@ -120,7 +120,7 @@ def test_overnight_level_jump_requires_two_named_levels_and_keeps_history(live):
     live.scripts['alpha']=[('Alpha',70,1000),('Alpha',70,1010)]
     assert run(live)==0
     rows=payloads(live.db,'alpha')
-    assert rows[2]['level_hold']['reason']=='level_confirmation_pending'
+    assert rows[2]['current'] and rows[2]['level_policy']['reason']=='released_after_confirmation'  # Held until 70 was confirmed.
     assert rows[3]['current']
     with Store(live.db,read_only=True) as store:
         assert store._channel('alpha')['selected_character_id']==cid

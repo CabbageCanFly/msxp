@@ -942,10 +942,11 @@ def test_verified_overnight_progress_keeps_identity_without_offline_gain(auto,ex
     card=Diagnostics(store).directory({},now=morning+timedelta(seconds=50))['streams'][0]['player']
     assert card['display_level']['value']==70
     assert int(card['reading']['exp'])==record(3,level=70,bp=1030)['candidate'][0]
-    assert card['responsive_pace']['start']==rows[1]['record']['received_at']
+    # The first morning frame, held until Lv. 70 was confirmed, is restored: the pace starts there, still no overnight gain.
+    assert card['responsive_pace']['start']==rows[0]['record']['received_at']
     assert card['responsive_pace']['end']==rows[2]['record']['received_at']
     assert {r['level'] for r in card['responsive_pace']['intervals']}=={70}
-    assert card['responsive_pace']['total_gain']['approximate']==record(3,level=70,bp=1030)['candidate'][0]-record(2,level=70,bp=1020)['candidate'][0]
+    assert card['responsive_pace']['total_gain']['approximate']==record(3,level=70,bp=1030)['candidate'][0]-record(1,level=70,bp=1010)['candidate'][0]
 
 
 def test_zero_exp_does_not_arithmetically_validate_a_single_level_reader(auto):
@@ -1332,7 +1333,7 @@ def test_opted_in_character_is_recreated_by_a_rising_run_of_low_levels(auto):
     # A new session, and the cards, bars and Pace start over at the reset: the Lv. 60 run's EXP is not in them.
     assert [r[0] for r in store.db.execute('SELECT end_reason FROM sessions ORDER BY id')]==['character_reset',None]
     rolling=d.rolling_history('alpha',now=now)
-    assert {g['level'] for g in rolling['chart_intervals']}=={3} and rolling['tracked_exp']['approximate']<100
+    assert {g['level'] for g in rolling['chart_intervals']}<={1,2,3} and rolling['tracked_exp']['approximate']<100
     assert card['player']['recent_windows']['15']['gain']['approximate']<100
     assert all(o['received_at']>=store.character_resets(cid)[0]['received_at'] for o in d.recent_snapshot('alpha',now=now)['observations'])
 
@@ -1371,10 +1372,35 @@ def test_manual_baselines_before_a_reset_do_not_lift_the_new_run(auto):
 
 
 def test_held_level_up_frames_lose_no_exp(auto):
-    """The frame waiting to confirm a level-up is skipped, but the interval across it keeps its EXP."""
+    """The frame held to confirm a level-up is restored once confirmed: every 15 s interval is there, EXP exact."""
     _,store,_=auto
     sequence(auto,['Alpha']*6,levels=[30,30,30,31,31,31],bps=[9000,9400,9800,200,600,1000])
     intervals=Diagnostics(store).rolling_history('alpha',now=AT+timedelta(seconds=7*15))['chart_intervals']
-    across=[g for g in intervals if g['start'][11:19]==(AT+timedelta(seconds=45)).isoformat()[11:19]]
     t30,t31=requirement(30)['to_next'],requirement(31)['to_next']
-    assert len(across)==1 and across[0]['value']['approximate']==t30-t30*9800//10000+t31*600//10000
+    exp=lambda level,bp:requirement(level)['to_next']*bp//10000
+    assert len(intervals)==5  # A new character's first frame, held until Lv. 30 was confirmed, is restored too.
+    assert sum(g['value']['approximate'] for g in intervals)==t30-exp(30,9000)+exp(31,1000)
+
+
+def test_confirmed_level_up_restores_its_held_frames_and_rebuilds_caches(auto):
+    """The frame held while Lv. 31 awaited confirmation is read normally once it is confirmed (no gap in Level %)."""
+    _,store,_=auto
+    from exp_tracker.evidence.invalidations import revision
+    sequence(auto,['Alpha']*3,levels=[30,30,30],bps=[9000,9400,9800])
+    before=revision(store,'alpha')
+    rows=sequence(auto,['Alpha']*3,levels=[31,31,31],bps=[200,600,1000])
+    assert (rows[0]['record'].get('level_hold') or {}).get('reason')=='level_confirmation_pending'
+    held=store.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE run_id=? AND attempt_index=?',(rows[0]['run_id'],rows[0]['record']['index'])).fetchone()[0]
+    restored=json.loads(held)
+    assert 'level_hold' not in restored and restored['current'] and restored['level_policy']['reason']=='released_after_confirmation'
+    assert restored['candidate']==record(1,level=31,bp=200)['candidate'] and revision(store,'alpha')!=before
+    snapshot=Diagnostics(store).snapshot('alpha',now=AT+timedelta(minutes=3))
+    assert [o['visual_level'] for o in snapshot['observations']].count(31)==3
+
+
+def test_a_lone_misread_between_accepted_frames_stays_held(auto):
+    _,store,_=auto
+    rows=sequence(auto,['Alpha']*6,levels=[30,30,31,30,31,31],bps=[1000,1100,1200,1300,1400,1500])
+    assert store.db.execute('SELECT COUNT(*) FROM level_releases').fetchone()[0]==2  # Frames 5 and 6's chain only.
+    payload=json.loads(store.db.execute('SELECT payload_json FROM diagnostic_attempts WHERE attempt_index=3').fetchone()[0])
+    assert 'level_hold' in payload

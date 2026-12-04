@@ -1,7 +1,7 @@
 """Opt-in autonomous attribution. All mutations run on the serialized Store writer."""
 
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 import hashlib
 import json
 import math
@@ -168,6 +168,37 @@ def reads_above(record, floor):
     return [v for v in reads if v is not None and floor < v <= 200]
 
 
+RELEASE_REASONS = ('level_confirmation_pending', 'unresolved_level_change', 'reset_confirmation_pending')
+RELEASE_SECONDS = 600
+
+
+def release_held(store, character, low, high, at, proof):
+    """A level change was just confirmed: restore the frames held while it waited, in place, as the records they held.
+    Only the trailing ones (after the character's last accepted frame, within RELEASE_SECONDS) whose level reads
+    all name one level in low..high; a misread among accepted frames stays held. Returns the attempt IDs."""
+    since = (datetime.fromisoformat(at) - timedelta(seconds=RELEASE_SECONDS)).isoformat()
+    released = []
+    for row in store.db.execute('''SELECT id,payload_json FROM diagnostic_attempts WHERE attempted_at>=?
+            AND session_id IN (SELECT id FROM sessions WHERE character_id=?) ORDER BY id DESC''', (since, character)).fetchall():
+        payload = json.loads(row['payload_json'])
+        hold = payload.get('level_hold') if payload.get('type') == 'attempt' else None
+        if hold is None:
+            if payload.get('current'):break  # Accepted: older frames were judged beside it.
+            continue
+        evidence = hold['evidence']
+        claims = {v for v in (evidence.get('visual_level'), (evidence.get('neural_level') or {}).get('level')) if v is not None}
+        if hold.get('reason') not in RELEASE_REASONS or len(claims) != 1 or not low <= min(claims) <= high:continue
+        restored = original(payload)
+        # Read as an accepted frame at its own level, under the proof that confirmed it (never the floor it was held below).
+        restored['level_policy'] = dict(validated_level=min(claims), proof=proof, reason='released_after_confirmation',
+                                        input_sha256=(restored.get('level_policy') or {}).get('input_sha256'))
+        store.db.execute('UPDATE diagnostic_attempts SET payload_json=? WHERE id=?', (encoded(restored), row['id']))
+        store.db.execute('INSERT INTO level_releases(character_id,attempt_id,level,recorded_at) VALUES(?,?,?,?)',
+                         (character, row['id'], min(claims), utc()))
+        released.append(row['id'])
+    return released
+
+
 def reset_vote(record, normalized, claims, label, floor):
     """This frame's vote for a recreated character, or None: the right name, every level reader on one level at most
     half the old one, and (when read) an EXP pair that fits that level."""
@@ -197,7 +228,7 @@ def guard_level(store, character, record, *, support=None):
     if 'level_hold' in record and record.get('current') is False:
         return record
     row = store.db.execute('SELECT * FROM character_level_guard WHERE character_id=?', (character,)).fetchone()
-    floor = row['level'] if row else None
+    floor = stored = row['level'] if row else None
     pending = json.loads(row['pending_json']) if row and row['pending_json'] else None
     owner = store.db.execute('SELECT s.login,c.label FROM streamers s JOIN characters c ON c.streamer_id=s.id WHERE c.id=?', (character,)).fetchone()
     session=store.db.execute('SELECT id FROM sessions WHERE character_id=? AND ended_at IS NULL ORDER BY id DESC LIMIT 1', (character,)).fetchone()
@@ -315,7 +346,9 @@ def guard_level(store, character, record, *, support=None):
                 store.db.execute('DELETE FROM character_level_guard WHERE character_id=?', (character,))
                 store.record_reset(character, floor, vote['level'], reset)
                 store.set_character_job(character, None, source='ocr', evidence=[dict(reset=reset['received_at'])])
-                floor, proof, pending = vote['level'], dict(vote, basis='character_reset', votes=votes), None
+                # From the first vote at this level: the votes are restored below, and earlier ones read lower levels.
+                since = next(v['received_at'] for v in votes if v['level'] == vote['level'])
+                floor, proof, pending = vote['level'], dict(vote, received_at=since, basis='character_reset', votes=votes), None
             else:
                 reason, pending = 'reset_confirmation_pending', dict(vote, basis='character_reset', votes=votes)
     elif floor and any(v < floor for v in claims):
@@ -371,6 +404,8 @@ def guard_level(store, character, record, *, support=None):
         ON CONFLICT(character_id) DO UPDATE SET level=excluded.level,proof_json=excluded.proof_json,
         pending_json=excluded.pending_json,updated_at=excluded.updated_at''',
         (character, floor, json.dumps(proof) if proof else None, json.dumps(pending) if pending else None, utc()))
+    if normalized['received_at'] and floor is not None and (proof or {}).get('basis') != 'manual_admin' and (reset or stored is None or floor > stored):
+        release_held(store, character, 1 if reset else floor if stored is None else stored + 1, floor, normalized['received_at'], proof)
     result = deepcopy(record)
     result['level_policy'] = dict(validated_level=floor, input_sha256=fingerprint(record),
                                   reason=reason or 'within_validated_level', proof=proof)

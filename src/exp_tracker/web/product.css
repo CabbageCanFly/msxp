@@ -639,7 +639,7 @@ html, body.product { overflow-x:clip; }
 .player-board #player-job[hidden] { display:none; }
 /* ↻ and a count beside a recreated character's name: quiet, a hover explains it. */
 .player-board #player-resets { display:inline-flex; align-items:center; gap:4px; flex:none; align-self:center; padding:3px 9px 3px 7px;
-  border-radius:20px; background:#00000026; color:#f6e3c4; font-size:12px; font-weight:800; line-height:1.2; cursor:help; }  /* The Twitch link's colours, no border. */
+  border-radius:20px; background:#00000026; color:#f6e3c4; font-size:12px; font-weight:800; line-height:1.2; cursor:default; }  /* The Twitch link's colours, no border. */
 .player-board #player-resets svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
 .player-board #player-resets[hidden] { display:none; }
 .history-chart .reset-mark { stroke:var(--text-muted); stroke-width:1; stroke-dasharray:3 4; opacity:.8; }
