@@ -610,17 +610,18 @@ function selectBoard(mode,historyMode='push') {
 function renderPlayer() {
   if(view==='player')syncDailyHistory();
   const p=data?.player,r=p?.reading;
-  // The chart opens on the last hour while EXP is being read (46% of profile views, 2026-12-03), else on 30 min bars over
-  // 24h, since the hour ends now and would be empty. When only the % is read (Lv. 90+, whose EXP outgrows the HUD), EXP moves
-  // in 0.01% steps (~5K at Lv. 92) that a minute holds 0 or 1 of: 5 min bars instead, or 24h once 8 of its 48 bars hold
-  // EXP (4 h; streams last a median 4.3 h). Decided once per visit; a pressed interval wins.
+  // The chart opens on 1 min bars over the last hour while EXP is being read (46% of profile views, 2026-12-03), else on
+  // 30 min bars over 24h, since the hour ends now and would be empty. When only the % is read, EXP moves in 0.01% steps:
+  // where a minute's bar holds fewer than 5 (Lv. 91-92 held 1-2 on 2026-12-03, Lv. 69-85 held 9-21), the bars look like a
+  // picket fence, so Pace opens instead, here and as the overlay builder's EXP chart; its EXP view keeps 5 min bars, or
+  // 24h once 8 of the 48 bars hold EXP (4 h; streams last a median 4.3 h). Decided once per visit; a pressed interval wins.
   if(view==='player' && p && !bucketDecided){
     bucketDecided=true;
-    const filled=rollingData && rollingData.character_id===p.character?.id?(rollingData.buckets ?? []).filter(b=>b.chart_value?.approximate>0).length:0;
-    const live=Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000;
-    bucketSeconds=!live?1800:r?.exp!=null?60:filled>=8?1800:300;
-    // Only the % read and live: Pace shows their EXP / hour where bars can't, here and as the overlay builder's EXP chart.
-    if(live && r?.exp==null && r?.percentage!=null)chartMode='pace';
+    const tracked=rollingData && rollingData.character_id===p.character?.id?rollingData:null;
+    const filled=(tracked?.buckets ?? []).filter(b=>b.chart_value?.approximate>0).length;
+    const live=Date.parse(data.served_at)-Date.parse(r?.timestamp)<=600000,smooth=r?.exp!=null || stepsPerMinute(p,tracked)>=5;
+    bucketSeconds=!live?1800:smooth?60:filled>=8?1800:300;
+    if(live && !smooth && r?.percentage!=null)chartMode='pace';
     syncBuilder?.(chartMode==='pace');
   }
   if(view==='player') {
@@ -779,6 +780,16 @@ function renderPlayer() {
 // An interval longer than about two capture cycles (readings are 20 s apart) spans a capture gap or restart. Its EXP
 // is left out of the 1 and 5 min bars, so the gap shows as blank instead of one tall bar; totals and rates keep it.
 const CHART_GAP_MS=45000;
+// How many 0.01% steps a typical minute of the last hour gained: the median filled 1 min bar, or the cards' recent pace
+// while fewer than 5 bars are filled. Infinity when the level's requirement is unknown or nothing was gained yet.
+function stepsPerMinute(p,tracked) {
+  const step=p.reading?.estimated_exp?.requirement?.to_next/10000;
+  if(!(step>0))return Infinity;
+  const rows=(tracked?.chart_intervals ?? []).map(g=>({gain:g,connect_previous:true}));
+  const bars=(bucketHistory(rows,Date.parse(tracked?.as_of),60,3600)?.bins ?? []).map(b=>b.value).filter(v=>v>0).sort((a,b)=>a-b);
+  const perMinute=bars.length>=5?bars[bars.length>>1]:p.responsive_pace?.estimates?.exp_per_hour?.value?.approximate/60;
+  return perMinute>0?perMinute/step:Infinity;
+}
 function bucketHistory(history,anchor,seconds,rangeSeconds=null) {
   const range=rangeSeconds ?? ({60:1800,300:7200,1800:86400})[seconds];
   if(!range || !Number.isFinite(anchor))return null;

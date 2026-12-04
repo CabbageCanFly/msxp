@@ -41,9 +41,12 @@ function player(changes={}){return {channel:'alpha',character:{label:'Main'},sou
   estimates:{exp_per_hour:{value:{approximate:2000},requirement:{version:'test'},hypotheses:{}},percentage_per_hour:{value:{approximate:12}},eta:{seconds:{approximate:900}}},...changes};}
 
 test('profile chart opens on 1 min bars while EXP is being read, else on 24h, and a pressed interval stays',async()=>{
-  const opened=async(minutesAgo,served='2026-01-01T12:00:00Z',changes={},trackedHours=0)=>{
+  // perMinute: EXP gained each minute of the last hour, read every 20 s.
+  const opened=async(minutesAgo,served='2026-01-01T12:00:00Z',changes={},trackedHours=0,perMinute=0)=>{
     const reading={...player().reading,timestamp:new Date(Date.parse(served)-minutesAgo*60000).toISOString(),...changes};
-    const tracked_history={buckets:Array.from({length:48},(_,i)=>({chart_value:i<trackedHours*2?{approximate:5000}:null}))};
+    const at=s=>new Date(Date.parse(served)-s*1000).toISOString();
+    const tracked_history={as_of:served,buckets:Array.from({length:48},(_,i)=>({chart_value:i<trackedHours*2?{approximate:5000}:null})),
+      chart_intervals:perMinute?Array.from({length:180},(_,i)=>({start:at(3600-i*20),end:at(3580-i*20),value:{approximate:perMinute/3}})):[]};
     const p=page('player',async()=>({ok:true,json:async()=>({player:player({reading}),served_at:served,tracked_history})}),'?defaults');
     await new Promise(setImmediate);return p;
   };
@@ -53,17 +56,27 @@ test('profile chart opens on 1 min bars while EXP is being read, else on 24h, an
   assert.match((await opened(30)).elements['overlay-url'].value,/interval=1800&range=1440/);
   assert.equal((await opened(10)).run('bucketSeconds'),60);
   assert.equal((await opened(11)).run('bucketSeconds'),1800);  // The last hour would be mostly empty.
-  // Only the % read: 5 min bars, since a minute holds 0 or 1 of its 0.01% steps. Offline it is 24h like everyone.
-  assert.equal((await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'})).run('bucketSeconds'),300);
-  assert.equal((await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'},3.5)).run('bucketSeconds'),300);
-  assert.equal((await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'},4)).run('bucketSeconds'),1800);  // A day worth showing.
-  // Live with only the % read: Pace first, and the overlay builder offers General + Pace.
-  const high=await opened(2,undefined,{exp:null,evidence:'strict_percentage_only'});
-  assert.equal(high.run('chartMode'),'pace');assert.match(high.elements['overlay-url'].value,/layout=chart&plot=pace/);
-  assert.equal((await opened(30,undefined,{exp:null,evidence:'strict_percentage_only'})).run('chartMode'),'exp');  // Offline: the day.
+  // Only the % read: it depends on how many 0.01% steps a minute's bar holds. Lv. 92 (a 5,265 EXP step) gaining one a
+  // minute is a picket fence: Pace first, the overlay builder on the EXP chart's Pace, and its EXP view on 5 min bars or 24h.
+  const pct=to_next=>({exp:null,evidence:'strict_percentage_only',estimated_exp:{value:{approximate:1000000},requirement:{to_next}}});
+  const high=await opened(2,undefined,pct(52650000),0,5265);
+  assert.equal(high.run('chartMode'),'pace');assert.equal(high.run('bucketSeconds'),300);
+  assert.match(high.elements['overlay-url'].value,/layout=chart&plot=pace/);
+  assert.equal((await opened(2,undefined,pct(52650000),3.5,5265)).run('bucketSeconds'),300);
+  assert.equal((await opened(2,undefined,pct(52650000),4,5265)).run('bucketSeconds'),1800);  // A day worth showing.
+  // Lv. 79 (a 333 EXP step) gaining 3,000 a minute holds 9 steps per bar: 1 min bars, as with exact EXP.
+  const mid=await opened(2,undefined,pct(3330000),0,3000);
+  assert.equal(mid.run('chartMode'),'exp');assert.equal(mid.run('bucketSeconds'),60);
+  // A new stream with under 5 filled bars is judged by the cards' recent pace.
+  const fresh=changes=>opened(2,undefined,changes,0,0);
+  const early=await page('player',async()=>({ok:true,json:async()=>({player:player({reading:{...player().reading,timestamp:'2026-01-01T11:58:00Z',...pct(52650000)},
+    responsive_pace:{estimates:{exp_per_hour:{value:{approximate:300000}}}}}),served_at:'2026-01-01T12:00:00Z',tracked_history:{as_of:'2026-01-01T12:00:00Z',buckets:[],chart_intervals:[]}})}),'?defaults');
+  await new Promise(setImmediate);assert.equal(early.run('chartMode'),'pace');  // 5K a minute: about 1 step.
+  assert.equal((await fresh(pct(null))).run('chartMode'),'exp');  // Unknown requirement: bars.
+  assert.equal((await opened(30,undefined,pct(52650000),0,5265)).run('chartMode'),'exp');  // Offline: the day.
   assert.equal((await opened(2)).run('chartMode'),'exp');
   assert.equal((await opened(2,undefined,{},8)).run('bucketSeconds'),60);  // Exact EXP: minutes stay meaningful.
-  assert.equal((await opened(30,undefined,{exp:null,evidence:'strict_percentage_only'})).run('bucketSeconds'),1800);
+  assert.equal((await opened(30,undefined,pct(52650000))).run('bucketSeconds'),1800);
   const p=await opened(2);
   p.bucketButtons[1].listeners.click();assert.equal(p.run('bucketSeconds'),300);
   p.render(player({reading:{...player().reading,timestamp:'2025-12-30T00:00:00Z'}}));assert.equal(p.run('bucketSeconds'),300);

@@ -12,10 +12,14 @@ remain separate. This is captured EXP history, not exact EXP earned today.
 **Which view a profile opens on** (2026-12-03). The minute views end now, so they are empty for any
 streamer who stopped reading more than an hour ago. A profile therefore opens on 1 min bars over the
 last hour when its latest reading is at most 10 minutes old, and otherwise on 30 min bars over 24 hours.
-When only the percentage is read (high levels, e.g. Lv. 91-92 on 2026-12-03), the last hour opens on 5 min
-bars instead: EXP then moves in 0.01% steps (about 5K EXP at Lv. 92, roughly a minute's gain), so 1 min bars
-were all one step high or empty, a picket fence; 5 min bars hold 3-5 steps and show the pace. Once 8 of such a
-profile's 48 half-hour bars hold EXP (4 hours; streams lasted a median 4.3 h), it opens on the 24 h view instead.
+When only the percentage is read, EXP moves in 0.01% steps, and what matters is how many a minute holds,
+not the level or the missing EXP number. The page takes the median filled 1 min bar of the last hour (or the
+cards' recent pace while fewer than 5 bars are filled) in steps: at 5 or more the profile opens on 1 min bars like
+anyone else; below that the bars are a picket fence of one-step and empty bars, and it opens on **Pace**.
+Measured on production (2026-12-03, every live %-only streamer): Lv. 91-92 held 1-2 steps a minute (a step is
+2.5-5.3K EXP), Lv. 69-85 held 9-21 (a step is 196-459 EXP), so Lv. 79 keeps its bars and Lv. 90+ gets Pace. The
+EXP view of a Pace profile opens on 5 min bars (4-9 steps at Lv. 91-92), or on the 24 h view once 8 of its 48
+half-hour bars hold EXP (4 hours; streams lasted a median 4.3 h). An unknown requirement keeps the bars.
 On 2026-12-03 that was 7 bars for one Lv. 92 streamer and 14 and 34 for two Lv. 91 ones. (The history's `coverage_seconds`
 is not that count: it read 24-29 h for all three; what it measures was not investigated.)
 It is decided once, when the page's data first arrives; a pressed interval wins, and the overlay builder
@@ -42,7 +46,7 @@ ends on the last whole minute, the cards at the latest reading). The explanation
 rather than in the label. With only the % read,
 10 minutes hold about 9 of the 0.01% steps at Lv. 92, so the line shows the pace the 1 min bars could not.
 More than 2 hours would mean a longer recent replay on the server for every live channel; not measured yet.
-A live profile with only the % read opens on Pace (its EXP view still follows the bar rules above), and its
+A live profile whose minute bars hold under 5 steps opens on Pace (see above), and its
 overlay builder starts on the **EXP chart** layout with **Graph: Pace** (`?layout=chart&plot=pace`): the Pace line
 with the same choices (`pacewindow=5|10|15|30|60`, `pacerange=5|10|15|30|60|120`), the bars' axis, a smooth
 line with a fading fill, and the latest pace at the top right. It redraws only when a reading, a choice or the size
