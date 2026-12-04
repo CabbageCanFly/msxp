@@ -847,7 +847,8 @@ html, body.product { overflow-x:clip; }
 .character-controls label { position:relative; }
 .search-key { position:absolute; right:8px; top:50%; transform:translateY(-50%); min-width:9px; padding:0 4px; border:1px solid var(--line-strong); border-radius:4px; color:var(--text-muted); font:700 11px/16px var(--font-ui); text-align:center; opacity:.7; pointer-events:none; }
 #character-filter:is(:focus,:not(:placeholder-shown)) + .search-key { display:none; }
-@media(hover:hover) { #character-filter { padding-right:30px; } }  /* Room for the hint, so the placeholder never runs under it. */
+/* Room for the hint only while it shows, so the placeholder never runs under it and the clear button keeps its place. */
+@media(hover:hover) { #character-filter:placeholder-shown:not(:focus) { padding-right:30px; } }
 @media(hover:none) { .search-key { display:none; } }
 /* "Online sort" shares the presence filter's pill; its dot is lit while on, like a level badge's light. */
 #online-first[aria-pressed="true"]::before { background:var(--green); box-shadow:0 0 5px 1px #b6e65b8c; }
