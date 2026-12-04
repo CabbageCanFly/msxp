@@ -102,6 +102,8 @@ def test_saved_stream_recognition_and_rejection(readers,case):
         if kind=='full_exp':assert int(field['exp'])==expected['exp']
     if 'level' in expected:
         assert (result.get('neural_level') or {}).get('level')==expected['level']
+    if 'visual_level' in expected:
+        assert result['visual_level']==expected['visual_level']
     if 'name' in expected:
         evidence=result['character_name']['evidence']
         assert evidence['name']==expected['name']

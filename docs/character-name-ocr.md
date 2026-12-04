@@ -1,5 +1,24 @@
 # Offline character-name OCR
 
+## Bottom-edge name crops (2026-12-04)
+
+The automatic status-name crop now trims bottom overflow up to the larger of
+two pixels or 6% of the HP-to-MP anchor distance (9 pixels in the measured 1080p
+case). This supersedes the two-pixel limit below and retains about two thirds of
+the inferred crop. It uses only visible source pixels; no letters are completed
+or substituted. Manual crops and other out-of-frame edges remain strict.
+Exact name matching, OCR confidence and independent-frame confirmation remain
+unchanged. Clipped text can still be misread with high confidence; this bounded
+recovery is not a guarantee of identity accuracy across arbitrary cutoffs.
+
+The development case also needed the [level-padding fix](layout-first-hud.md#bottom-edge-crop-padding-2026-12-04):
+the level crop extended four pixels below the broadcast, and the name crop nine.
+All five fresh frames recovered the exact name, badge level 52 and
+492,698 EXP [62.40%] through the production capture reader locally. Three are
+private lossless regressions. No streamer exception, alias or extra recognition
+pass is added; existing known-name retries still follow their ordinary rules.
+Production deployment and live recovery after deployment remain untested.
+
 ## Calibrated status-name 0/O correction (2026-11-08)
 
 Live capture can now attach separate pixel-shape evidence for a bounded `0`/`O`

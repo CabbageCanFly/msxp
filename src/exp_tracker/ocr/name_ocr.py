@@ -27,8 +27,8 @@ def name_region(layout, size):
     # shortcut: name beneath job in the Classic status panel; other UI needs a manual region.
     box = [round(hp['x'] - 1.28 * step), round(hp['y'] + .10 * step),
            round(hp['x'] - .06 * step), round(hp['y'] + .265 * step)]
-    # Slight HP anchor drift can put the name's bottom padding outside a flush frame.
-    if size[1] < box[3] <= size[1] + 2:
+    # Keep at least about two thirds of the name crop; exact OCR matching still establishes identity.
+    if size[1] < box[3] <= size[1] + max(2, round(.06 * step)):
         box[3] = size[1]
     return dict(box=checked_box(box, size), ownership='status_panel_candidate',
                 anchors=layout['anchors'], anchor_step=step)

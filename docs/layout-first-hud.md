@@ -1,5 +1,38 @@
 # Layout-first HUD recognition
 
+## Bottom-edge crop padding (2026-12-04)
+
+A broadcast can cut off the inferred level crop's padding while leaving the orange
+badge fully visible. The shared HUD binder now trims a bottom overflow of at most
+4% of the HP-to-MP anchor distance (about 6 pixels at the measured 1080p scale).
+The locator supplies that level crop only when all four orange badge edges remain
+strictly inside the visible crop. Missing or edge-touching tiles supply no level
+crop to either reader. Larger overflows, other edges and EXP bounds remain strict.
+Both layout-first and ordinary full-frame scans use this check; no extra OCR call
+or change to the digit model, confidence gates, identity matching or level guard
+is introduced. Automatic status-name crops have a separate bounded trim described
+in [character-name OCR](character-name-ocr.md#bottom-edge-name-crops-2026-12-04).
+
+Three private full-frame regressions assert the exact name, badge level, EXP and
+public numerical eligibility through the real capture pipeline. Synthetic 720p
+and 1080p cases with clipped or missing badges remain without a level crop.
+Before/after capture replay recovered all five affected frames. The HUD count,
+badge/neural levels, EXP pair and name outputs stayed identical on 87 controls:
+79 saved frames and eight fresh frames from four other live streams. A disposable
+SQLite replay retained the character ID and confirmed its old level 38 to 52 on
+the second recovered frame, preserving the ordinary level hold on the first.
+These are bounded development checks, not a general accuracy guarantee. A local
+synthetic geometry benchmark measured about 28 microseconds per call before and
+after; no end-to-end production capacity benchmark was performed.
+Production deployment and live recovery after deployment are not tested here.
+
+Validation: the full parallel suite passed 3,794 tests, skipped 78 (68 missing
+historical sample crops, six Linux-only and four sandbox/OS restrictions), and
+retained one known expected OCR failure. Its eight permission-related failures
+all passed outside the sandbox. Four separately isolated timeout/interrupt cases
+also passed: 3,806 passes across the suite and required reruns. The new private
+fixtures are committed locally in the private data repository, without pushing.
+
 ## Level badge fallback digit checks
 
 When the initial neutral level passes cannot form a consensus, a fallback whole-number

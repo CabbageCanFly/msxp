@@ -96,6 +96,11 @@ def layouts(tokens, size, *, deduplicate=True):
                     if lv is not None:
                         boxes['level']=(lv['x']+.29*field_step,lv['y']-.04*field_step,
                                         lv['x']+.62*field_step,lv['y']+.17*field_step)
+                    trimmed = False
+                    if lv is not None and height < boxes['level'][3] <= height + .04*field_step:
+                        x0,y0,x1,_=boxes['level']
+                        boxes['level']=(x0,y0,x1,height)
+                        trimmed = True
                     if any(x0 < 0 or y0 < 0 or x1 > width or y1 > height
                            for x0,y0,x1,y1 in boxes.values()):
                         continue
@@ -104,6 +109,7 @@ def layouts(tokens, size, *, deduplicate=True):
                     regions.setdefault('level',None)
                     candidate = dict(regions=regions, anchor_step=field_step,
                                      anchors={"hp":hp,"mp":mp,"exp":exp,"lv":lv})
+                    if trimmed: candidate['level_bottom_trimmed']=True
                     if correction: candidate['anchor_correction']=correction
                     if lv is None: candidate['anchor_mode']='hp_mp_exp'
                     if candidate not in candidates:
@@ -216,6 +222,14 @@ def locate_from_tokens(image,pages):
         candidates.extend(layouts(tokens, image.size,deduplicate=False))
     # Both scales must contribute to uniqueness, including partly obscured HUDs.
     found=merge_layouts(candidates,image.size)
+    for candidate in found:
+        region=candidate['regions']['level']
+        if candidate.get('level_bottom_trimmed') and region is not None:
+            crop=image.crop(region.pixels(*image.size))
+            tile=level_tile_box(crop)
+            # Trimming padding is safe only while every orange badge edge remains inside real pixels.
+            if tile is None or not (0<tile[0]<tile[2]<crop.width and 0<tile[1]<tile[3]<crop.height):
+                candidate['regions']['level']=None
     if (len(found)!=1 or found[0]['regions']['level'] is not None
             or found[0].get('anchor_mode')!='hp_mp_exp' or found[0].get('level_ambiguous')):
         return found

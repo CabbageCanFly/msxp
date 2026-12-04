@@ -184,6 +184,31 @@ def test_outside_frame_is_not_clamped_into_plausible_crop():
     assert not hud.layouts(anchors(10,10),(500,200))
 
 
+@pytest.mark.parametrize('scale',[1,2/3])
+@pytest.mark.parametrize('badge_bottom',[1076,1080,None])
+def test_bottom_padding_trim_requires_a_complete_visible_badge(scale,badge_bottom):
+    size=(round(1920*scale),round(1080*scale))
+    image=Image.new('RGB',size)
+    tokens=anchors(700*scale,1048*scale,150*scale)
+    if badge_bottom is not None:
+        image.paste((240,120,20),tuple(round(n*scale) for n in (465,1058,495,badge_bottom)))
+    found=hud.locate_from_tokens(image,[tokens])
+    assert len(found)==1 and found[0]['level_bottom_trimmed']
+    level=found[0]['regions']['level']
+    if badge_bottom==1076:
+        assert level is not None and level.pixels(*size)[3]==size[1]
+    else:
+        assert level is None  # No Tesseract or neural retry may read a cut-off badge.
+    extended=(size[0],size[1]+50)
+    assert found[0]['regions']['exp'].pixels(*size)==hud.layouts(tokens,extended)[0]['regions']['exp'].pixels(*extended)
+
+
+def test_bottom_trim_does_not_relax_other_edges_or_larger_overflow():
+    assert not hud.layouts(anchors(700,1051,150),(1920,1080))
+    assert not hud.layouts(anchors(700,1048,150),(1100,1080))
+    assert not hud.layouts(anchors(100,1048,150),(1920,1080))
+
+
 @pytest.mark.parametrize('text,expected',[('HP:','HP'),('MP5/5','MP'),('EXP123','EXP'),
                                           ('LV.','LV'),('EXPERIENCE',None),('MPOWER',None)])
 def test_anchor_prefix_is_bounded(text,expected):

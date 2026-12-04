@@ -109,6 +109,7 @@ All original capture pixels are retained losslessly; generated RGBA/PGM files ca
 | Compact live regressions (28.5 MB) | `samples/live-regression/` | Restore with `msxp test-data`; the private manifest holds the labels and provenance |
 | Faint status-name stroke, 3 frames at 720p (1.5 MB) | `samples/live-regression/faint-name-stroke/` | Restore with `msxp test-data`; an extension manifest there adds the cases without changing the base one |
 | 1440p read at 1080p, 3 frames (5.0 MB) | `samples/live-regression/downscaled-1440p/` | Restore with `msxp test-data`; an extension manifest there adds the cases. Recreate from a paired recording with the capture FFmpeg filter |
+| Bottom-edge HUD, 3 frames and manifest (3,553,758 bytes) | `samples/live-regression/bottom-edge-hud/` | Private fixture commit `ac6c5cf3`, local and unpushed; restore becomes available elsewhere after the owner pushes it |
 | Safari browser replays (139 MB) | `samples/safari/` | Restore with `msxp test-data`; lossless HUD PNGs, original pickup archives and private labels |
 
 `tools/rebuild_fixture_crops.py --check` regenerates every crop from its saved full frame (or recording fallback) and compares pixels
