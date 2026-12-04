@@ -347,7 +347,7 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .mini-chart .none { fill:#56637d; opacity:.45; }
 /* One inset for the whole panel, as the cards above use: pills, axis labels, data edge, small chart and note all sit
    25 px inside the panel (20 px on phones). The SVG is 13 px in; its labels end 50 px and its plot 12 px from its edges. */
-#history-controls { align-items:flex-start; padding-left:25px; padding-right:25px; }
+#history-controls { position:relative; align-items:flex-start; padding-left:25px; padding-right:25px; }
 @media(max-width:650px) {
   #history-controls { padding-left:20px; padding-right:20px; }
   .history-board .history-chart { padding-left:7px; padding-right:7px; }
@@ -357,6 +357,13 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .pip { position:relative; flex:none; margin:0 0 0 auto; width:230px; height:64px; border:1px solid var(--line); border-radius:10px;
   background:var(--surface-raised); box-shadow:0 4px 14px rgba(0,0,0,.28); transition:border-color .15s; }
 .pip:has(.pip-swap:is(:hover, :focus-visible)) { border-color:var(--gold); }
+/* Expanded, over the chart's top right (drawPip decides it fits): the pill row keeps a pill's height. */
+.pip.pip-float { position:absolute; top:12px; right:25px; z-index:2; transition:border-color .15s, opacity .2s; }
+.pip.pip-float[data-dim="true"]:not(:hover, :focus-within) { opacity:.22; }
+.history-chart .empty-title { fill:var(--text); font:800 16px var(--font-ui); }
+.history-chart .empty-detail { fill:var(--text-muted); font:600 13px var(--font-ui); }
+.history-chart .empty-link { fill:var(--gold); font:700 13px var(--font-ui); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.history-chart .empty-link:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
 .pip-swap { all:unset; box-sizing:border-box; width:100%; height:100%; padding:6px 30px 4px 10px; display:grid; grid-template:auto 1fr / 1fr auto; column-gap:8px;
   color:var(--gold); font:700 10px/1.2 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; cursor:pointer; border-radius:inherit; }
 .pip-swap:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }

@@ -2661,6 +2661,21 @@ test("a new stream's small Pace view spans its few minutes, growing to 2h",()=>{
     const p=page('player');p.context.fixture={history,player:player({latest_attempt_at:iso(minutes*60)})};
     p.run('data=fixture;chartMode="exp";drawHistory()');return p.run('pipParts').label.textContent;
   };
-  assert.equal(label(4),'Pace · last 4 min');assert.equal(label(8),'Pace · last 10 min');assert.equal(label(32),'Pace · last 35 min');
-  assert.equal(label(62),'Pace · last 1h 5m');assert.equal(label(125),'Pace · last 2h');
+  // What the profile's Pace chart draws: from the first whole minute (so 4 min of readings span 3).
+  assert.equal(label(4),'Pace · last 3 min');assert.equal(label(8),'Pace · last 10 min');assert.equal(label(32),'Pace · last 35 min');
+  assert.equal(label(62),'Pace · last 1h 5m');assert.equal(label(140),'Pace · last 2h');
+  // The overlay's Pace graph spans the same, not a fixed 2h.
+  const history=Array.from({length:96},(_,i)=>({connect_previous:i>0,timestamp:iso(i*20+20),gain:i?{start:iso(i*20),end:iso(i*20+20),value:{approximate:5000}}:null}));
+  const o=page('overlay');o.context.fixture={history,player:player({latest_attempt_at:iso(32*60)})};
+  o.run('data=fixture;drawOverlayPace(el("overlay-chart"),7200)');
+  assert.equal(o.elements['overlay-chart'].children.filter(n=>/pace-time/.test(n.attributes.class)).map(n=>n.textContent).join(),'35 min ago,now');
+});
+
+test('an offline Pace chart says so and links to History; an empty bar view hides',()=>{
+  const p=page('player');
+  p.context.fixture={history:[],player:player({latest_attempt_at:new Date(Date.now()-3*86400000).toISOString()})};
+  p.run('data=fixture;chartMode="pace";drawHistory()');
+  const texts=p.elements['history-chart'].children.map(n=>[n.attributes.class,n.textContent]);
+  assert.deepEqual(texts.map(t=>t[1]),['No EXP in the last 2 hours','Last seen 3d ago','See past days in History']);
+  assert.equal(p.run('pipParts').box.hidden,true);
 });
