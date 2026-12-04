@@ -20,6 +20,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   const chartButtons=[15,30,60,720,1440].map(minutes=>Object.assign(new Element(),{dataset:{chartWindow:String(minutes)}}));
   const colorInputs=['background','header','graph','bar','text','level','badge'].map(color=>Object.assign(new Element('input'),{dataset:{color}}));
   const themeButtons=['night','day','red','green','blue','purple'].map(value=>Object.assign(new Element('button'),{dataset:{value},closest:()=>({dataset:{option:'theme'}})}));
+  const chartLayoutButton=Object.assign(new Element('button'),{dataset:{value:'chart'},closest:()=>({dataset:{option:'layout'}})});
   const characterSortButtons=['name','level','recent'].map(value=>Object.assign(new Element(),{dataset:{characterSort:value}}));
   const pathname=view==='overlay'?'/live/overlay/alpha':view==='board'?'/':'/stream/alpha';
   const modes=['streamers','characters'].map(mode=>{const button=new Element();button.dataset.mode=mode;return button;});
@@ -28,7 +29,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
     history:{state:historyState,length:1,go:steps=>visits.push(['go',steps]),pushState:(s,t,u)=>{context.history.state=s;context.history.length++;visits.push(['push',String(u)]);},replaceState:(s,t,u)=>{context.history.state=s;visits.push(['replace',String(u)]);}},
     sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
     navigator:{},addEventListener:(name,fn)=>{events[name]=fn;},document:{documentElement:{dataset:api==null?{}:{api}},body:Object.assign(new Element('body'),{dataset:view==='overlay'?{view}:{view,loading:''}}),hidden:false,addEventListener:(name,fn)=>{events[name]=fn;},getElementById:id=>elements[id]??=new Element(),
-      querySelectorAll:selector=>selector==='[data-color]'?colorInputs:selector==='[data-option] button'?themeButtons:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-pace-window]'?paceWindowButtons:selector==='[data-pace-range]'?paceRangeButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
+      querySelectorAll:selector=>selector==='[data-color]'?colorInputs:selector==='[data-option] button'?[...themeButtons,chartLayoutButton]:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-pace-window]'?paceWindowButtons:selector==='[data-pace-range]'?paceRangeButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
     fetch:fetcher,setInterval:()=>{},setTimeout:(fn,delay)=>{timers.push(delay);return timers.length;},clearTimeout:()=>{}});
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-style.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-stats.js',import.meta.url),'utf8'),context);
@@ -36,7 +37,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   vm.runInContext(source,context);
   // Most cases below were written against the original 5 minute card and chart windows with 1 minute bars.
   if(view==='player' && !search.includes('defaults'))vm.runInContext('windowMinutes=5;lineWindow=5;chartWindow=5;bucketSeconds=60;bucketDecided=true',context);
-  return {context,elements,timers,buttons,colorInputs,themeButtons,bucketButtons,paceWindowButtons,paceRangeButtons,chartButtons,characterSortButtons,modes,events,visits,images,run:expression=>vm.runInContext(expression,context),render:player=>{context.fixture={player};vm.runInContext('data=fixture;receivedAt=0;renderPlayer()',context);}};
+  return {context,elements,timers,buttons,colorInputs,themeButtons,chartLayoutButton,bucketButtons,paceWindowButtons,paceRangeButtons,chartButtons,characterSortButtons,modes,events,visits,images,run:expression=>vm.runInContext(expression,context),render:player=>{context.fixture={player};vm.runInContext('data=fixture;receivedAt=0;renderPlayer()',context);}};
 }
 function player(changes={}){return {channel:'alpha',character:{label:'Main'},source_kind:'twitch',reading:{exp:'71441',percentage:'5.90',bp:590,evidence:'strict_full',timestamp:'2026-01-01T00:00:00Z',level:{value:60,status:'agreement'}},
   age_seconds:1,stale:false,stale_after_seconds:45,activity:{state:'waiting'},segment:{readings:3,difference_percentage_points:'0.05',span_seconds:{approximate:30}},
@@ -59,11 +60,13 @@ test('profile chart opens on 1 min bars while EXP is being read, else on 24h, an
   assert.equal((await opened(10)).run('bucketSeconds'),60);
   assert.equal((await opened(11)).run('bucketSeconds'),1800);  // The last hour would be mostly empty.
   // Only the % read: it depends on how many 0.01% steps a minute's bar holds. Lv. 92 (a 5,265 EXP step) gaining one a
-  // minute is a picket fence: Pace first, the overlay builder on the EXP chart's Pace, and its EXP view on 5 min bars or 24h.
+  // minute is a picket fence: Pace first, and its EXP view on 5 min bars or 24h. The overlay builder stays on General
+  // (a URL without options), with Pace preselected for the EXP chart layout.
   const pct=to_next=>({exp:null,evidence:'strict_percentage_only',estimated_exp:{value:{approximate:1000000},requirement:{to_next}}});
   const high=await opened(2,undefined,pct(52650000),0,5265);
   assert.equal(high.run('chartMode'),'pace');assert.equal(high.run('bucketSeconds'),300);
-  assert.match(high.elements['overlay-url'].value,/layout=chart&plot=pace/);
+  assert.doesNotMatch(high.elements['overlay-url'].value,/layout=|plot=|pace/);  // General, with its bars' interval only.
+  high.chartLayoutButton.listeners.click();assert.match(high.elements['overlay-url'].value,/\?layout=chart&plot=pace&/);
   assert.equal((await opened(2,undefined,pct(52650000),3.5,5265)).run('bucketSeconds'),300);
   assert.equal((await opened(2,undefined,pct(52650000),4,5265)).run('bucketSeconds'),1800);  // A day worth showing.
   // Lv. 79 (a 333 EXP step) gaining 3,000 a minute holds 9 steps per bar: 1 min bars, as with exact EXP.
@@ -2594,6 +2597,8 @@ test('Pace average and range reach the profile chart and the overlay URL; Bars t
   assert.equal(Math.round(short.points.at(-1).value),900000);
   p.render(player());
   p.run('paceWindow=5;paceRange=30;syncBuilder(true)');
+  assert.doesNotMatch(p.elements['overlay-url'].value,/pace/);  // General doesn't read the Pace options.
+  p.chartLayoutButton.listeners.click();
   assert.match(p.elements['overlay-url'].value,/layout=chart&plot=pace&pacerange=30&pacewindow=5/);
   const o=page('overlay',undefined,'?layout=chart&plot=pace');
   o.context.fixture={history,player:player({latest_attempt_at:new Date(t0+3600000).toISOString()})};

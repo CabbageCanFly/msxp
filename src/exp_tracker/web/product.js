@@ -1478,7 +1478,8 @@ if(view==='player') {
   const frame=el('overlay-preview');
   const overlayURL=()=>{
     const q=new URLSearchParams();
-    for(const [key,allowed] of Object.entries(OVERLAY_CHOICES))if(builder[key]!==allowed[0])q.set(key,builder[key]);
+    const chartOnly=new Set(builder.layout==='chart'?[]:['plot','pacerange','pacewindow']);  // Only the EXP chart reads them.
+    for(const [key,allowed] of Object.entries(OVERLAY_CHOICES))if(builder[key]!==allowed[0] && !chartOnly.has(key))q.set(key,builder[key]);
     for(const key of OVERLAY_COLORS)if(builder[key])q.set(key,builder[key]);
     OverlayStats.query(q,builder);
     if(el('overlay-character').value)q.set('character',el('overlay-character').value);
@@ -1488,7 +1489,9 @@ if(view==='player') {
     const scale=Math.min(1,((el('overlay-stage').clientWidth || 524)-26)/frame.width);
     frame.style.transform=`scale(${scale})`;el('overlay-stage').style.height=`${Math.ceil(frame.height*scale)+26}px`;
   }
-  syncBuilder=pace=>{if(pace && builder.layout==='card')Object.assign(builder,{layout:'chart',plot:'pace'});updateBuilder();};  // The overlay builder transfers the chart's interval and window, including the opening choice.
+  // The overlay builder transfers the chart's interval and window, including the opening choice. It always opens on
+  // General; a profile that opens on Pace preselects Pace as the EXP chart's graph, should that layout be picked.
+  syncBuilder=pace=>{if(pace)builder.plot='pace';updateBuilder();};
   function updateBuilder() {
     builder.interval=String(bucketSeconds);builder.range=String(bucketSeconds===1800?longChartWindow:chartWindow);
     builder.pacewindow=String(paceWindow);builder.pacerange=String(paceRange);

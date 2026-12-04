@@ -53,8 +53,9 @@ Sending 3 hours of intervals instead was measured and set aside: about 5 KB more
 to every profile and overlay, about 5% more data. Points already drawn never change as time passes (0 EXP/h over 30
 shared minutes, 2026-12-04). The explanation sits behind an ⓘ in the note rather than in the label. With only the
 % read, 10 minutes hold about 9 of the 0.01% steps at Lv. 92, so the line shows the pace the 1 min bars could not.
-A live profile whose minute bars hold under 5 steps opens on Pace (see above), and its
-overlay builder starts on the **EXP chart** layout with **Graph: Pace** (`?layout=chart&plot=pace`): the Pace line
+A live profile whose minute bars hold under 5 steps opens on Pace (see above). Its overlay builder still opens on
+**General**, like every profile, with **Graph: Pace** preselected should the **EXP chart** layout be picked
+(`?layout=chart&plot=pace`; the Pace options stay out of other layouts' URLs, which don't read them): the Pace line
 with the same choices (`pacewindow=5|10|15|30|60`, `pacerange=5|10|15|30|60|120`), the bars' axis, a smooth
 line with a fading fill, and the latest pace at the top right. It redraws only when a reading, a choice or the size
 changes (the overlay renders every second), and its latest-point dot pulses twice per new reading, then stays still.
