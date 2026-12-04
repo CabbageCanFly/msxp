@@ -10,6 +10,7 @@ import uuid
 
 from ..identity.automatic_adoption import APP, ownership, marker, states, state as adopted_state
 from ..identity.floor_repair import database_digest, digest
+from . import streamer_aliases
 from .schema import MIGRATION_11
 from .store import Store, utc
 from ..runtime.video import Source
@@ -120,6 +121,8 @@ def preview(store, raw):
     if action=='roster_add':
         if before:raise ValueError('streamer already has roster settings; edit it instead')
         historical=store.db.execute('SELECT id FROM streamers WHERE login=?',(login,)).fetchone()
+        if not historical and (former:=streamer_aliases.load(store).get(login)):
+            raise ValueError(f'{login} is a former username of {former["channel"]}; review that alias before adding it')
         value=dict(channel=login,origin='existing' if historical else 'discovered',tracking_enabled=False,
                    public_visible=True,automatic_characters=not historical,**DEFAULTS)
     else:

@@ -1,8 +1,36 @@
 # Twitch username changes
 
+## Rename (the usual case)
+
+When a streamer changes their Twitch username, rename the existing profile in place.
+Nothing needs to be tracked under the new username first.
+
+```powershell
+.\msxp server streamer rename Streamer_A --into Streamer_B --preview
+.\msxp server streamer rename Streamer_A --into Streamer_B --apply --backup private/before-username-rename.sqlite3
+```
+
+Preview is read-only and lists the profile's characters. `--apply` makes a new, checked
+SQLite backup, then drains only this channel: it pauses tracking and waits until the
+running tracker confirms that any in-flight capture has been saved. The login is then
+changed in one transaction and tracking resumes under the new username. If the tracker
+is not running or cannot drain within three minutes, the rename is refused and the
+tracking setting is restored.
+
+The streamer row keeps its ID, so every character, session, reading, job and daily
+point stays exactly as it was. The old username is recorded in `streamer_renames` and
+works like a merged one: old URLs redirect, the profile lists `previous_usernames` and
+search finds it. Renaming back to an earlier username removes that alias. A username
+that is another profile's former name, or already has a profile, is refused; adding a
+former username as a new streamer is refused too, so a recycled Twitch name needs an
+explicit review. Neither service needs restarting for a rename.
+
+## Merge (both usernames already tracked)
+
+If the new username was already tracked as its own profile, merge the two instead.
 Use an explicit operator-reviewed merge, never level/EXP similarity, to associate
-an old Twitch username with its current profile. Start tracking the current username
-first and wait until its character is recognized. No additional service is needed.
+an old Twitch username with its current profile. Wait until the current username's
+character is recognized. No additional service is needed.
 
 ```powershell
 .\msxp server streamer merge Streamer_A --into Streamer_B --preview

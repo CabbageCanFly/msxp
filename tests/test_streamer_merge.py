@@ -216,3 +216,76 @@ def test_public_redirects_profiles_metadata_and_daily_history(fixture):
         status,_,body=request((server,None),f'/api/players/streamer_b/daily-history?character={new}&days=365')
         assert status==200 and len(json.loads(body)['points'])==3
         assert request((server,None),f'/api/players/streamer_b?character={other}')[0]==404
+
+
+def test_rename_keeps_the_same_profile_and_ids_and_redirects_the_old_login(fixture):
+    from exp_tracker.api.server import create_server
+    from tests.test_server import request
+    path,old,alt,new,other=fixture
+    with Store(path) as store:
+        sid=store._channel('streamer_a')['id'];before=state(store)
+        plan=merge.rename_preview(store,'streamer_a','streamer_x')
+        assert plan['characters']==['CharA','CharB'] and state(store)==before  # Preview writes nothing.
+        assert merge.rename_commit(store,plan)['saved']
+        assert store._channel('streamer_x')['id']==sid
+        assert [tuple(r) for r in store.db.execute('SELECT * FROM characters ORDER BY id')]==before['characters']
+        assert aliases.load(store)=={'streamer_a':dict(channel='streamer_x',characters={})}
+        assert aliases.canonical(aliases.load(store),'streamer_a',f'character={old}')==('streamer_x',f'character={old}')
+        # A recycled former username is never attached to a new streamer silently.
+        with pytest.raises(ValueError,match='former username'):change(store,'streamer_a',tracking_enabled=False)
+    with create_server(path,port=0,public_only=True) as server:
+        status,headers,_=request((server,None),f'/api/players/streamer_a?character={old}')
+        assert status==307 and headers['Location']==f'/api/players/streamer_x?character={old}'
+    with Store(path) as store:
+        acknowledge(store)
+        merge.rename_commit(store,merge.rename_preview(store,'streamer_x','streamer_a'))  # Renamed back.
+        assert store._channel('streamer_a')['id']==sid and aliases.load(store)=={'streamer_x':dict(channel='streamer_a',characters={})}
+
+
+def test_rename_refusals_and_drain_requirement(fixture):
+    path,*_=fixture
+    with Store(path) as store:
+        with pytest.raises(ValueError,match='already has a profile'):merge.rename_preview(store,'streamer_a','streamer_b')
+        with pytest.raises(ValueError,match='distinct'):merge.rename_preview(store,'streamer_a','streamer_a')
+        with pytest.raises(ValueError,match='unknown channel'):merge.rename_preview(store,'nobody','streamer_x')
+        plan=merge.rename_preview(store,'streamer_a','streamer_x')
+        store.db.execute("UPDATE streamer_runtime SET state='draining'")
+        with pytest.raises(ValueError,match='drained'):merge.rename_commit(store,plan)
+        acknowledge(store);merge.rename_commit(store,plan)
+        with pytest.raises(ValueError,match='former username of streamer_x'):merge.rename_preview(store,'streamer_c','streamer_a')
+        acknowledge(store)
+        merge.rename_commit(store,merge.rename_preview(store,'streamer_c','streamer_y'))
+        with pytest.raises(ValueError,match='former username of streamer_y'):merge.rename_preview(store,'streamer_x','streamer_c')
+
+
+def test_rename_apply_drains_and_resumes_under_the_new_login(fixture,tmp_path,monkeypatch):
+    path,*_=fixture
+    tracking=merge._tracking
+    def coordinator_ack(store,login,enabled,reason):
+        tracking(store,login,enabled,reason);acknowledge(store)
+    monkeypatch.setattr(merge,'_tracking',coordinator_ack)
+    with Store(path) as store:change(store,'streamer_a',tracking_enabled=True)
+    result=merge.rename(path,'streamer_a','streamer_x',tmp_path/'backup.sqlite3')
+    assert result['saved'] and (tmp_path/'backup.sqlite3').is_file()
+    with Store(path) as store:
+        assert roster.entry(store,'streamer_x')['tracking_enabled'] and roster.entry(store,'streamer_a') is None
+
+
+def test_rename_apply_drain_timeout_keeps_the_old_login(fixture,tmp_path):
+    path,*_=fixture
+    with Store(path) as store:change(store,'streamer_a',tracking_enabled=True)
+    with pytest.raises(ValueError,match='did not confirm lane drain'):
+        merge.rename(path,'streamer_a','streamer_x',tmp_path/'backup.sqlite3',timeout=0)
+    with Store(path) as store:
+        assert roster.entry(store,'streamer_a')['tracking_enabled'] and aliases.load(store)=={}
+
+
+def test_merge_after_rename_moves_the_former_login_too(fixture):
+    path,old,alt,new,other=fixture
+    with Store(path) as store:
+        merge.rename_commit(store,merge.rename_preview(store,'streamer_a','streamer_x'))
+        acknowledge(store)
+        merge.commit(store,merge.preview(store,'streamer_x','streamer_b',{old:new}))
+        saved=aliases.load(store)
+        assert {k:v['channel'] for k,v in saved.items()}=={'streamer_a':'streamer_b','streamer_x':'streamer_b'}
+        assert aliases.canonical(saved,'streamer_x',f'character={old}')==('streamer_b',f'character={new}')
