@@ -21,10 +21,10 @@ def test_other_text_and_ambiguous_reads_are_rejected(text):
 
 
 def test_tiers_and_levels_follow_the_table():
-    assert table()['levels'] == {1: 8, 2: 30}
+    assert table()['levels'] == {1: 10, 2: 30}
     assert (tier('Beginner'), tier('Magician'), tier('Cleric')) == (0, 1, 2)
-    assert (min_level('Beginner'), min_level('Rogue'), min_level('Hunter')) == (1, 8, 30)
-    assert (next_level('Beginner'), next_level('Archer'), next_level('Bandit')) == (8, 30, None)
+    assert (min_level('Beginner'), min_level('Rogue'), min_level('Hunter')) == (1, 10, 30)
+    assert (next_level('Beginner'), next_level('Archer'), next_level('Bandit')) == (10, 30, None)
     assert all(j['parent'] is None or tier(j['parent']) == j['tier'] - 1 for j in table()['jobs'].values())
 
 

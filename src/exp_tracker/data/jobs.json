@@ -1,7 +1,7 @@
 {
-  "version": "classic-jobs-v2",
+  "version": "classic-jobs-v3",
   "note": "Status-panel job text. Tier 0 Beginner, 1 first job (Swordsman, Magician, Archer, Rogue: the in-game names, not the class names), 2 second job. 'seen' marks spellings read on stream; add 3rd/4th job when Classic releases them. 'icon' names the skill whose icon (64 px, from the official Classic World class pages) is web/jobs/<slug>.png (slug: lowercase, runs of other characters become '-').",
-  "advancement_levels": {"1": 8, "2": 30},
+  "advancement_levels": {"1": 10, "2": 30},
   "jobs": [
     {"name": "Beginner", "tier": 0, "parent": null, "seen": true, "icon": "Three Snails"},
     {"name": "Swordsman", "tier": 1, "parent": "Beginner", "seen": false, "icon": "Power Strike"},

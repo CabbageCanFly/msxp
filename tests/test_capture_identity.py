@@ -641,52 +641,91 @@ def test_job_line_sits_directly_above_the_name_line():
     assert job_region(layout, (1920, 1080)) == [652, 1048, 774, 1064]  # Name: [652, 1064, 774, 1080].
 
 
-def test_job_reads_are_rare_and_only_move_up_a_tier():
+def test_job_reads_agree_twice_and_only_move_up_a_tier():
     state, image, layout = IdentityCapture('channel'), make_frame(0).image(), candidate()[0]
     def read(text):
         return state.read_job(image, layout, lambda crop: response(text), now)
     now = 0
-    assert state.job_due(None, now) and read('Magiclan')['job'] == 'Magician' and state.job is None  # One read is not enough.
-    assert not state.job_due(None, 59)
-    now = 60; assert state.job_due(None, now); read('Magician'); assert state.job == 'Magician'
-    assert not state.job_due(29, 10_000)  # Below the second-job level: never re-read.
-    assert not state.job_due(31, 179)
-    now = 180; assert state.job_due(31, now); assert read('Cleric')['tier'] == 2 and state.job == 'Magician'
-    assert not state.job_due(31, 239)
-    now = 240; assert state.job_due(31, now); read('Cleric'); assert state.job == 'Cleric'
-    assert not state.job_due(99, 20_000)  # No further job is known yet.
+    assert state.job_due(now) and read('Magiclan')['job'] == 'Magician' and state.job is None  # One read is not enough.
+    now = 20; assert state.job_due(now); read('Magician'); assert state.job == 'Magician'
+    state.level = 29; assert not state.job_due(40)  # Below the second-job level: not read.
+    state.level = 31
+    now = 60; assert state.job_due(now); assert read('Cleric')['tier'] == 2 and state.job == 'Magician'
+    now = 80; assert state.job_due(now); read('Cleric'); assert state.job == 'Cleric'
+    assert not state.job_due(100)  # No further job in Classic yet.
     for now in (20_000, 20_060):read('Beginner')
     assert state.job == 'Cleric'  # A lower tier is a misread, never a demotion.
     assert read('Alpha') == dict(status='unrecognized', job=None, tier=None, text='Alpha', score=.99, box=job_region_box(layout))
-    state.select('Other', NOW.isoformat()); assert state.job is None and state.job_due(None, 0)
-    state.job = state.job_seen = 'Cleric'
-    assert state.job_due(5, 30_000) and state.job is None  # Below Cleric's levels: recreated (opted-in reset), read again.
+    state.select('Other', NOW.isoformat()); assert state.job is None and state.level is None and state.job_due(0)
+    state.job = state.job_seen = 'Cleric'; state.level = 5
+    assert state.job_due(30_000) and state.job is None  # Below Cleric's levels: recreated (opted-in reset), read again.
 
 
-def test_eligible_beginner_waits_for_a_full_frame_to_read_job():
-    from exp_tracker.runtime.capture import identity_doubt
+def scheduled(state, start, end, step=20):
+    """Times at which a capture every `step` seconds reads the job."""
+    times = []
+    for now in range(start, end, step):
+        if state.job_due(now):
+            state.job_checked = now; times.append(now)
+    return times
 
-    state = IdentityCapture('channel', confirmed='Alpha')
+
+@pytest.mark.parametrize('job,level', [('Beginner', 10), ('Magician', 30)])
+def test_job_checks_follow_the_window_after_a_stream_start_then_slow_down(job, level):
+    state = IdentityCapture('channel'); state.job = state.job_seen = job; state.level = level
+    hour = 3600
+    assert len(scheduled(state, 0, hour)) == hour // 20  # Every capture for an hour after the stream starts.
+    later = scheduled(state, hour, 4 * hour)
+    assert {b - a for a, b in zip(later, later[1:])} == {100}  # Every 5 captures (90 s) for three hours.
+    after = scheduled(state, 4 * hour, 5 * hour)
+    assert {b - a for a, b in zip(after, after[1:])} == {120}  # Then every 2 minutes, for good.
+
+
+def test_a_level_up_or_a_new_stream_restarts_the_hour_of_job_checks():
+    state = IdentityCapture('channel'); state.job = state.job_seen = 'Magician'; state.level = 30
+    scheduled(state, 0, 5 * 3600)
+    state.level = 31  # The writer saw a level-up.
+    assert len(scheduled(state, 5 * 3600, 6 * 3600)) == 180
+    assert len(scheduled(state, 6 * 3600, 7 * 3600)) < 40
+    # Offline for 30 minutes or more, then a new stream at the same level (Lv 30 last night, live again today).
+    assert len(scheduled(state, 7 * 3600 + 1800, 8 * 3600 + 1800)) == 180
+    # A short gap (a scene change) is the same stream.
+    scheduled(state, 9 * 3600, 10 * 3600)
+    assert len(scheduled(state, 10 * 3600 + 600, 11 * 3600 + 600)) < 40
+
+
+def test_a_permanent_beginner_is_checked_every_ten_minutes_without_windows():
+    state = IdentityCapture('channel'); state.job = state.job_seen = 'Beginner'; state.level = 13
+    times = scheduled(state, 0, 3600)
+    assert {b - a for a, b in zip(times, times[1:])} == {600}
+    state.level = 14  # A level-up starts no window for a Beginner who stays one.
+    assert len(scheduled(state, 3600, 7200)) == 6
+    state.level = 12; state.select('Alpha', NOW.isoformat()); state.level = 12
     state.job = state.job_seen = 'Beginner'
-    state.job_checked = 41
-    assert not state.job_due(7, 101) and not state.job_due(10, 100)
+    assert len(scheduled(state, 0, 3600)) == 180  # Lv 12 can still take first job: the full window.
+
+
+def test_a_misread_frame_level_never_resets_the_job():
+    """Live: a Lv 91 character's level read as "1" made it forget its job and re-read it every minute."""
+    state = IdentityCapture('channel', confirmed='Alpha'); state.job = state.job_seen = 'Spearman'; state.level = 91
     seen = []
+    frame = make_frame(0)
+    def read(crop):
+        seen.append(crop.size); return response('Alpha')
+    state.inspect(dict(current=True, visual_level=1), frame, frame.image(), candidate(), read, {}, max_age=15, clock=lambda: 101)
+    assert state.job == 'Spearman' and len(seen) == 1  # Name only: no job line read.
 
-    def capture(index, layout):
-        frame = make_frame(index)
-        def read(crop):
-            seen.append(crop.size)
-            return response('Rogue' if len(seen) == 3 else 'Alpha')
-        return state.inspect(dict(current=True, visual_level=10), frame, frame.image(), [layout],
-                             read, {}, max_age=15, clock=lambda: 101)
 
-    layout = candidate()[0]
-    cached = capture(0, dict(layout, search='cached_region'))
-    assert len(seen) == 1 and state.job_checked == 41
-    assert identity_doubt(cached)
-    full = capture(1, layout)
-    assert len(seen) == 3 and full['evidence']['job']['job'] == 'Rogue'
-    assert state.job_checked == 101 and not identity_doubt(full)
+def test_a_cached_hud_reads_the_job_without_asking_for_a_full_frame():
+    from exp_tracker.runtime.capture import identity_doubt
+    state = IdentityCapture('channel', confirmed='Alpha'); state.job = state.job_seen = 'Beginner'; state.level = 10
+    seen = []
+    frame = make_frame(0)
+    def read(crop):
+        seen.append(crop.size); return response('Rogue' if len(seen) == 2 else 'Alpha')
+    value = state.inspect(dict(current=True, visual_level=10), frame, frame.image(), [dict(candidate()[0], search='cached_region')],
+                          read, {}, max_age=15, clock=lambda: 101)
+    assert len(seen) == 2 and value['evidence']['job']['job'] == 'Rogue' and not identity_doubt(value)
 
 
 def test_a_failed_job_read_keeps_the_name_read():

@@ -23,8 +23,12 @@ OWNERSHIP_RISK = {'reset_loss_or_character_switch', 'level_decrease',
 PANEL_EDGE = re.compile(r'-?[I!|:]$')  # Divider reads seen live; real final "l"/"1" glyphs are left alone.
 SMALL_NAME_RECHECK = .99  # A live thresholded misread scored up to .976; correct ones .984-.9995.
 PENDING_TTL_SECONDS = 600
-JOB_RETRY_SECONDS = 60  # Until two job reads agree, or after one disagreed with the known job.
-JOB_RECHECK_SECONDS = 120  # Once the level allows the next job advancement.
+# Job checks while the next advancement is possible: every capture for a window after a level-up or a stream
+# start (advancements cluster there), then every 90 s for 3 hours, then every 2 minutes.
+JOB_WINDOW_SECONDS = {1: 3600, 2: 3600, 3: 3 * 3600}  # By the advancement's tier; 3rd job takes longer.
+JOB_AFTER_WINDOW = ((3 * 3600, 90), (None, 120))
+JOB_BREAK_SECONDS = 1800  # A HUD after this long without one is a new stream.
+PERMANENT_BEGINNER_LEVEL, PERMANENT_BEGINNER_SECONDS = 12, 600  # Above it a Beginner stays one on purpose.
 
 
 class IdentitySuggestions:
@@ -134,6 +138,8 @@ class IdentityCapture:
         self.previous = None
         self.latest = None
         self.job = self.job_seen = self.job_checked = None
+        self.level = None  # The character's confirmed level, set by the writer: one misread frame never counts.
+        self.window = self.window_level = self.last_hud = None
         self.reads = Counter()  # Candidate reads per spelling since start; kept across switches.
 
     def select(self, name, at, *, source='operator_confirmed'):
@@ -141,17 +147,29 @@ class IdentityCapture:
         self.suggestions.select(name, at, source=source)
         self.previous = None
         self.job = self.job_seen = self.job_checked = None
+        self.level = self.window = self.window_level = self.last_hud = None  # A new character starts a new window.
 
-    def job_due(self, level, now):
-        """Check unconfirmed jobs and eligible Beginners each minute. Recheck later jobs less often."""
+    def job_due(self, now):
+        """Whether this capture reads the job line (see JOB_WINDOW_SECONDS)."""
+        level = self.level
         if self.job is not None and level is not None and level < min_level(self.job):
             self.job = self.job_seen = None  # A recreated character (an opted-in reset) starts over; the saved job only rises.
+        if self.last_hud is None or now - self.last_hud >= JOB_BREAK_SECONDS:
+            self.window = now
+        self.last_hud = now
+        if level is not None and level != self.window_level:
+            if self.window_level is not None and level > self.window_level:
+                self.window = now  # A level-up.
+            self.window_level = level
         if self.job is None or self.job_seen != self.job:
-            wait = JOB_RETRY_SECONDS
-        elif level is not None and (advance := next_level(self.job)) is not None and level >= advance:
-            wait = JOB_RETRY_SECONDS if self.job == 'Beginner' else JOB_RECHECK_SECONDS
-        else:
+            wait = 0  # Until two reads agree.
+        elif level is None or (advance := next_level(self.job)) is None or level < advance:
             return False
+        elif self.job == 'Beginner' and level > PERMANENT_BEGINNER_LEVEL:
+            wait = PERMANENT_BEGINNER_SECONDS
+        else:
+            age, window = now - self.window, JOB_WINDOW_SECONDS[tier(self.job) + 1]
+            wait = 0 if age < window else next(w for limit, w in JOB_AFTER_WINDOW if limit is None or age < window + limit)
         return self.job_checked is None or now - self.job_checked >= wait
 
     def read_job(self, image, layout, read_name, now):
@@ -328,15 +346,12 @@ class IdentityCapture:
                 if len(alike) > 1:
                     evidence.update(look_alike_read=dict(name=evidence['name'], score=evidence['score']), name=None, score=None)
                 evidence['status'] = 'candidate' if evidence['name'] else 'unreadable_or_conflicting'
-                level = result.get('visual_level') or (result.get('neural_level') or {}).get('level')
-                if self.job_due(level, started):
-                    if evidence['provenance']['search'] == 'cached_region':
-                        evidence['job'] = dict(status='needs_full_frame')
-                    else:
-                        try:  # A failed job read must preserve this frame's name.
-                            evidence['job'] = self.read_job(image, layouts[0], read_name, started)
-                        except (OSError, RuntimeError, ValueError, KeyError) as error:
-                            evidence['job'] = dict(status='failed', error=type(error).__name__)
+                # The job line sits at a fixed place above the name, so a cached HUD reads it too.
+                if self.job_due(started):
+                    try:  # A failed job read must preserve this frame's name.
+                        evidence['job'] = self.read_job(image, layouts[0], read_name, started)
+                    except (OSError, RuntimeError, ValueError, KeyError) as error:
+                        evidence['job'] = dict(status='failed', error=type(error).__name__)
                 # One letter off the tracked name (t read as f), not itself a saved name, with neither a level/EXP change
                 # that could mean another character nor a different job: a misread (blurry frames usually lose the numbers
                 # too). Like a look-alike, it neither confirms nor votes, so it can't create a duplicate or switch to one.
