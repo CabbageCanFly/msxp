@@ -84,6 +84,7 @@ function overlayOptions(search) {
 // Also called by the character page's live preview (same origin) as options change.
 let overlayStatsOptions = {};
 function applyOverlay(o) {
+  o={...o,pacerange:String(paceRangeFor(Number(o.pacerange),Number(o.pacewindow)))};  // A hand-typed 2 h with a 30-60 min average.
   overlayStatsOptions = o;
   Object.assign(document.body.dataset,{layout:o.layout,plot:o.plot,pacerange:o.pacerange,pacewindow:o.pacewindow,theme:o.theme,name:o.name,icon:o.icon,job:o.job,showlevel:o.showlevel,title:o.title,interval:o.interval,range:o.range});
   document.body.dataset.headerInk=headerInk(o.header ?? THEME_COLORS[o.theme].header);
@@ -876,7 +877,7 @@ function drawOverlayPace(svg,range=7200,window=600) {
   const key=[source.rows.length,source.latest,Math.floor(source.anchor/(range<=900?20000:60000)),range,window,svg.clientWidth,svg.clientHeight].join('|');
   if(key===svg.dataset.paceKey && svg.children.length)return;
   svg.dataset.paceKey=key;svg.replaceChildren();
-  const series=paceSeries(source.rows,source.anchor,window,range);
+  const series=paceSeries(source.rows,source.anchor,window,range,source.horizon);
   const start=series?series.end-range*1000:0,points=series?.points.filter(p=>p.time>=start) ?? [];
   el('hour-total').textContent=points.length?`${expText(points.at(-1).value)} / h`:'—';
   if(points.length<2)return;
@@ -912,7 +913,8 @@ function drawHistory() {
   document.querySelectorAll('[data-chart-window]').forEach(b=>{const minutes=Number(b.dataset.chartWindow);b.disabled=(minutes>=720)!==(bucketSeconds===1800);b.setAttribute('aria-pressed',String(!b.disabled && minutes===(bucketSeconds===1800?longChartWindow:chartWindow)));});
   document.querySelectorAll('[data-line-window]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.lineWindow)===lineWindow)));
   document.querySelectorAll('[data-pace-window]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.paceWindow)===paceWindow)));
-  document.querySelectorAll('[data-pace-range]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.paceRange)===paceRange)));
+  document.querySelectorAll('[data-pace-range]').forEach(b=>{b.setAttribute('aria-pressed',String(Number(b.dataset.paceRange)===paceRange));
+    b.disabled=paceRangeFor(Number(b.dataset.paceRange),paceWindow)!==Number(b.dataset.paceRange);b.title=b.disabled?`Needs more than the 2 hours of readings kept; try a ${paceWindow<30?'':'5-15 min '}average`:'';});
   const daily=chartMode==='daily';
   el('history-controls').hidden=daily;el('daily-controls').hidden=!daily;
   el('history-note').hidden=false;el('history-note').style.visibility=daily?'hidden':'';
@@ -1056,14 +1058,23 @@ function paceShapes(svg,shape,pts,base,id,latest) {
   if(age<PACE_PULSE_MS)shape('circle',{cx:pts[n-1][0].toFixed(1),cy:pts[n-1][1].toFixed(1),r:3.5,class:'pace-pulse',style:`animation-delay:-${Math.round(age)}ms`});
   shape('circle',{cx:pts[n-1][0].toFixed(1),cy:pts[n-1][1].toFixed(1),r:3.5,class:'pace-now'});
 }
-// Pace reads the intervals the EXP bars and the cards use (level-ups and unread frames bridged, so it agrees with
-// the cards), else the joined readings. tracked: rolling_history; latest: the newest reading's time, for the pulse.
+// Pace reads the profile's 125 min of readings, with its last hour replaced by the intervals the EXP bars and the cards
+// use (level-ups and unread frames bridged, so it agrees with the cards). tracked: rolling_history; latest: the newest
+// reading's time, for the pulse; horizon: where the readings begin (125 min before the server's build, which follows
+// the latest attempt within seconds: a minute is kept spare).
+const PACE_HISTORY_MINUTES=124;
 function paceSource(tracked) {
-  const intervals=tracked?.chart_intervals,history=data?.history ?? [];
-  return intervals?{rows:intervals.map(g=>({gain:g,connect_previous:true})),anchor:Date.parse(tracked.as_of),latest:intervals.at(-1)?.end}
-    :{rows:history,anchor:Date.parse(data?.player?.latest_attempt_at ?? history.at(-1)?.timestamp),latest:history.at(-1)?.timestamp};
+  const history=data?.history ?? [],intervals=tracked?.chart_intervals ?? [],first=Date.parse(intervals[0]?.start);
+  const anchor=Date.parse(intervals.length?tracked.as_of:data?.player?.latest_attempt_at ?? history.at(-1)?.timestamp);
+  const older=intervals.length?history.filter(r=>Date.parse(r.gain?.end)<=first):history;
+  return {rows:[...older,...intervals.map(g=>({gain:g,connect_previous:true}))],anchor,
+    latest:intervals.length?intervals.at(-1).end:history.at(-1)?.timestamp,horizon:anchor-PACE_HISTORY_MINUTES*60000};
 }
-function paceSeries(history,anchor,window=600,range=125*60) {
+// 2 h with a 30 or 60 min average would need 150-180 min of readings: those choices go to 1 h instead.
+function paceRangeFor(range,window){return window>=30 && range>60?60:range;}
+// A point whose average reaches back past the horizon would miss EXP it never received and sag, so it isn't drawn;
+// unless the first reading came over a minute after the horizon: the stream began inside, and the zeros are real.
+function paceSeries(history,anchor,window=600,range=125*60,horizon=-Infinity) {
   if(!Number.isFinite(anchor))return null;
   const step=range<=900?20000:60000,end=Math.floor(anchor/step)*step,from=end-(range+window)*1000;
   const spans=[];let previousEnd=-Infinity;
@@ -1073,7 +1084,8 @@ function paceSeries(history,anchor,window=600,range=125*60) {
     previousEnd=b;if(b>from)spans.push({a,b,amount});  // A day of intervals: average only those reaching the range.
   }
   if(!spans.length)return null;
-  const start=Math.max(Math.ceil(spans[0].a/step)*step,end-range*1000);
+  const cut=spans[0].a-horizon<=60000?horizon+window*1000:-Infinity;
+  const start=Math.max(Math.ceil(Math.max(spans[0].a,cut)/step)*step,end-range*1000);
   const points=[];
   for(let t=start;t<=end;t+=step) {
     let gained=0;
@@ -1083,14 +1095,14 @@ function paceSeries(history,anchor,window=600,range=125*60) {
     }
     points.push({time:t,value:gained/window*3600});
   }
-  return {start:Math.max(spans[0].a,end-range*1000),end,points};
+  return {start:points[0]?.time ?? Math.max(spans[0].a,end-range*1000),end,points};  // The axis spans what is drawn.
 }
 function drawPaceHistory() {
   const svg=el('history-chart');svg.replaceChildren();
   svg.setAttribute('aria-label','EXP per hour over time');
   delete svg.dataset.start;delete svg.dataset.end;
   const source=paceSource(rollingData?.character_id===data?.player?.character?.id?rollingData:null);
-  const series=paceSeries(source.rows,source.anchor,paceWindow*60,paceRange*60);
+  const series=paceSeries(source.rows,source.anchor,paceWindow*60,paceRange*60,source.horizon);
   const width=Math.max(300,Math.min(960,svg.clientWidth||960)),plotWidth=width-76;
   svg.setAttribute('viewBox',`0 20 ${width} 230`);
   if(!series || !series.points.length){el('history-note').textContent=`EXP / hour · ${source.rows.length?'collecting readings':'no readings in the last 2 hours'}`;el('history-note').title='';return;}
@@ -1458,7 +1470,7 @@ if(view==='player') {
   document.querySelectorAll('[data-bucket]').forEach(b=>b.addEventListener('click',()=>{if(![60,300,1800].includes(Number(b.dataset.bucket)))return;bucketSeconds=Number(b.dataset.bucket);bucketDecided=true;drawHistory();updateBuilder();}));
   document.querySelectorAll('[data-chart-window]').forEach(b=>b.addEventListener('click',()=>{const minutes=Number(b.dataset.chartWindow);if(![15,30,60,720,1440].includes(minutes) || (minutes>=720)!==(bucketSeconds===1800))return;if(bucketSeconds===1800)longChartWindow=minutes;else chartWindow=minutes;drawHistory();updateBuilder();}));
   // The Pace pills on the chart and in the overlay builder are one choice, as the bar pills are.
-  document.querySelectorAll('[data-pace-window]').forEach(b=>b.addEventListener('click',()=>{const minutes=Number(b.dataset.paceWindow);if(![5,10,15,30,60].includes(minutes))return;paceWindow=minutes;drawHistory();updateBuilder();}));
+  document.querySelectorAll('[data-pace-window]').forEach(b=>b.addEventListener('click',()=>{const minutes=Number(b.dataset.paceWindow);if(![5,10,15,30,60].includes(minutes))return;paceWindow=minutes;paceRange=paceRangeFor(paceRange,minutes);drawHistory();updateBuilder();}));
   document.querySelectorAll('[data-pace-range]').forEach(b=>b.addEventListener('click',()=>{const minutes=Number(b.dataset.paceRange);if(![5,10,15,30,60,120].includes(minutes))return;paceRange=minutes;drawHistory();updateBuilder();}));
   document.querySelectorAll('[data-line-window]').forEach(b=>b.addEventListener('click',()=>{if(![5,10,15,30,60].includes(Number(b.dataset.lineWindow)))return;lineWindow=Number(b.dataset.lineWindow);drawHistory();}));
   globalThis.addEventListener?.('resize',()=>{renderPlayer();drawHistory();rosterEdges();scalePreview();});

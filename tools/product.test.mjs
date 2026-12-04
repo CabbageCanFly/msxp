@@ -15,6 +15,8 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   const elements={},timers=[],events={},visits=[],images=[];
   const buttons=[5,10,15,30,60].map(minutes=>{const button=new Element();button.dataset.window=String(minutes);return button;});
   const bucketButtons=[60,300,1800].map(seconds=>Object.assign(new Element(),{dataset:{bucket:String(seconds)}}));
+  const paceWindowButtons=[5,10,15,30,60].map(m=>Object.assign(new Element(),{dataset:{paceWindow:String(m)}}));
+  const paceRangeButtons=[5,10,15,30,60,120].map(m=>Object.assign(new Element(),{dataset:{paceRange:String(m)}}));
   const chartButtons=[15,30,60,720,1440].map(minutes=>Object.assign(new Element(),{dataset:{chartWindow:String(minutes)}}));
   const colorInputs=['background','header','graph','bar','text','level','badge'].map(color=>Object.assign(new Element('input'),{dataset:{color}}));
   const themeButtons=['night','day','red','green','blue','purple'].map(value=>Object.assign(new Element('button'),{dataset:{value},closest:()=>({dataset:{option:'theme'}})}));
@@ -26,7 +28,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
     history:{state:historyState,length:1,go:steps=>visits.push(['go',steps]),pushState:(s,t,u)=>{context.history.state=s;context.history.length++;visits.push(['push',String(u)]);},replaceState:(s,t,u)=>{context.history.state=s;visits.push(['replace',String(u)]);}},
     sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
     navigator:{},addEventListener:(name,fn)=>{events[name]=fn;},document:{documentElement:{dataset:api==null?{}:{api}},body:Object.assign(new Element('body'),{dataset:view==='overlay'?{view}:{view,loading:''}}),hidden:false,addEventListener:(name,fn)=>{events[name]=fn;},getElementById:id=>elements[id]??=new Element(),
-      querySelectorAll:selector=>selector==='[data-color]'?colorInputs:selector==='[data-option] button'?themeButtons:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
+      querySelectorAll:selector=>selector==='[data-color]'?colorInputs:selector==='[data-option] button'?themeButtons:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-pace-window]'?paceWindowButtons:selector==='[data-pace-range]'?paceRangeButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
     fetch:fetcher,setInterval:()=>{},setTimeout:(fn,delay)=>{timers.push(delay);return timers.length;},clearTimeout:()=>{}});
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-style.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-stats.js',import.meta.url),'utf8'),context);
@@ -34,7 +36,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   vm.runInContext(source,context);
   // Most cases below were written against the original 5 minute card and chart windows with 1 minute bars.
   if(view==='player' && !search.includes('defaults'))vm.runInContext('windowMinutes=5;lineWindow=5;chartWindow=5;bucketSeconds=60;bucketDecided=true',context);
-  return {context,elements,timers,buttons,colorInputs,themeButtons,bucketButtons,chartButtons,characterSortButtons,modes,events,visits,images,run:expression=>vm.runInContext(expression,context),render:player=>{context.fixture={player};vm.runInContext('data=fixture;receivedAt=0;renderPlayer()',context);}};
+  return {context,elements,timers,buttons,colorInputs,themeButtons,bucketButtons,paceWindowButtons,paceRangeButtons,chartButtons,characterSortButtons,modes,events,visits,images,run:expression=>vm.runInContext(expression,context),render:player=>{context.fixture={player};vm.runInContext('data=fixture;receivedAt=0;renderPlayer()',context);}};
 }
 function player(changes={}){return {channel:'alpha',character:{label:'Main'},source_kind:'twitch',reading:{exp:'71441',percentage:'5.90',bp:590,evidence:'strict_full',timestamp:'2026-01-01T00:00:00Z',level:{value:60,status:'agreement'}},
   age_seconds:1,stale:false,stale_after_seconds:45,activity:{state:'waiting'},segment:{readings:3,difference_percentage_points:'0.05',span_seconds:{approximate:30}},
@@ -2539,6 +2541,47 @@ test('Pace reads the intervals the cards use, so a level-up the readings do not 
   p.run('data=fixture');
   assert.ok(Math.round(p.run('paceSeries(paceSource(null).rows,paceSource(null).anchor).points.at(-1).value'))<900000);
   assert.equal(Math.round(p.run('paceSeries(paceSource(rolling).rows,paceSource(rolling).anchor).points.at(-1).value')),900000);
+});
+
+test('Pace never draws a point whose average reaches past the data it was sent, unless the stream began inside it',()=>{
+  const p=page('player'),t0=Date.parse('2026-01-01T00:00:00Z');
+  const rows=from=>Array.from({length:(10800-from)/20},(_,i)=>({connect_previous:true,gain:{start:new Date(t0+(from+i*20)*1000).toISOString(),
+    end:new Date(t0+(from+i*20+20)*1000).toISOString(),value:{approximate:5000}}}));  // 900K/h up to 3 h
+  const series=(from,horizon)=>{p.context.fixture=rows(from);return p.run(`paceSeries(fixture,${t0+10800000},3600,7200,${t0+horizon*1000})`);};
+  // 3 h sent, 2 h shown, 60 min average: every point has its hour, so the line is flat at the true pace.
+  const full=series(0,0);assert.equal(full.points[0].time,t0+3600000);assert.ok(full.points.every(q=>Math.round(q.value)===900000));
+  // Only the last 90 min sent (an older server): points before 30 min ago would miss EXP and sag, so they're left out.
+  const short=series(5400,5400);assert.equal(short.points[0].time,t0+9000000);assert.ok(short.points.every(q=>Math.round(q.value)===900000));
+  assert.equal(short.start,t0+9000000);  // The axis spans what is drawn, so the profile's "last 30m" is true.
+  // A stream that began 90 min ago, inside the 3 h sent: the time before it is real zero, so the line grows in.
+  const fresh=series(5400,0);assert.equal(fresh.points[0].time,t0+5400000);assert.equal(Math.round(fresh.points[0].value),0);
+  assert.equal(Math.round(fresh.points.at(-1).value),900000);
+});
+
+test("Pace adds the older readings to the cards' last hour, draws no sagging start, and 2 h needs a 5-15 min average",()=>{
+  const t0=Date.parse('2026-01-01T00:00:00Z'),iso=s=>new Date(t0+s*1000).toISOString();
+  const gain=a=>({start:iso(a),end:iso(a+20),value:{approximate:5000}});  // 900K/h
+  // The profile's 125 min of readings; the cards' intervals cover its last hour.
+  const history=Array.from({length:375},(_,i)=>({connect_previous:i>0,timestamp:iso(i*20+20),gain:i?gain(i*20):null}));
+  const p=page('player');
+  p.context.fixture={history,player:{latest_attempt_at:iso(7500)}};
+  p.context.rolling={as_of:iso(7500),chart_intervals:Array.from({length:180},(_,i)=>gain(3900+i*20))};
+  p.run('data=fixture');
+  const source=p.run('paceSource(rolling)');
+  assert.equal(source.rows.length,194+180);  // Readings up to the first interval, then the intervals.
+  // 2 h with a 10 min average: the readings begin 125 min back, so the first 11 min, whose averages would reach
+  // before them, are left out rather than drawn low.
+  const series=p.run('paceSeries(paceSource(rolling).rows,paceSource(rolling).anchor,600,7200,paceSource(rolling).horizon)');
+  assert.equal(series.points[0].time,t0+660000);assert.equal(series.start,t0+660000);
+  assert.ok(series.points.every(q=>Math.round(q.value)===900000));
+  // A 30 or 60 min average needs 150-180 min for 2 h: 2 h is disabled and a chosen 2 h becomes 1 h.
+  p.render(player());
+  p.paceWindowButtons[3].listeners.click();
+  assert.equal(p.run('paceRange'),60);assert.ok(p.paceRangeButtons[5].disabled && !p.paceRangeButtons[4].disabled);
+  p.paceWindowButtons[2].listeners.click();assert.ok(!p.paceRangeButtons[5].disabled);
+  p.paceRangeButtons[5].listeners.click();assert.equal(p.run('paceRange'),120);
+  const o=page('overlay',undefined,'?layout=chart&plot=pace&pacerange=120&pacewindow=60');
+  assert.equal(o.context.document.body.dataset.pacerange,'60');assert.equal(o.elements['hour-caption'].textContent,'EXP / hour · last hour');
 });
 
 test('Pace average and range reach the profile chart and the overlay URL; Bars then Pace redraws Pace',()=>{
