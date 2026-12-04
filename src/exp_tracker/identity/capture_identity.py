@@ -1,6 +1,6 @@
 """Bounded in-memory identity suggestions and diagnostic verification reasons only."""
 
-from collections import deque
+from collections import Counter, deque
 from dataclasses import asdict
 from datetime import datetime
 import hashlib
@@ -11,7 +11,7 @@ import time
 from exp_tracker.evidence.diagnostic_evidence import CONFIRM_GAP_SECONDS, NEURAL_SEED_SCORE, WRAP_FROM_BP, WRAP_TO_BP
 from exp_tracker.evidence.exp_consistency import MODES, assess, displayed_bp
 from exp_tracker.identity.jobs import match, min_level, next_level, tier
-from exp_tracker.ocr.models import Reading, same_character_name, split_w
+from exp_tracker.ocr.models import Reading, one_letter_off, same_character_name, split_w
 from exp_tracker.ocr.name_glyphs import refine, validated
 from exp_tracker.identity.validation import Observation, validate_transition
 from exp_tracker.ocr.name_ocr import clean_name_crop, job_region, name_region, name_text, second_look
@@ -134,6 +134,7 @@ class IdentityCapture:
         self.previous = None
         self.latest = None
         self.job = self.job_seen = self.job_checked = None
+        self.reads = Counter()  # Candidate reads per spelling since start; kept across switches.
 
     def select(self, name, at, *, source='operator_confirmed'):
         """After a committed switch/new session; numbers never compare across characters."""
@@ -336,6 +337,19 @@ class IdentityCapture:
                             evidence['job'] = self.read_job(image, layouts[0], read_name, started)
                         except (OSError, RuntimeError, ValueError, KeyError) as error:
                             evidence['job'] = dict(status='failed', error=type(error).__name__)
+                # One letter off the tracked name (t read as f), not itself a saved name, with neither a level/EXP change
+                # that could mean another character nor a different job: a misread (blurry frames usually lose the numbers
+                # too). Like a look-alike, it neither confirms nor votes, so it can't create a duplicate or switch to one.
+                # Only while the tracked spelling has been read at least as often: a misread saved name gives way.
+                job_read = (evidence.get('job') or {}).get('job')
+                if evidence['name']:self.reads[evidence['name'].casefold()] += 1
+                if (evidence['name'] and reference and one_letter_off(evidence['name'], reference)
+                        and self.reads[reference.casefold()] >= self.reads[evidence['name'].casefold()]
+                        and not any(same_character_name(evidence['name'], n) for n in self.known)
+                        and numeric.get('transition', {}).get('status') != 'ambiguous'
+                        and not (job_read and self.job and job_read != self.job)):
+                    evidence.update(near_miss_read=dict(name=evidence['name'], score=evidence['score']), name=None, score=None,
+                                    status='unreadable_or_conflicting')
             except (OSError, RuntimeError, ValueError, KeyError) as error:
                 evidence.update(status='failed', error=type(error).__name__)
         if clock() - frame.arrived_monotonic > max_age:
