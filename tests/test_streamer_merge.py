@@ -289,3 +289,19 @@ def test_merge_after_rename_moves_the_former_login_too(fixture):
         saved=aliases.load(store)
         assert {k:v['channel'] for k,v in saved.items()}=={'streamer_a':'streamer_b','streamer_x':'streamer_b'}
         assert aliases.canonical(saved,'streamer_x',f'character={old}')==('streamer_b',f'character={new}')
+
+
+def test_renamed_streamer_lists_its_previous_username_on_the_board(fixture):
+    from exp_tracker.api.server import create_server
+    from tests.test_server import request
+    from tests.test_character_profiles import get
+    path,*_,other=fixture
+    with Store(path) as store:merge.rename_commit(store,merge.rename_preview(store,'streamer_c','streamer_z'))
+    with create_server(path,port=0,public_only=True) as server:
+        board=json.loads(request((server,None),'/api/players')[2])['players']
+        rows=json.loads(request((server,None),'/api/players?mode=characters')[2])['characters']
+        status,profile=get(server,f'/api/players/streamer_z?character={other}')
+    assert status==200 and profile['player']['previous_usernames']==['streamer_c']
+    assert [p['previous_usernames'] for p in board if p['channel']=='streamer_z']==[['streamer_c']]
+    assert 'streamer_c' not in {p['channel'] for p in board}
+    assert [r['previous_usernames'] for r in rows if r['channel']=='streamer_z']==[['streamer_c']]
