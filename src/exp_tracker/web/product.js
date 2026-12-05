@@ -505,7 +505,11 @@ function patch(live,fresh) {
   if(live.nodeName!==fresh.nodeName){live.replaceWith(fresh);return;}
   if(live.nodeType!==1){if(live.nodeValue!==fresh.nodeValue)live.nodeValue=fresh.nodeValue;return;}
   for(const {name} of [...live.attributes])if(!fresh.hasAttribute(name))live.removeAttribute(name);
-  for(const {name,value} of fresh.attributes)if(live.getAttribute(name)!==value)live.setAttribute(name,value);
+  for(const {name,value} of fresh.attributes){
+    if(name==='style'){  // CSP blocks style attributes; CSSOM updates preserve the name's fit when rows are reused.
+      if(live.style.cssText!==fresh.style.cssText)live.style.cssText=fresh.style.cssText;
+    }else if(live.getAttribute(name)!==value)live.setAttribute(name,value);
+  }
   patchChildren(live,[...fresh.childNodes]);
 }
 function patchChildren(parent,nodes) {
@@ -522,13 +526,13 @@ function touchRow(row) {
   clearTimeout(touchTimer);for(const live of el('entries').children)delete live.dataset.touched;
   touchedRow=row?rowKey(row):null;if(row)row.dataset.touched='';
 }
-// Long names shrink to fit their column (down to 13px, in CSS) instead of being cut off. --fit is 22 / the name's width at
+// Long names shrink to fit their column (down to 13px, then wrap in CSS) instead of being cut off. --fit is 22 / the name's width at
 // 22px, measured from the font once per name without laying out the page; CSS fits it to any column width, so a refresh
 // or a resize costs nothing.
 const NAME_FONT='600 22px Fredoka, Nunito, "Trebuchet MS", system-ui, sans-serif',nameFits=new Map();let nameContext=null;
 function fitName(n,label) {
   if(!nameFits.has(label)){
-    if(!document.fonts?.check?.(NAME_FONT))return n;  // Until the display font arrives (the list re-renders then), long names keep the ellipsis.
+    if(!document.fonts?.check?.(NAME_FONT))return n;  // Until the display font arrives (the list re-renders then), long names wrap.
     nameContext??=document.createElement('canvas').getContext('2d');nameContext.font=NAME_FONT;nameContext.letterSpacing='-0.2px';
     nameFits.set(label,(22/nameContext.measureText(label).width).toFixed(4));
   }

@@ -43,6 +43,25 @@ function player(changes={}){return {channel:'alpha',character:{label:'Main'},sou
   age_seconds:1,stale:false,stale_after_seconds:45,activity:{state:'waiting'},segment:{readings:3,difference_percentage_points:'0.05',span_seconds:{approximate:30}},
   estimates:{exp_per_hour:{value:{approximate:2000},requirement:{version:'test'},hypotheses:{}},percentage_per_hour:{value:{approximate:12}},eta:{seconds:{approximate:900}}},...changes};}
 
+test('reused rows update name sizing through CSSOM under the public CSP',()=>{
+  const p=page('board');
+  const element=(attributes,cssText)=>({nodeName:'A',nodeType:1,childNodes:[],
+    style:{get cssText(){return cssText;},set cssText(value){cssText=value;attributes.style=value;}},
+    get attributes(){return Object.entries(attributes).map(([name,value])=>({name,value}));},
+    getAttribute:name=>attributes[name]??null,hasAttribute:name=>name in attributes,
+    setAttribute(name,value){assert.notEqual(name,'style','CSP blocks style attributes');attributes[name]=value;},
+    removeAttribute(name){delete attributes[name];if(name==='style')this.style.cssText='';}});
+  const fit='--fit: 0.1300;';
+  // Font arrival adds a style; sorting replaces it. A blocked attribute can already equal the new value.
+  for(const [attributes,cssText] of [[{},''],[{style:'--fit: 0.3793;'},'--fit: 0.3793;'],[{style:fit},'--fit: 0.3793;']]){
+    p.context.live=element({...attributes,title:'CharA','data-old':'remove'},cssText);
+    p.context.fresh=element({style:fit,title:'CharB'},fit);
+    p.run('patch(live,fresh)');assert.equal(p.context.live.style.cssText,fit);
+    assert.equal(p.context.live.getAttribute('title'),'CharB');assert.equal(p.context.live.hasAttribute('data-old'),false);
+    p.context.fresh=element({title:'CharC'},'');p.run('patch(live,fresh)');assert.equal(p.context.live.style.cssText,'');
+  }
+});
+
 test('profile chart opens on 1 min bars while EXP is being read, else on 24h, and a pressed interval stays',async()=>{
   // perMinute: EXP gained each minute of the last hour, read every 20 s.
   const opened=async(minutesAgo,served='2026-01-01T12:00:00Z',changes={},trackedHours=0,perMinute=0)=>{

@@ -59,10 +59,25 @@ site were offline (last updated 8 h to 2 d earlier).
 5. **Long names shrink instead of being cut.** On production (2026-12-03) 2 names were cut at full
    width, 13 at 800 px and 5 at 360 px; the tightest needed 68% of the 22 px size. Each name's
    width at 22 px is measured from the font once per name (canvas, no page layout) and written into
-   the row as `--fit`; CSS sizes it to the column with container units, down to 13 px, below which
-   the ellipsis stays. 13 px rather than 15 lets a 12-letter all-capitals name with a job icon fit at
-   800 px (`MOOSEMUNCHER` needs 14 px there). So a refresh or a resize runs no code and the row height never changes.
+   the row as `--fit`; CSS sizes it to the column with container units, down to 13 px, then wraps
+   if the full name still cannot fit. 13 px rather than 15 lets a 12-letter all-capitals name with a job icon fit at
+   800 px (`MOOSEMUNCHER` needs 14 px there). A refresh or resize needs no new measurement; only wrapping adds row height.
    A measure-on-render version worked (2-4 ms per refresh for 144 rows) but was dropped for this.
+
+   **2026-12-04 browser fix:** reusing a row copied `style` with `setAttribute`, which the public
+   Content Security Policy blocks. A cold font load, search or sort could leave a name with no
+   size adjustment or the previous name's adjustment. The attribute text could even show the new
+   `--fit` while `element.style` and the computed font size retained the old value. The shared
+   row updater now compares and copies `style.cssText`, which the policy permits. Keep the policy
+   intact. To reproduce, open a fresh session, search for a wide name previously below the first
+   row, and compare its style attribute with `element.style.cssText`; delayed font loading also
+   exercises the transition from no adjustment to a fitted name. Check both list modes and narrow
+   viewports: a 320 px viewport can require wrapping even with the correct adjustment.
+   Verified in Chromium 158 against the live site's data and security policy with local asset
+   overrides: all 150 streamer names and 287 character names fit or wrap at 11 widths from
+   320 to 1920 px, with delayed font loading, filtering and repeated rendering; no CSP violations.
+   A synthetic 12-wide-letter name also wraps at 320 px. With the display font request blocked,
+   all 150 streamer names still wrap without horizontal clipping. Other browser engines are untested.
 
 6. **Polls send only the rows that changed.** Every reply carries `players_revision`; the next poll
    names it as `?since=`, and the server answers with the rows that differ from that version, plus
