@@ -6,6 +6,9 @@ EXP per hour, time to the next level, recent and daily history, and stream overl
 It runs on a desktop computer or a small server.
 Live site: [msxp.pages.dev](https://msxp.pages.dev) · [1-minute demo video](https://www.youtube.com/watch?v=K_PUYS978gM)
 
+[MapleStory Classic EXP table](https://msxp.pages.dev/exp-table): EXP needed for levels 1–100,
+cumulative totals and a level planner, using the game client's own formula.
+
 MapleStory Classic has no built-in EXP tracker, and Nexon offers no public API for character data,
 so msxp reads these numbers from the stream video. Nothing is installed on the streamer's side; msxp
 only watches the public stream. Only Twitch is supported: YouTube often blocks automated viewers
