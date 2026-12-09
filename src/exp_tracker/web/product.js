@@ -5,29 +5,12 @@ if(view==='board')NumberTween.duration=1750;
 // The town background and its mobs can be switched off with the picture tab; only "off" is remembered, in this
 // browser (localStorage), like the time zone. Nothing about it leaves the browser.
 let sceneryOn=(()=>{try {return localStorage.getItem('scenery')!=='off';} catch {return true;}})();
-// Each town's layers (product.css): its map, then the sky behind it; Forgotten Hollow's backdrop is part of its map image.
-// ?background= forces one; otherwise they take turns by local day of the month.
-const TOWNS={sleepywood:['sleepywood.webp','sleepywood-forest.webp'],kerning:['kerning.webp','kerning-sky.webp'],'forgotten-hollow':['forgotten-hollow.webp']};
-function showBackground() {
-  const background=new URLSearchParams(location.search).get('background'),towns=Object.keys(TOWNS);
-  document.body.dataset.background=Object.hasOwn(TOWNS,background ?? '')?background:towns[(new Date().getDate()-1)%towns.length];
-  prepareBackground(document.body.dataset.background);
-}
 if(view==='board' || view==='player') {
-  if(sceneryOn)showBackground();
+  TownBackground.set(sceneryOn);
   try {
     if(!sessionStorage.getItem('site-intro-seen'))document.body.dataset.intro='true';
     sessionStorage.setItem('site-intro-seen','true');
   } catch {} // Storage can be unavailable; the header stays visible.
-}
-async function prepareBackground(town) {
-  document.body.dataset.backgroundState='loading';
-  const files=TOWNS[town];
-  try {
-    await Promise.all(files.map(file=>{const image=node('img');image.src=`/static/${file}`;return image.decode();}));
-    document.body.dataset.backgroundState='ready';
-    if(!sceneryOn){delete document.body.dataset.background;delete document.body.dataset.backgroundState;}  // Switched off while loading.
-  } catch { document.body.dataset.backgroundState='failed'; } // Keep the navy fallback if either layer fails.
 }
 const channel=view==='overlay'?location.pathname.split('/')[3]:view==='player'?location.pathname.split('/')[2]:null;
 // The static Pages export names its API origin on <html data-api> (tools/export_pages.py); the Python server
@@ -1833,8 +1816,8 @@ function setScenery(on) {
   try {if(on)localStorage.removeItem('scenery');else localStorage.setItem('scenery','off');} catch {}
   sceneryTab?.setAttribute('aria-pressed',String(on));
   if(sceneryTab)sceneryTab.title=on?'Hide the town background and mobs':'Show the town background and mobs';
-  if(on){if(!document.body.dataset.background)showBackground();return;}
-  delete document.body.dataset.background;delete document.body.dataset.backgroundState;
+  TownBackground.set(on);
+  if(on)return;
   document.querySelectorAll('.mob-lane .mob, .boss').forEach(mob=>mob.remove());
 }
 if(sceneryTab){sceneryTab.setAttribute('aria-pressed',String(sceneryOn));sceneryTab.addEventListener('click',()=>setScenery(!sceneryOn));}

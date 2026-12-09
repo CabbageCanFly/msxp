@@ -21,8 +21,8 @@ API = 'https://api.example.org'  # Illustrative; the real API hostname is suppli
 EXPECTED = {'.msxp-pages-export', '404.html', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'index.html', 'live-overlay.html', 'player.html',
             'static/fonts/OFL-Fredoka.txt', 'static/fonts/OFL-Nunito.txt', 'static/fonts/fredoka-latin.woff2',
             'static/fonts/nunito-latin.woff2', 'static/leaderboard.css', 'static/live-overlay.css', 'static/product.css',
-            'static/product.js', 'static/number-tween.js', 'static/overlay-style.js', 'static/username-history.js', 'static/overlay-stats.js', 'static/exp-bars.js', 'static/steely.png', 'static/sleepywood.webp', 'static/sleepywood-forest.webp',
-            'static/kerning.webp', 'static/kerning-sky.webp', 'static/forgotten-hollow.webp'} | {f'static/mobs/{p.name}' for p in (export_pages.WEB / 'mobs').glob('*.*')} \
+            'static/product.js', 'static/town-background.js', 'static/number-tween.js', 'static/overlay-style.js', 'static/username-history.js', 'static/overlay-stats.js', 'static/exp-bars.js', 'static/steely.png', 'static/sleepywood.webp', 'static/sleepywood-forest.webp',
+            'static/kerning.webp', 'static/kerning-sky.webp', 'static/forgotten-hollow.webp', 'static/happyville.webp', 'static/happyville-lights.svg', 'static/happyville-sleigh.webp', 'static/happyville-sky-mask.webp'} | {f'static/mobs/{p.name}' for p in (export_pages.WEB / 'mobs').glob('*.*')} \
     | {f'static/jobs/{p.name}' for p in (export_pages.WEB / 'jobs').glob('*.png')}     | {f'static/classes/{p.name}' for p in (export_pages.WEB / 'classes').glob('*.gif')}     | {'local.html', 'local-overlay.html', 'exp-table.html', 'static/local/community-exp.json'}     | {f'static/local/{p.relative_to(export_pages.WEB / "local").as_posix()}' for p in (export_pages.WEB / 'local').rglob('*.*')}
 ROUTES = ['/streams / 200', '/streams/ / 200', '/stream/:channel /player 200', '/stream/:channel/ /player 200',
           '/live/overlay/:channel /live-overlay 200', '/live/overlay/:channel/ /live-overlay 200',
@@ -55,7 +55,7 @@ def test_export_contains_exactly_the_public_allowlist_and_is_repeatable(out):
     # Sources are copied byte for byte; the pages gain only the public attributes and the About popup's updated date.
     web = export_pages.WEB
     assert first['static/product.js'] == (web / 'product.js').read_bytes()
-    for name in ('sleepywood.webp', 'sleepywood-forest.webp', 'kerning.webp', 'kerning-sky.webp', 'forgotten-hollow.webp'):
+    for name in ('sleepywood.webp', 'sleepywood-forest.webp', 'kerning.webp', 'kerning-sky.webp', 'forgotten-hollow.webp', 'happyville.webp', 'happyville-lights.svg', 'happyville-sleigh.webp', 'happyville-sky-mask.webp'):
         assert first[f'static/{name}'] == (web / name).read_bytes()
         assert f'/static/{name}\n  Cache-Control: public, max-age=86400' in first['_headers'].decode()
     assert first['player.html'] == (web / 'player.html').read_bytes().replace(
@@ -104,10 +104,15 @@ def test_product_js_contacts_only_the_configured_api_origin():
     for channel in ('XMLHttpRequest', 'WebSocket', 'EventSource', 'sendBeacon', 'importScripts', 'new Image'):
         assert channel not in source, channel
     # Loaded URLs besides the API: the overlay preview, mob sprites, decoded town layers and job icons, all same-origin.
-    assert set(re.findall(r'\.src=([^;]*);', source)) == {'url', "sprite(slug,'move')", "sprite(slug,'hit')", "sprite(slug,'die')", "sprite(pick(BOSSES),'stand')", '`/static/${file}`',
+    assert set(re.findall(r'\.src=([^;]*);', source)) == {'url', "sprite(slug,'move')", "sprite(slug,'hit')", "sprite(slug,'die')", "sprite(pick(BOSSES),'stand')",
                                                          'jobSrc(job)', 'jobBadgeSrc(pick)', 'jobBadgeSrc(value)'}
-    assert "const files=TOWNS[town];" in source and "'forgotten-hollow':['forgotten-hollow.webp']};" in source
-    assert "Object.hasOwn(TOWNS,background ?? '')?background:" in source
+    scenery = (export_pages.WEB / 'town-background.js').read_text(encoding='utf-8')
+    assert re.findall(r'\.src\s*=\s*([^;]*);', scenery) == ['`/static/${file}`']
+    for page in ('tracker.html', 'player.html', 'local.html', 'exp-table.html'):
+        html = (export_pages.WEB / page).read_text(encoding='utf-8')
+        assert html.count('/static/town-background.js') == 1
+        assert 'class="brand-hat"' in html
+        assert html.count('class="sky" aria-hidden="true"') == 1
     assert 'return `${location.origin}/live/overlay/${encodeURIComponent(channel)}' in source and "sprite=(slug,action)=>`/static/mobs/${slug}-${action}.${slug==='slime'?'webp':'gif'}`" in source
     # Absolute URLs are only outbound links and the SVG namespace, never fetched.
     assert set(re.findall(r'https?://[^`\'"$/]+', source)) == {'https://www.twitch.tv', 'http://www.w3.org'}
@@ -136,7 +141,7 @@ def test_robots_and_sitemap_point_search_engines_at_the_public_pages(out, tmp_pa
     export_pages.export(fork, API, 'https://fork.example.org')
     index = (fork / 'index.html').read_text(encoding='utf-8')
     assert '<link rel="canonical" href="https://fork.example.org/">' in index and 'https://msxp.pages.dev' not in index
-    assert '<strong>msxp.pages.dev</strong>' in index
+    assert '>msxp.pages.dev</strong>' in index
     assert 'Sitemap: https://fork.example.org/sitemap.xml' in (fork / 'robots.txt').read_text(encoding='utf-8')
     assert '<loc>https://fork.example.org/local</loc>' in (fork / 'sitemap.xml').read_text(encoding='utf-8')
     with pytest.raises(ValueError, match='Site origin'):export_pages.export(tmp_path / 'bad', API, 'https://fork.example.org/')

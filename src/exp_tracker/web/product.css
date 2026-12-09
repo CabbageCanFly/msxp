@@ -15,12 +15,26 @@ main { margin-left:max(0px,calc((100vw - 1160px)/2)); margin-right:0; }
 .product[data-background=kerning] { --background-tint:45%; --background-map:url(kerning.webp); --background-sky:url(kerning-sky.webp); }
 /* Forgotten Hollow's cave backdrop is composed into its map image, so it has no separate sky; its green mist takes Kerning's tint. */
 .product[data-background=forgotten-hollow] { --background-tint:45%; --background-map:url(forgotten-hollow.webp); }
+.product[data-background=happyville] { --background-tint:55%; --background-map:url(happyville.webp); --happyville-height:max(100lvh,31.80685vw); }
 .product .sky { display:none; }
+/* Same canvas dimensions and cover crop as the map keep these lights attached to their windows. */
+.product[data-background=happyville] .sky {
+  display:block; top:0; left:0; right:auto; bottom:auto; width:100vw; height:100vh; height:100lvh;
+  z-index:-1; opacity:0; transition:opacity .55s ease-out;
+}
+.product[data-background=happyville][data-background-state=ready] .sky { opacity:1; }
+.product[data-background=happyville] .sky::before {
+  inset:0; width:auto; height:auto; border-radius:0; box-shadow:none;
+  background:url(happyville-lights.svg) center bottom / cover no-repeat; opacity:.23;
+}
+.product[data-background=happyville] .sky::after { content:none; }
+.holiday-sleigh-lane { display:none; }
 /* The viewport-sized scene stays behind pages of any length; the original pixels are preserved in lossless WebP.
    Sized to the large viewport (lvh), not inset:0: a fixed box with bottom:0 follows a phone's address bar as it
    slides in and out, and cover then rescales the scene on every scroll. Desktop viewports have no such bar. */
 .product::before {
   content:""; position:fixed; top:0; left:0; width:100vw; height:100vh; height:100lvh; z-index:-1; pointer-events:none;
+  opacity:0;
   background:
     linear-gradient(rgb(16 27 50 / var(--background-tint)), rgb(16 27 50 / var(--background-tint))),
     linear-gradient(180deg, rgb(16 27 50 / 50%), rgb(16 27 50 / 25%) 40%, rgb(16 27 50 / 44%)),
@@ -30,8 +44,46 @@ main { margin-left:max(0px,calc((100vw - 1160px)/2)); margin-right:0; }
 }
 /* Overscan hides the town render's uneven transparent bottom edge. */
 .product[data-background=kerning]::before { top:-3vh; top:-3lvh; left:-3vw; width:106vw; height:106vh; height:106lvh; }
-.product[data-background-state]::before { opacity:0; }
 .product[data-background-state=ready]::before { opacity:1; }
+/* One tiled snow layer moves behind the content; no particle elements or frame loop. */
+@media (prefers-reduced-motion:no-preference) {
+  .product[data-background=happyville] .sky::before { animation:town-glow 9s ease-in-out infinite; }
+  .product[data-festive=true][data-background=happyville] .holiday-sleigh-lane {
+    display:block; position:absolute; inset:0;
+    -webkit-mask:url(happyville-sky-mask.webp) center bottom / cover no-repeat;
+    mask:url(happyville-sky-mask.webp) center bottom / cover no-repeat;
+  }
+  .product[data-festive=true][data-background=happyville] .holiday-sleigh {
+    display:block; position:absolute; left:100%; top:calc(100lvh - var(--happyville-height) * .582);
+    width:calc(var(--happyville-height) * .142); height:auto;
+    opacity:0; filter:brightness(.55); pointer-events:none; animation:town-sleigh 60s linear infinite;
+  }
+  .product[data-festive=true][data-background=happyville] .sky::after {
+    content:""; top:-320px; left:-24px; right:auto; width:calc(100vw + 48px); height:calc(100vh + 320px); height:calc(100lvh + 320px);
+    border-radius:0; box-shadow:none; opacity:.32;
+    background:radial-gradient(circle at 45px 50px, #e7f0ff 0 1px, transparent 1.6px),
+      radial-gradient(circle at 240px 190px, #fff 0 1.5px, transparent 2px),
+      radial-gradient(circle at 430px 270px, #e7f0ff 0 1px, transparent 1.6px),
+      radial-gradient(circle at 110px 245px, #e7f0ff 0 1px, transparent 1.6px),
+      radial-gradient(circle at 370px 90px, #fff 0 1.5px, transparent 2px),
+      radial-gradient(circle at 485px 160px, #e7f0ff 0 1px, transparent 1.6px),
+      radial-gradient(circle at 185px 20px, #fff 0 1px, transparent 1.6px),
+      radial-gradient(circle at 300px 300px, #e7f0ff 0 1px, transparent 1.6px),
+      radial-gradient(circle at 335px 135px, #fff 0 1.5px, transparent 2px);
+    background-size:512px 320px; animation:town-snow 20s linear infinite;
+  }
+  .product[data-background=happyville][data-scenery-paused=true] .sky::after,
+  .product[data-background=happyville][data-scenery-paused=true] .sky::before,
+  .product[data-background=happyville][data-scenery-paused=true] .holiday-sleigh { animation-play-state:paused; }
+}
+@keyframes town-snow { to { transform:translateY(320px); } }
+@keyframes town-glow { 0%,100% { opacity:.16; } 50% { opacity:.30; } }
+@keyframes town-sleigh {
+  0%,10% { transform:translateX(0); opacity:0; }
+  12% { opacity:.65; }
+  50% { transform:translateX(calc(-100vw - 100%)); opacity:.65; }
+  52%,100% { transform:translateX(calc(-100vw - 100%)); opacity:0; }
+}
 @media (prefers-reduced-motion:no-preference) {
   .product::before { transition:opacity .55s ease-out; }
   .product[data-intro] :is(.masthead,.reading-info) { animation:content-arrive .28s ease-out; }
@@ -40,6 +92,10 @@ main { margin-left:max(0px,calc((100vw - 1160px)/2)); margin-right:0; }
 }
 @keyframes content-arrive { from { opacity:0; } to { opacity:1; } }
 .product .brand { padding:10px 16px; border:1px solid #56637d66; border-radius: var(--radius-lg); background:#232c3e90; text-decoration:none; color:inherit; }
+.product .brand strong { position:relative; }
+.brand-hat { display:none; }
+/* Inline artwork follows the title's introduction, with no separate image request or entrance. */
+.product[data-festive=true] .brand-hat { display:block; position:absolute; left:-.17em; top:.1em; width:.55em; height:.36em; transform:rotate(-15deg); pointer-events:none; }
 @media (prefers-reduced-motion:no-preference) {
   .product .emblem { transition:rotate .18s ease-out; }
   .product .brand:focus-visible .emblem { rotate:15deg; }
@@ -106,6 +162,21 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .welcome h1 { font-size:clamp(34px,5vw,54px); font-weight:600; line-height:1.05; text-transform:none; letter-spacing:-.5px; margin:10px 0 14px; color:var(--text); text-shadow:0 3px 0 #0a1124; }
 .welcome > p:last-child { font-size:16px; line-height:1.6; color:var(--text-soft); margin:0; }
 .product .board-header { min-height:66px; align-items:center; background:linear-gradient(var(--header-top),var(--header-bottom)); border-bottom-color:var(--header-edge); }
+/* Opaque headers cover the frost, leaving it on the navy panel body. */
+.product[data-festive=true] .board > .board-header { position:relative; z-index:3; }
+/* Let the snow rise above the card; headers already round their own top corners. */
+.product[data-festive=true] .board:has(> .board-header) { position:relative; overflow:visible; }
+.product[data-festive=true] .board:has(> .board-header) > :last-child { border-bottom-left-radius:var(--radius-lg); border-bottom-right-radius:var(--radius-lg); }
+.winter-defs { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none; }
+.product[data-festive=true] :is(.panel-frost,.header-snow) { display:block; }
+/* Static crystals stay at the edges and inherit the panel's existing fade. */
+.panel-frost { display:none; position:absolute; z-index:2; inset:0; width:100%; height:100%; overflow:hidden; border-radius:inherit;
+  color:#d3e6f6; opacity:.17; box-shadow:inset 0 0 12px #c7ddf42d; pointer-events:none; }
+/* Fixed-size mounds share the panel fade without stretching on wider screens. */
+.header-snow { display:none; position:absolute; z-index:2; top:-14px; left:0; width:100%; height:28px; overflow:visible;
+  transform:scaleY(.92); transform-origin:center top; filter:drop-shadow(0 1px 1px #39291440); pointer-events:none; }
+/* Tabs stay behind the snow, including while the panel fades in. */
+.product[data-festive=true] .reading-info { z-index:auto; }
 .product .board-header h2 { margin:0; font-family:var(--font-display); font-size:18px; font-weight:600; letter-spacing:.2px; }
 .product .entry { grid-template-columns:36px 64px minmax(135px,190px) minmax(160px,1fr) 120px; }
 .product .character { text-decoration:none; color:var(--text); }

@@ -9,10 +9,12 @@ class Element {
   get lastElementChild(){return this.children.at(-1);}
   querySelector(){return null;}querySelectorAll(){return [];}contains(){return false;}focus(){}scrollIntoView(){}
   setAttribute(k,v){this.attributes[k]=String(v);}addEventListener(k,v,options){(this.listeners??={})[k]=v;(this.listenerOptions??={})[k]=options;}
+  insertAdjacentHTML(position,html){(this.insertions??=[]).push({position,html});}
   getBoundingClientRect(){return this.bounds??{left:100,top:200,bottom:220,width:100,height:20};}
 }
 function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,random=Math.random,decodeImage=()=>Promise.resolve(),storage=new Map(),clock=Date,historyState=null,navigationType=historyState?'back_forward':'navigate'){
-  const elements={},timers=[],events={},visits=[],images=[];
+  const elements={},timers=[],events={},visits=[],images=[],sky=new Element('div'),snowHeaders=[new Element('header')];
+  snowHeaders[0].parentElement=new Element('section');
   const buttons=[5,10,15,30,60].map(minutes=>{const button=new Element();button.dataset.window=String(minutes);return button;});
   const bucketButtons=[60,300,1800].map(seconds=>Object.assign(new Element(),{dataset:{bucket:String(seconds)}}));
   const paceWindowButtons=[5,10,15,30,60].map(m=>Object.assign(new Element(),{dataset:{paceWindow:String(m)}}));
@@ -29,16 +31,18 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
     history:{state:historyState,length:1,go:steps=>visits.push(['go',steps]),pushState:(s,t,u)=>{context.history.state=s;context.history.length++;visits.push(['push',String(u)]);},replaceState:(s,t,u)=>{context.history.state=s;visits.push(['replace',String(u)]);}},
     sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
     navigator:{},addEventListener:(name,fn)=>{events[name]=fn;},document:{documentElement:{dataset:api==null?{}:{api}},body:Object.assign(new Element('body'),{dataset:view==='overlay'?{view}:{view,loading:''}}),hidden:false,addEventListener:(name,fn)=>{events[name]=fn;},getElementById:id=>elements[id]??=new Element(),
-      querySelectorAll:selector=>selector==='[data-color]'?colorInputs:selector==='[data-option] button'?[...themeButtons,chartLayoutButton]:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-pace-window]'?paceWindowButtons:selector==='[data-pace-range]'?paceRangeButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
+      querySelector:selector=>selector==='.sky'?sky:null,
+      querySelectorAll:selector=>selector==='.board > .board-header'?snowHeaders:selector==='[data-color]'?colorInputs:selector==='[data-option] button'?[...themeButtons,chartLayoutButton]:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-pace-window]'?paceWindowButtons:selector==='[data-pace-range]'?paceRangeButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
     fetch:(url,options)=>url==='/static/local/community-exp.json'?Promise.resolve({ok:true,json:async()=>JSON.parse(readFileSync(new URL('../src/exp_tracker/data/community-exp-v2.json',import.meta.url),'utf8'))}):fetcher(url,options),setInterval:()=>{},setTimeout:(fn,delay)=>{timers.push(delay);return timers.length;},clearTimeout:()=>{}});
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/number-tween.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-style.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-stats.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/exp-bars.js',import.meta.url),'utf8'),context);
+  if(view!=='overlay')vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/town-background.js',import.meta.url),'utf8'),context);
   vm.runInContext(source,context);
   // Most cases below were written against the original 5 minute card and chart windows with 1 minute bars.
   if(view==='player' && !search.includes('defaults'))vm.runInContext('windowMinutes=5;lineWindow=5;chartWindow=5;bucketSeconds=60;bucketDecided=true',context);
-  return {context,elements,timers,buttons,colorInputs,themeButtons,chartLayoutButton,bucketButtons,paceWindowButtons,paceRangeButtons,chartButtons,characterSortButtons,modes,events,visits,images,run:expression=>vm.runInContext(expression,context),render:player=>{context.fixture={player};vm.runInContext('data=fixture;receivedAt=0;renderPlayer()',context);}};
+  return {context,elements,timers,buttons,colorInputs,themeButtons,chartLayoutButton,bucketButtons,paceWindowButtons,paceRangeButtons,chartButtons,characterSortButtons,modes,events,visits,images,sky,snowHeaders,run:expression=>vm.runInContext(expression,context),render:player=>{context.fixture={player};vm.runInContext('data=fixture;receivedAt=0;renderPlayer()',context);}};
 }
 function player(changes={}){return {channel:'alpha',character:{label:'Main'},source_kind:'twitch',reading:{exp:'71441',percentage:'5.90',bp:590,evidence:'strict_full',timestamp:'2026-01-01T00:00:00Z',level:{value:60,status:'agreement'}},
   age_seconds:1,stale:false,stale_after_seconds:45,activity:{state:'waiting'},segment:{readings:3,difference_percentage_points:'0.05',span_seconds:{approximate:30}},
@@ -173,11 +177,11 @@ test('profile broadcast uptime ticks through status refresh expiry until the str
 });
 
 test('background reveals only after both chosen layers decode, independent of data; broken images keep the navy fallback',async()=>{
-  const layers={sleepywood:['sleepywood','sleepywood-forest'],kerning:['kerning','kerning-sky'],'forgotten-hollow':['forgotten-hollow']};
+  const layers={sleepywood:['sleepywood.webp','sleepywood-forest.webp'],kerning:['kerning.webp','kerning-sky.webp'],'forgotten-hollow':['forgotten-hollow.webp'],happyville:['happyville.webp','happyville-lights.svg','happyville-sleigh.webp','happyville-sky-mask.webp']};
   for(const [town,files] of Object.entries(layers)) {
     const pending=[];
     const p=page('board',undefined,`?background=${town}`,null,Math.random,()=>new Promise(resolve=>pending.push(resolve)));
-    assert.deepEqual(p.images.map(image=>image.src),files.map(file=>`/static/${file}.webp`));
+    assert.deepEqual(p.images.map(image=>image.src),files.map(file=>`/static/${file}`));
     assert.equal(p.run('document.body.dataset.backgroundState'),'loading');
     for(const resolve of pending.slice(1))resolve();
     await settle();assert.equal(p.run('document.body.dataset.backgroundState'),'loading');
@@ -202,22 +206,79 @@ test('header introduction happens once per tab; original panel loading finishes 
   assert.equal(failed.elements.connection.textContent,'Reconnecting');  // CSS adds the animated dots.
 });
 
-test('town backgrounds take turns by local day of month; known overrides win and overlays stay transparent',()=>{
+test('Happyville is the December default; overrides win year-round and overlays stay transparent',()=>{
   const towns=['sleepywood','kerning','forgotten-hollow'];
   for(const view of ['board','player']) {
-    for(const town of towns) {
+    for(const town of [...towns,'happyville']) {
       const p=page(view,undefined,`?background=${town}`,null,()=>{throw new Error('Backgrounds must not roll randomly');});
       assert.equal(p.run('document.body.dataset.background'),town);
+      assert.equal(p.run('document.body.dataset.festive'),String(town==='happyville'));
     }
-    for(const day of [1,2,3,4,28,29,30,31]) {
-      class LocalDate extends Date {getDate(){return day;}}
+    for(const month of [0,10,11])for(const day of [1,2,3,4,28,29,30,31]) {
+      class LocalDate extends Date {getDate(){return day;}getMonth(){return month;}}
       for(const query of ['', '?background=unknown', '?background=constructor']) {
         const p=page(view,undefined,query,null,()=>{throw new Error('No random town selection');},undefined,undefined,LocalDate);
-        assert.equal(p.run('document.body.dataset.background'),towns[(day-1)%3]);
+        assert.equal(p.run('document.body.dataset.background'),month===11?'happyville':towns[(day-1)%towns.length]);
+        assert.equal(p.run('document.body.dataset.festive'),String(month===11));
       }
     }
   }
   assert.equal(page('overlay',undefined,'?background=kerning').run('document.body.dataset.background'),undefined);
+  assert.equal(page('overlay').run('document.body.dataset.festive'),undefined);
+});
+
+test('a disabled town cannot reappear after its image finishes or fails',async()=>{
+  for(const failed of [false,true]) {
+    const finish=[];
+    const p=page('board',undefined,'?background=happyville',null,Math.random,()=>new Promise((resolve,reject)=>{finish.push(failed?reject:resolve);}));
+    p.run('setScenery(false)');finish.splice(0).forEach(f=>f());await settle();
+    assert.equal(p.run('document.body.dataset.background'),undefined);
+    assert.equal(p.run('document.body.dataset.backgroundState'),undefined);
+    p.run('setScenery(true)');assert.equal(p.run('document.body.dataset.backgroundState'),'loading');
+    finish.splice(0).forEach(f=>f());await settle();assert.equal(p.run('document.body.dataset.backgroundState'),failed?'failed':'ready');
+  }
+});
+
+test('a previous town load cannot hide a newer successful load after toggling scenery',async()=>{
+  const pending=[];
+  const p=page('board',undefined,'?background=happyville',null,Math.random,()=>new Promise((resolve,reject)=>pending.push({resolve,reject})));
+  p.run('setScenery(false);setScenery(true)');
+  pending.slice(4).forEach(p=>p.resolve());await settle();
+  assert.equal(p.run('document.body.dataset.backgroundState'),'ready');
+  pending.slice(0,4).forEach(p=>p.reject());await settle();
+  assert.equal(p.run('document.body.dataset.backgroundState'),'ready');
+});
+
+test('Happyville reuses its decoded sleigh image and removes it when scenery is off',async()=>{
+  const p=page('board',undefined,'?background=happyville');await settle();
+  assert.equal(p.sky.children.length,1);
+  const lane=p.sky.children[0],sleigh=lane.children[0];
+  assert.equal(lane.className,'holiday-sleigh-lane');
+  assert.equal(sleigh.src,'/static/happyville-sleigh.webp');
+  assert.equal(sleigh.className,'holiday-sleigh');
+  assert.equal(sleigh.alt,'');
+  p.run('setScenery(false)');assert.equal(p.sky.children.length,0);
+  p.run('setScenery(true)');await settle();assert.equal(p.sky.children.length,1);
+  const other=page('board',undefined,'?background=kerning');await settle();
+  assert.equal(other.sky.children.length,0);
+});
+
+test('snow caps and frost follow Happyville year-round and turn off with scenery',()=>{
+  for(const month of [0,11])for(const query of ['', '?background=happyville', '?background=kerning']) {
+    class Calendar extends Date {getMonth(){return month;}}
+    const p=page('board',undefined,query,null,Math.random,undefined,undefined,Calendar);
+    const enabled=query?query==='?background=happyville':month===11;
+    assert.equal(p.snowHeaders[0].insertions?.length??0,enabled?1:0);
+    assert.equal(p.snowHeaders[0].parentElement.insertions?.length??0,enabled?1:0);
+    assert.equal(p.run('document.body.dataset.festive'),String(enabled));
+    if(enabled) {
+      assert.match(p.snowHeaders[0].insertions[0].html,/class="header-snow".*aria-hidden="true"/);
+      assert.match(p.snowHeaders[0].parentElement.insertions[0].html,/class="panel-frost".*aria-hidden="true"/);
+      assert.match(p.run('document.body.insertions[0].html'),/id="winter-snow-cap"/);
+      p.run('TownBackground.set(false)');assert.equal(p.run('document.body.dataset.festive'),'false');
+      p.run('TownBackground.set(true)');assert.equal(p.run('document.body.dataset.festive'),'true');
+    }
+  }
 });
 
 test('the list refreshes every 4 s, every 30 s while hidden; profiles keep 2 s',async()=>{

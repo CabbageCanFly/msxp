@@ -39,6 +39,10 @@ ASSETS = {
     "/static/kerning.webp": ("kerning.webp", "image/webp"),
     "/static/kerning-sky.webp": ("kerning-sky.webp", "image/webp"),
     "/static/forgotten-hollow.webp": ("forgotten-hollow.webp", "image/webp"),
+    "/static/happyville.webp": ("happyville.webp", "image/webp"),
+    "/static/happyville-lights.svg": ("happyville-lights.svg", "image/svg+xml"),
+    "/static/happyville-sleigh.webp": ("happyville-sleigh.webp", "image/webp"),
+    "/static/happyville-sky-mask.webp": ("happyville-sky-mask.webp", "image/webp"),
     "/static/fonts/fredoka-latin.woff2": ("fonts/fredoka-latin.woff2", "font/woff2"),
     "/static/fonts/nunito-latin.woff2": ("fonts/nunito-latin.woff2", "font/woff2"),
 }
@@ -47,18 +51,18 @@ DIAGNOSTIC_ASSETS = {
     "/static/diagnostics.js": ("diagnostics.js", "text/javascript"),
 }
 DIRECTORY_ASSETS = {'/static/streams.js': ('streams.js','text/javascript')}
-PRODUCT_ASSETS = {'/static/number-tween.js':('number-tween.js','text/javascript'),'/static/overlay-style.js':('overlay-style.js','text/javascript'),'/static/overlay-stats.js':('overlay-stats.js','text/javascript'),'/static/exp-bars.js':('exp-bars.js','text/javascript'),
+PRODUCT_ASSETS = {'/static/town-background.js':('town-background.js','text/javascript'),'/static/number-tween.js':('number-tween.js','text/javascript'),'/static/overlay-style.js':('overlay-style.js','text/javascript'),'/static/overlay-stats.js':('overlay-stats.js','text/javascript'),'/static/exp-bars.js':('exp-bars.js','text/javascript'),
                   '/static/local/popover-guard.js':('local/popover-guard.js','text/javascript'),
                   '/static/username-history.js':('username-history.js','text/javascript'),
                   '/static/product.css':('product.css','text/css'),'/static/product.js':('product.js','text/javascript')}
 # Public-only mode also serves these shared assets; everything else outside the product is refused.
 PUBLIC_ASSETS = {'/static/leaderboard.css', '/static/leaderboard.svg', '/static/overlay.css', '/static/live-overlay.css', '/static/steely.png',
                  '/static/sleepywood.webp', '/static/sleepywood-forest.webp',
-                 '/static/kerning.webp', '/static/kerning-sky.webp', '/static/forgotten-hollow.webp',
+                 '/static/kerning.webp', '/static/kerning-sky.webp', '/static/forgotten-hollow.webp', '/static/happyville.webp', '/static/happyville-lights.svg', '/static/happyville-sleigh.webp', '/static/happyville-sky-mask.webp',
                  '/static/fonts/fredoka-latin.woff2', '/static/fonts/nunito-latin.woff2'} | MOB_ASSETS | JOB_ASSETS
 # Unchanging binary assets may be cached briefly so page changes don't re-download them and re-flow text.
 CACHED_ASSETS = {'/static/steely.png', '/static/sleepywood.webp', '/static/sleepywood-forest.webp',
-                 '/static/kerning.webp', '/static/kerning-sky.webp', '/static/forgotten-hollow.webp',
+                 '/static/kerning.webp', '/static/kerning-sky.webp', '/static/forgotten-hollow.webp', '/static/happyville.webp', '/static/happyville-lights.svg', '/static/happyville-sleigh.webp', '/static/happyville-sky-mask.webp',
                  '/static/fonts/fredoka-latin.woff2', '/static/fonts/nunito-latin.woff2'} | MOB_ASSETS | JOB_ASSETS
 CHANNEL = re.compile(r"[A-Za-z0-9_]{1,25}")
 REVISION = re.compile(r"[0-9a-f]{16}")  # publisher.revision()

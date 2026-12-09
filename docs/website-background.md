@@ -1,8 +1,11 @@
 # Classic town website backgrounds
 
-The public pages rotate three town scenes by local day of the month: original
+Outside December, the public pages rotate three town scenes by local day of the month: original
 pre-Big Bang Sleepywood and Kerning City (GMS v55) and Classic World's Forgotten
-Hollow (added 2026-11-27). A navy CSS tint
+Hollow (added 2026-11-27). Happyville is the default throughout December (added 2026-12-09).
+An explicit `?background=` override wins year-round. Winter decorations follow the
+active Happyville scene, including a forced Happyville visit outside December.
+A navy CSS tint
 matches the existing Classic Night palette. Sleepywood uses its dark forest;
 Kerning uses its original sunset sky. These are tinted original scenes, not newly
 drawn nighttime versions. No claim that every detail matches the earliest
@@ -25,6 +28,7 @@ current terminal. No previously generated database or exported folder is needed.
 - Force Sleepywood: <http://127.0.0.1:8890/?background=sleepywood>
 - Force Kerning City: <http://127.0.0.1:8890/?background=kerning>
 - Force Forgotten Hollow: <http://127.0.0.1:8890/?background=forgotten-hollow>
+- Force Happyville: <http://127.0.0.1:8890/?background=happyville>
 
 Save CSS, HTML or JavaScript and refresh the browser. Live preview reads
 allowlisted source files for every request and disables browser caching; no
@@ -51,11 +55,12 @@ zoom that crops away the original render's uneven transparent bottom border.
 Overrides apply to the current URL; add the parameter on a character URL too,
 e.g. `/stream/synthetic_demo?background=kerning`. Without an override, the selection
 follows the visitor's local day of the month: day 1 Sleepywood, day 2 Kerning, day 3
-Forgotten Hollow, then repeating ((day − 1) mod 3). The choice is made on page load,
+Forgotten Hollow, then repeating ((day – 1) mod 3). In December, Happyville is fourth
+and the rotation uses mod 4. The choice is made on page load,
 stays consistent between pages that day, and does not change while a page is open.
-Unknown override values use the daily selection. The 31st and the 1st both show
-Sleepywood. Only the chosen town's images are loaded. The town list lives in
-`product.js` (Twitch pages) and `local/scenery.js` (/local and /exp-table).
+Unknown override values use the daily selection. Outside December, the 31st and the
+1st both show Sleepywood. Only the chosen town's images are loaded. `town-background.js`
+shares selection and loading across Twitch pages, /local and /exp-table.
 
 ## Candidates inspected
 
@@ -129,6 +134,80 @@ Kerning's map is 1,977,206 bytes and its sky is 304,324 bytes (about 2.18 MiB co
 The unselected town's images are not downloaded. Live preview uses `no-store`;
 normal exports and the Python website keep their one-day image cache.
 
+### December Happyville
+
+The installed Classic World 3.0.0 client names map `91000000` Happyville
+(`Map/Map0/091000000.img`). The separate maple-client-extractor's pinned wz-python
+`MapRenderer` renders it read-only with `region='BMS'`, `life=False`, `reactors=False`
+and `portals=False`. Its native bounds are (-840, -677) to (2370, 344): 3,210 × 1,021.
+The backdrop is composed into the map, without NPCs, reactor sprites, portal markers
+or tracking HUDs. The Santa backdrop layer (`back_snowyDarkrock.img/ani/3`) is omitted
+so neither of its two frozen copies remains in the still. `happyville.webp` preserves
+that render's RGBA pixels losslessly and is 1,039,400 bytes. CSS uses a 55% navy tint
+(the selected B preview).
+Private `private/winter-preview/` holds the native render and temporary comparisons.
+
+`happyville-lights.svg` has the same 3,210 × 1,021 coordinate space, with soft warm
+gradients over the firepit and four windows, plus faint highlights at four original
+star positions. The stars share the existing opacity animation rather than adding
+another scene-sized animated texture. Its fixed layer uses the map's same
+`center bottom / cover` placement and viewport dimensions, so resizing and scrolling
+keep the highlights attached to the source art. The old decorative `.sky` element
+hosts this layer behind content. A nine-second CSS opacity animation ranges from
+0.16 to 0.30; reduced motion keeps a static 0.23. All selected scene assets decode
+before revealing together. Other towns never request Happyville assets.
+
+`happyville-sleigh.webp` is the client's ten-frame Santa animation (150 ms per frame),
+padded to 145 × 52 using each frame's origin to preserve its original movement.
+It is 25,048 bytes. One CSS fly-by repeats every 60 seconds: about 24 seconds moving
+right to left and a 36-second gap, with the first pass starting after six seconds.
+`happyville-sky-mask.webp` (31,876 bytes) is the inverse alpha of a foreground-only
+client render. A stationary mask with the same `cover` placement as the map keeps
+the sleigh behind roofs while allowing it to cross the moon. Only the small sprite
+translates; no JavaScript frame loop is added. Reduced motion hides the sleigh;
+hidden tabs pause its flight with the other scenery.
+
+With Happyville active, a small inline SVG hat sits over the first `m` in the normal
+header title. It is part of the title's existing introduction, with no image
+request or separate entrance. Turning scenery off hides the winter decorations;
+OBS overlays and the local pop-out have none. Outside December, the three usual
+towns return unless Happyville is explicitly selected.
+Its final placement uses width `0.55em`, left `-0.17em`, top `0.1em` and height
+`0.36em`. Static snow caps on the brown panel headers use one shared inline SVG
+pattern. Small irregular mounds repeat at a fixed pixel size, rather than stretching
+with the viewport. Each panel shifts the pattern and alternates its direction, so
+the bumps differ between panels without changing on every refresh. Successive
+panels compress the trim by roughly another pixel, down to a minimum half height.
+A pale blue shaded body, white upper surface and faint shadow
+give the snow some depth. Curved end masks taper it toward the rounded card corners.
+Their 28-pixel canvases sit 14 pixels above the header and compress vertically to
+92%, leaving roughly 10 pixels above the card edge and up to 8 pixels inside it,
+clear of its controls. Happyville cards allow
+this overhang; headers retain their rounded top corners and the final content
+element keeps its rounded bottom corners. The caps share the panel fade, with no
+separate image or entrance, and render in front of the About/Track tabs. The artwork
+is original; online snow-cap illustrations were used only as visual references.
+
+The same Happyville panels carry static window frost along their sides, bottom and
+corners. Fine original SVG crystal traces form an irregular angular web, with
+varying density and opacity that fades inward. They use no feather or leaf motifs.
+A 17% opacity overlay gives the strongest traces 17% opacity and middle traces 7%,
+while the faintest stay at 1.5%. The very faint inset rim keeps its previous strength.
+Opaque brown headers render above the overlay, keeping crystals on the navy body.
+Side patterns stay within 16
+pixels of the edges; corner clusters remain small. The overlay clips to the panel's
+rounded corners, ignores input, and inherits its loading fade. No extra request,
+animation, canvas or blur filter is needed. OBS and local pop-out views are unaffected.
+
+Snow appears only over Happyville: one pseudo-element on the fixed scenery layer, with nine
+small radial gradients tiled every 512 × 320 CSS pixels, translated vertically over
+20 seconds. It sits behind opaque panels, ignores pointer events, and needs no
+particle elements, canvas, JavaScript frame loop or dependency. The picture toggle
+removes it with the scene. Reduced motion removes snow; hidden tabs pause snow
+and breathing. The body's separate mushroom loading indicator is preserved.
+A forced Happyville URL includes the hat, snowfall, panel snow caps, frost and
+moving sleigh year-round. Selecting another town or disabling scenery hides them.
+
 ## Page behavior
 
 A fixed, viewport-sized pseudo-element in `product.css` keeps the scene behind
@@ -139,9 +218,9 @@ retain their opaque surfaces. The older abstract cloud decoration is hidden.
 
 This gives pages of any length the same scene without a scroll handler or animation.
 The existing wandering monsters supply movement. Mobile shows a narrower crop.
-Both selected layers download in parallel and decode before the scene fades in
+The selected scene assets download in parallel and decode before the scene fades in
 together over 550 ms. The data request runs independently; neither images nor
-players wait for the other. If either image fails, the solid navy fallback stays.
+players wait for the other. If any image fails, the solid navy fallback stays.
 A faint navy pill frames the logo/title link, with its outer left edge aligned to the panels;
 padding moves the logo and text inward slightly.
 
@@ -215,4 +294,4 @@ and the 1st, 2nd, 28th, 29th, 30th and 31st.
 
 Untested: Safari/iOS browser chrome resizing, Firefox, actual 4K hardware/GPU
 performance, real mobile-network loading and a real Cloudflare deployment. No publishing
-or push is part of this change. Seasonal themes and other regions are deferred.
+or push is part of this change. Other regions are deferred.

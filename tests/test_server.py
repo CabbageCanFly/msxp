@@ -231,6 +231,10 @@ def test_shared_assets_keep_existing_http_security(database, http_server, monkey
                        ("/static/steely.png", "image/png"), ("/static/sleepywood.webp", "image/webp"),
                        ("/static/sleepywood-forest.webp", "image/webp"), ("/static/kerning.webp", "image/webp"),
                        ("/static/kerning-sky.webp", "image/webp"), ("/static/forgotten-hollow.webp", "image/webp"),
+                       ("/static/happyville.webp", "image/webp"),
+                       ("/static/happyville-lights.svg", "image/svg+xml"),
+                       ("/static/happyville-sleigh.webp", "image/webp"),
+                       ("/static/happyville-sky-mask.webp", "image/webp"),
                        ("/static/mobs/blue-snail-move.gif", "image/gif"),
                        ("/static/jobs/cleric.png", "image/png")):
         code, headers, body = request(http_server, path)

@@ -565,7 +565,7 @@ def test_public_only_publishes_in_background_and_refuses_developer_routes(tracki
         get=lambda p,method='GET':request((server,None),p,method)
         wait_for(lambda:server.publisher.entry('alpha'))
         for p in ('/','/streams','/stream/alpha','/live/overlay/alpha','/api/players','/api/players/alpha','/api/players/alpha/history',
-                  '/static/product.js','/static/overlay-style.js','/static/local/popover-guard.js','/static/product.css','/static/leaderboard.css','/static/leaderboard.svg','/static/overlay.css',
+                  '/static/product.js','/static/town-background.js','/static/happyville.webp','/static/happyville-lights.svg','/static/happyville-sleigh.webp','/static/happyville-sky-mask.webp','/static/overlay-style.js','/static/local/popover-guard.js','/static/product.css','/static/leaderboard.css','/static/leaderboard.svg','/static/overlay.css',
                   '/static/fonts/fredoka-latin.woff2','/static/fonts/nunito-latin.woff2','/static/steely.png','/static/live-overlay.css','/static/mobs/blue-snail-move.gif'):
             assert get(p)[0]==200,p
         assert [p['channel'] for p in json.loads(get('/api/players')[2])['players']]==['alpha']
