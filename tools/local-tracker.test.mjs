@@ -1502,7 +1502,7 @@ test('overlay stats validate choices, preserve layout slots and round trip local
 
 test('custom local overlay stats use accepted intervals, coverage and the latest session', () => {
   const popout = readFileSync(new URL('popout.js', web), 'utf8');
-  const body = popout.split('OverlayStats.render(options, (metric, period) => {')[1].split('\n  });')[0];
+  const body = popout.split('OverlayStats.render(options, (metric, period) => {')[1].split('\n  }, scope);')[0];
   const now = at(600), readings = [
     {...r(0, 20, 100), sessionId: 1, gain: null},
     {...r(300, 20, 200), sessionId: 1, gain: 100},
@@ -1511,8 +1511,9 @@ test('custom local overlay stats use accepted intervals, coverage and the latest
   ];
   const view = V.summarize(table, {last: readings.at(-1)}, readings, now);
   const pickups = [{at: at(0), kind: 'mesos', amount: 100}, {at: at(500), kind: 'mesos', amount: 300}];
-  const resolve = vm.runInNewContext(`(metric, period) => {${body}}`, {readings, pickups, now, view, table,
+  const raw = vm.runInNewContext(`(metric, period) => {${body}}`, {readings, pickups, now, view, table,
     windowStats: E.windowStats, sessionStats: E.sessionStats, eta: E.eta, duration: V.duration, expText: V.exp});
+  const resolve = (metric, period) => { const result = raw(metric, period); return typeof result === 'object' ? result.value == null ? '—' : result.format(result.value) : result; };
   assert.equal(resolve('gain', 'session'), '200');
   assert.equal(resolve('gain', '10'), '300');
   assert.equal(resolve('rate', '5'), '3,000');
@@ -1547,7 +1548,7 @@ test('an empty local overlay still applies custom stat labels with unavailable v
   const render = popout.slice(popout.indexOf('function render() {'), popout.indexOf('// The Live layout mirrors'));
   const calls = [], characterLabel = {};
   const context = vm.createContext({table: {}, character: null, options: {layout:'live',live1:'gain:10'}, Date,
-    renderItems() {}, $: () => characterLabel, OverlayStats: {render(options, resolve) { calls.push({options, value:resolve('gain','10')}); }}});
+    NumberTween: globalThis.NumberTween, exp: V.exp, renderItems() {}, $: id => id === 'character' ? characterLabel : {setAttribute() {}}, OverlayStats: {render(options, resolve) { calls.push({options, value:resolve('gain','10')}); }}});
   vm.runInContext(render + '\nrender();', context);
   assert.equal(calls.length, 1); assert.equal(calls[0].options.live1,'gain:10'); assert.equal(calls[0].value,'\u2014');
   assert.equal(characterLabel.textContent,'Start tracking at msxp.pages.dev/local');

@@ -47,7 +47,7 @@ DIAGNOSTIC_ASSETS = {
     "/static/diagnostics.js": ("diagnostics.js", "text/javascript"),
 }
 DIRECTORY_ASSETS = {'/static/streams.js': ('streams.js','text/javascript')}
-PRODUCT_ASSETS = {'/static/overlay-style.js':('overlay-style.js','text/javascript'),'/static/overlay-stats.js':('overlay-stats.js','text/javascript'),'/static/exp-bars.js':('exp-bars.js','text/javascript'),
+PRODUCT_ASSETS = {'/static/number-tween.js':('number-tween.js','text/javascript'),'/static/overlay-style.js':('overlay-style.js','text/javascript'),'/static/overlay-stats.js':('overlay-stats.js','text/javascript'),'/static/exp-bars.js':('exp-bars.js','text/javascript'),
                   '/static/local/popover-guard.js':('local/popover-guard.js','text/javascript'),
                   '/static/username-history.js':('username-history.js','text/javascript'),
                   '/static/product.css':('product.css','text/css'),'/static/product.js':('product.js','text/javascript')}

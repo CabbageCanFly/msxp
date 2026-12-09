@@ -238,7 +238,7 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .player-stats > div { border-left:1px solid var(--line); padding-left:14px; min-width:0; }
 .player-stats > div:first-child { border-left:0; padding-left:0; }
 .player-stats span { display:block; color:var(--text-muted); font-size:12px; }
-.player-stats strong { display:block; margin-top:7px; font-size:26px; overflow-wrap:anywhere; }
+.player-stats strong { display:block; margin-top:7px; font-size:26px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .segment-note { padding:0 25px 14px; color:var(--text-muted); font-size:12px; font-weight:600; line-height:1.7; font-variant-numeric:tabular-nums; }
 .overlay-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:4px 25px 24px; font-size:13px; }
 .button-link { display:inline-flex; align-items:center; min-height:40px; border:1px solid var(--wood-line); background:var(--wood); color:#fff3dc !important; border-radius:30px; padding:9px 17px; font-weight:800; text-decoration:none; }

@@ -94,7 +94,7 @@
     title.append(reset); root.replaceChildren(title, rows);
   }
   const originals = new WeakMap();
-  function render(options, resolve) {
+  function render(options, resolve, scope = '') {
     const layout = options.layout;
     const cells = statCells(document, layout);
     cells.forEach((cell, i) => {
@@ -106,7 +106,9 @@
       const [metric, window] = choice.split(':');
       caption.textContent = label(metric, window); caption.dataset.customStat = 'true'; caption.title = caption.textContent;
       const result = resolve(metric, window);
-      cell.textContent = result ?? '—'; cell.title = `${caption.textContent}: ${cell.textContent}`;
+      if (result && typeof result === 'object') NumberTween.set(cell, result.value, v => v == null ? '—' : result.format(v), `${scope}:${layout}:${choice}`);
+      else { NumberTween.clear(cell); cell.textContent = result ?? '—'; }
+      cell.title = `${caption.textContent}: ${cell.textContent}`;
       cell.dataset.size = cell.textContent.length > 8 ? 'long' : 'normal'; cell.dataset.paused = 'false';
     });
   }

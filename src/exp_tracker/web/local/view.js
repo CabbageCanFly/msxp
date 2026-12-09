@@ -1,7 +1,10 @@
+import '../number-tween.js';
 import '../overlay-stats.js';
 import '../overlay-style.js';
 // View model and overlay options shared by the local dashboard and the pop-out overlay.
 import {eta, intervals, requirement, sessionStats, windowStats} from './exp.js';
+
+NumberTween.duration = 500;  // Local capture can update every second.
 
 export const CHANNEL = 'msxp-local';
 export const WINDOWS = [5, 10, 15, 30, 60];

@@ -138,6 +138,9 @@ For CSS/HTML/JS iteration, run `.\msxp demo` from the checkout or worktree. This
 synthetic data and `--live` mode: save and refresh to see source edits, with no
 export/restart needed. Ctrl+C in that terminal closes both servers and removes the
 temporary database. See [town overrides and tint](website-background.md).
+Fictional Twitch readings advance every 30 seconds, so the number tweens can be reviewed
+on the list, player page and overlay preview. The printed `/local/?demo=exp-chart` URL seeds
+a separate browser-only character with saved history; it does not capture a game window.
 The commands below still check an exported snapshot with production-style caching.
 
 Run with the project's virtual environment active (the local API needs its dependencies):

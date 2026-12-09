@@ -713,11 +713,11 @@ function renderPickups(now) {
   const rate = since == null ? null : rateSeries(mesos, {from: now - 1000, to: now, window, since}).at(-1)?.perHour ?? null;
   // Always shown, so the Live rate panel keeps its half of the row; empty notes say how to start.
   $('meso-window').value = String(settings.mesoWindow); $('item-window').value = String(settings.itemWindow);
-  $('meso-rate').textContent = rate == null ? '—' : fmtExp(rate);
+  NumberTween.set($('meso-rate'), rate, fmtExp, `${character?.id}:${settings.mesoWindow}`);
   $('meso-rate-note').textContent = rate == null ? 'After a few meso pickups with Track pickups on' : !capture?.pickups ? 'Not reading pickups right now'
     : now - since < window ? `So far · ${duration((now - since) / 1000)} tracked` : `Over the last ${settings.mesoWindow} min`;
   $('meso-total-window').value = String(settings.mesoTotalWindow);
-  $('meso-day').textContent = fmtExp(mesos.filter((r) => r.at >= now - settings.mesoTotalWindow * 60e3).reduce((sum, r) => sum + r.amount, 0));
+  NumberTween.set($('meso-day'), mesos.filter((r) => r.at >= now - settings.mesoTotalWindow * 60e3).reduce((sum, r) => sum + r.amount, 0), fmtExp, `${character?.id}:${settings.mesoTotalWindow}`);
   // Item icons come from the drop list's sprite sheets (32 px cells), loaded once.
   if (view.items.length && !itemIcons) {
     itemIcons = new Map();
@@ -765,20 +765,21 @@ function render() {
   $('player-job').hidden = !character?.job;
   if (character?.job) { $('player-job-icon').src = jobIcon(character.job); $('player-job-name').textContent = character.job; }
   $('level').textContent = view.last ? `Lv. ${view.last.level}` : 'Lv. —';
-  $('progress').value = view.progress;
-  $('exp').textContent = view.last ? `${view.last.estimated ? '≈' : ''}${fmtExp(view.last.exp)}` : '—';  // ≈: from a percentage-only HUD.
-  $('percentage').textContent = view.last ? ` [${percent(view.last.bp)}]` : '';
+  const scope = `${character?.id}:${view.last?.level}`, rateScope = `${character?.id}:${settings.window}`;
+  NumberTween.set($('progress'), view.progress, null, scope);
+  NumberTween.set($('exp'), view.last?.exp ?? null, v => v == null ? '—' : `${view.last?.estimated ? '≈' : ''}${fmtExp(v)}`, scope);
+  NumberTween.set($('percentage'), view.last?.bp ?? null, v => v == null ? '' : ` [${percent(v)}]`, scope);
   // The shared style (product.css) puts the dot before it.
   $('age').textContent = view.last ? `last reading ${duration(view.age)} ago` : '';
-  $('rate').textContent = view.perHour == null ? '—' : fmtExp(view.perHour);
+  NumberTween.set($('rate'), view.perHour, fmtExp, rateScope);
   $('rate-label').textContent = `EXP / hour · ${settings.window} min`;
   $('rate-note').textContent = view.perHour == null ? 'Needs a few minutes of readings'
     : (view.early ? `So far · ${duration(view.covered)} observed` : '') + (view.percentPerHour != null ? `${view.early ? ' · ' : ''}${view.percentPerHour.toFixed(2)}% / hour` : '');
-  $('movement').textContent = view.recent == null ? '—' : fmtExp(view.recent);
-  $('tracked-exp').textContent = view.dayGain == null ? '—' : expText(view.dayGain);
+  NumberTween.set($('movement'), view.recent, fmtExp, character?.id);
+  NumberTween.set($('tracked-exp'), view.dayGain, expText, character?.id);
   $('tracked-note').textContent = view.dayGain == null ? `${expText(view.totalGain)} EXP tracked on this device` : `${duration(view.dayCovered)} observed · ${expText(view.totalGain)} all time`;
   plannerState = {level: view.last?.level ?? null, exp: view.last?.exp ?? null, bp: view.last?.bp ?? null, rate: view.perHour, tracked: view.dayCovered};
-  $('eta').textContent = view.eta == null ? '—' : duration(view.eta);
+  NumberTween.set($('eta'), view.eta, duration, `${rateScope}:${scope}`);
   $('eta-note').textContent = view.eta == null ? (view.last && !view.total ? 'No EXP table for this level' : 'Needs an EXP / hour') : `${fmtExp(view.total - view.last.exp)} EXP to go`;
   renderPickups(now);
   $('identity').hidden = !identitySuspect;

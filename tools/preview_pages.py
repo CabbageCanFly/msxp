@@ -143,6 +143,7 @@ def main(argv=None):
     if args.live and not (args.api_db or args.demo):cli.error('--live requires --api-db or --demo')
     dist = Path(__file__).resolve().parents[1] / 'dist'
     preview = api = demo = None
+    demo_stop, demo_thread = threading.Event(), None
     try:
         if args.demo:
             from datetime import datetime, timezone
@@ -157,6 +158,10 @@ def main(argv=None):
                 from exp_tracker.storage.store import Store
                 with Store(args.api_db,read_only=True) as store:channels=[r[0] for r in store.db.execute('SELECT login FROM streamers')]
                 character_demo.demo_twitch(api, channels, offline=character_demo.OFFLINE + character_demo.crowd_offline(args.crowd))
+                demo_thread = threading.Thread(target=character_demo.live_loop, args=(api, character_demo.OFFLINE),
+                                               kwargs={'path': args.api_db, 'stop': demo_stop}, daemon=True)
+                demo_thread.start()
+                print(f'Fictional EXP updates every {character_demo.LIVE_SECONDS}s.', flush=True)
             threading.Thread(target=api.serve_forever, daemon=True).start()
             print(f'Local API: http://127.0.0.1:{api.server_port}/api/players (CORS: this preview only)', flush=True)
         else:
@@ -171,6 +176,8 @@ def main(argv=None):
         preview.serve_forever()
     except KeyboardInterrupt:pass
     finally:
+        demo_stop.set()
+        if demo_thread:demo_thread.join()
         if preview:preview.server_close()
         if api:api.shutdown();api.server_close()
         if demo:demo.cleanup()

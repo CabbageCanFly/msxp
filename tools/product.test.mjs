@@ -30,7 +30,8 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
     sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
     navigator:{},addEventListener:(name,fn)=>{events[name]=fn;},document:{documentElement:{dataset:api==null?{}:{api}},body:Object.assign(new Element('body'),{dataset:view==='overlay'?{view}:{view,loading:''}}),hidden:false,addEventListener:(name,fn)=>{events[name]=fn;},getElementById:id=>elements[id]??=new Element(),
       querySelectorAll:selector=>selector==='[data-color]'?colorInputs:selector==='[data-option] button'?[...themeButtons,chartLayoutButton]:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-pace-window]'?paceWindowButtons:selector==='[data-pace-range]'?paceRangeButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
-    fetch:fetcher,setInterval:()=>{},setTimeout:(fn,delay)=>{timers.push(delay);return timers.length;},clearTimeout:()=>{}});
+    fetch:(url,options)=>url==='/static/local/community-exp.json'?Promise.resolve({ok:true,json:async()=>JSON.parse(readFileSync(new URL('../src/exp_tracker/data/community-exp-v2.json',import.meta.url),'utf8'))}):fetcher(url,options),setInterval:()=>{},setTimeout:(fn,delay)=>{timers.push(delay);return timers.length;},clearTimeout:()=>{}});
+  vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/number-tween.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-style.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-stats.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/exp-bars.js',import.meta.url),'utf8'),context);
@@ -42,6 +43,12 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
 function player(changes={}){return {channel:'alpha',character:{label:'Main'},source_kind:'twitch',reading:{exp:'71441',percentage:'5.90',bp:590,evidence:'strict_full',timestamp:'2026-01-01T00:00:00Z',level:{value:60,status:'agreement'}},
   age_seconds:1,stale:false,stale_after_seconds:45,activity:{state:'waiting'},segment:{readings:3,difference_percentage_points:'0.05',span_seconds:{approximate:30}},
   estimates:{exp_per_hour:{value:{approximate:2000},requirement:{version:'test'},hypotheses:{}},percentage_per_hour:{value:{approximate:12}},eta:{seconds:{approximate:900}}},...changes};}
+
+test('leaderboard tweens take 1.75 seconds while player pages and public overlays keep 3.5 seconds',()=>{
+  assert.equal(page('board').run('NumberTween.duration'),1750);
+  assert.equal(page('player').run('NumberTween.duration'),3500);
+  assert.equal(page('overlay').run('NumberTween.duration'),3500);
+});
 
 test('reused rows update name sizing through CSSOM under the public CSP',()=>{
   const p=page('board');
@@ -492,16 +499,16 @@ test('public tracked gains prefer their coherent all-window packet while pace st
   base.tracked_status='history_limit';base.tracked_windows={};base.tracked_current_level_windows={};
   p.render(base);assert.equal(p.elements.movement.textContent,'—');assert.equal(p.elements['segment-note'].textContent,'History unavailable');
 });
-test('overlay updates percentage-only without borrowing absolute EXP; recovered values stay marked',()=>{
-  const p=page();p.render(player());assert.equal(p.elements.exp.textContent,'71.4K');assert.match(p.elements.exp.title,/71,441/);assert.equal(p.elements.progress.value,5.9);
+test('overlay keeps full EXP numbers and marks percentage-derived and recovered values',async()=>{
+  const p=page();await new Promise(setImmediate);p.render(player());assert.equal(p.elements.exp.textContent,'71,441');assert.match(p.elements.exp.title,/71,441/);assert.equal(p.elements.progress.value,5.9);
   p.render(player({reading:{exp:null,percentage:'6.00',bp:600,evidence:'strict_percentage_only',level:{value:60,status:'single_reader'}}}));
-  assert.equal(p.elements.exp.textContent,'—');assert.equal(p.elements.progress.value,6);assert.equal(p.elements.level.textContent,'Lv. 60');
+  assert.match(p.elements.exp.textContent,/^~[\d,]+$/);assert.equal(p.elements.progress.value,6);assert.equal(p.elements.level.textContent,'Lv. 60');
   p.render(player({reading:{exp:'71441',percentage:'5.90',bp:590,evidence:'grammar_recovered',level:{value:null,status:'conflict',visual:54,neural:64}}}));
   assert.match(p.elements.exp.textContent,/^~/);assert.equal(p.elements.level.textContent,'Lv. —');assert.equal(p.elements.level.title,'Level unclear');
 });
 test('cached failures and advancing ages preserve values but suppress rates and ETA',()=>{
   const p=page();p.render(player());assert.equal(p.elements.rate.textContent,'2K');assert.equal(p.elements.eta.textContent,'15m');
-  p.context.performance.now=()=>50000;p.run('renderPlayer()');assert.equal(p.elements.rate.textContent,'—');assert.equal(p.elements.exp.textContent,'71.4K');assert.equal(p.elements.status.textContent,'Online');
+  p.context.performance.now=()=>50000;p.run('renderPlayer()');assert.equal(p.elements.rate.textContent,'—');assert.equal(p.elements.exp.textContent,'71,441');assert.equal(p.elements.status.textContent,'Online');
   p.context.performance.now=()=>0;p.run('failed=true;renderPlayer()');assert.equal(p.elements.eta.textContent,'—');assert.equal(p.elements.card.dataset.stale,'true');
 });
 
@@ -758,10 +765,20 @@ test('percentage-derived EXP is explicitly approximate and leaves direct OCR int
   const p=page(),r={exp:null,percentage:'67.72',bp:6772,evidence:'strict_percentage_only',level:{value:65,status:'provisional_neural'},
     estimated_exp:{value:{approximate:1069917.0836},level_evidence:{value:65},requirement:{version:'synthetic'},
       hypotheses:{nearest_half_up:{min:1069839,max:1069996,count:158},truncate:{min:1069918,max:1070075,count:158}}}};
-  p.render(player({reading:r}));assert.equal(p.elements.exp.textContent,'~1.07M');assert.match(p.elements.exp.title,/Estimated from the level %/);
+  p.render(player({reading:r}));assert.equal(p.elements.exp.textContent,'~1,069,917');assert.match(p.elements.exp.title,/Estimated from the level %/);
   p.render(player({reading:{...r,exp:'1069917',estimated_exp:null,evidence:'strict_full'}}));
-  assert.equal(p.elements.exp.textContent,'1.07M');assert.match(p.elements.exp.title,/^1,070,000 EXP$|^[\d,]+ EXP$/);
+  assert.equal(p.elements.exp.textContent,'1,069,917');assert.match(p.elements.exp.title,/^1,070,000 EXP$|^[\d,]+ EXP$/);
   p.render(player({reading:{...r,estimated_exp:null,level:{value:null,status:'conflict'}}}));assert.equal(p.elements.exp.textContent,'—');
+});
+
+test('display-only EXP uses a dated accepted level when its badge is covered, without changing the packet',()=>{
+  const p=page();p.run('levelNeeds={60:1000000}');
+  const timestamp='2026-01-01T00:00:10Z',r={exp:null,estimated_exp:null,percentage:'25.00',bp:2500,timestamp,level:{value:null,status:'unavailable'}};
+  const level={value:60,timestamp:'2026-01-01T00:00:00Z',evidence:{value:60,status:'retained_level'}};
+  p.render(player({reading:r,display_level:level}));assert.equal(p.elements.exp.textContent,'~250,000');assert.equal(r.estimated_exp,null);
+  p.render(player({reading:{...r,level:{value:null,status:'conflict'}},display_level:level}));assert.equal(p.elements.exp.textContent,'—');
+  p.render(player({reading:r,display_level:{...level,timestamp:'2026-01-01T00:00:20Z'}}));assert.equal(p.elements.exp.textContent,'—');
+  p.render(player({reading:r,display_level:{...level,value:100}}));assert.equal(p.elements.exp.textContent,'—');
 });
 
 test('polling continues in background, refreshes on return, and never overlaps an active request',async()=>{
@@ -1090,11 +1107,11 @@ test('history polling is separate, bounded to one request, and invalidated by ne
   assert.ok(p.timers.includes(30000));
 });
 
-test('wide values retain whole numbers; measured overflow uses compact text and restores on resize',()=>{
+test('EXP stays whole on narrow cards; other stat amounts can use compact text',()=>{
   const p=page('player');p.render(player({windows:{5:{eligible:true,estimates:player().estimates,coverage_seconds:{approximate:300},readings:21}}}));
   assert.equal(p.elements.exp.textContent,'71,441 EXP');assert.equal(p.elements.rate.textContent,'2,000');
   p.elements.exp.clientWidth=80;p.elements.exp.scrollWidth=130;p.run('renderPlayer()');
-  assert.equal(p.elements.exp.textContent,'71.4K');assert.match(p.elements.exp.title,/71,441/);
+  assert.equal(p.elements.exp.textContent,'71,441 EXP');assert.match(p.elements.exp.title,/71,441/);
   p.elements.exp.clientWidth=300;p.run('renderPlayer()');assert.equal(p.elements.exp.textContent,'71,441 EXP');
   assert.equal(p.run('expText(12345.678,true)'),'12,346');
 });

@@ -1,6 +1,7 @@
 "use strict";
 
 const view=document.body.dataset.view;
+if(view==='board')NumberTween.duration=1750;
 // The town background and its mobs can be switched off with the picture tab; only "off" is remembered, in this
 // browser (localStorage), like the time zone. Nothing about it leaves the browser.
 let sceneryOn=(()=>{try {return localStorage.getItem('scenery')!=='off';} catch {return true;}})();
@@ -114,8 +115,9 @@ let boardMode=boardParam(),shownMode=boardMode;  // shownMode: the list on scree
 const inactiveView=()=>view!=='board' && data?.view?.current===false;
 const el=id=>document.getElementById(id);
 let plannerState={},expTable=null,levelNeeds=null;
-// The EXP table, fetched once when the planner or the EXP table popup (About, planner header) first opens; a failed fetch retries.
+// The same table supplies presentation-only EXP when the accepted percentage outlives a readable level badge.
 const loadExpTable=()=>expTable??=fetch('/static/local/community-exp.json',{credentials:'omit'}).then(r=>r.ok?r.json():null).catch(()=>null).then(t=>t ?? (expTable=null));
+loadExpTable().then(t=>{levelNeeds=t?.to_next ?? null;});
 el('exp-table')?.addEventListener('toggle',async e=>{if(e.newState==='open')(await import('/static/local/exp-table.js')).openExpTable(el('exp-table-body'),await loadExpTable());});
 function node(tag,className,text) { const n=document.createElement(tag);if(className)n.className=className;if(text!=null)n.textContent=text;return n; }
 // Each job's skill icon is web/jobs/<slug of the job name>.png.
@@ -155,17 +157,20 @@ function localTime(stamp) { return localDates.format(new Date(stamp)); }
 // One unit only; the exact time is in the hover text. Years are capped so the fixed-width roster chip never overflows.
 function ageText(seconds) { if(seconds==null)return 'No reading yet';if(seconds<60)return `${Math.floor(seconds)}s ago`;if(seconds<3600)return `${Math.floor(seconds/60)}m ago`;if(seconds<86400)return `${Math.floor(seconds/3600)}h ago`;if(seconds<7*86400)return `${Math.floor(seconds/86400)}d ago`;if(seconds<365*86400)return `${Math.floor(seconds/(7*86400))}w ago`;return `${Math.min(99,Math.floor(seconds/(365*86400)))}y ago`; }
 function expText(value,full=false) { if(value==null)return '—';if(full)return wholeNumbers.format(typeof value==='string'?BigInt(value):value);const n=Number(value),scale=n>=1e9?1e9:n>=1e6?1e6:n>=1e3?1e3:1;return (scale===1?numbers:shortNumber).format(n/scale)+({1:'',1000:'K',1000000:'M',1000000000:'B'}[scale]); }
-function amount(id,full,compact) {
-  const target=el(id);target.dataset.fullNumber=full;target.dataset.compactNumber=compact;
-  target.textContent=view==='player'?full:compact;
+let numberScope='';
+const expValue=r=>r?.exp!=null?Number(r.exp):r?.estimated_exp?.value.approximate ?? null;
+const expPrefix=r=>r?.estimated_exp?'~':r?.exp!=null && ['grammar_recovered','conditional_symbol'].includes(r.evidence)?'~ ':'';
+function amount(id,value,format=expText,scope=id) {
+  const target=el(id),text=(v,full)=>v==null?'—':format(v,full);
+  target.dataset.fullNumber=text(value,true);target.dataset.compactNumber=text(value,false);
+  target.dataset.numberFormat=view==='player' || id==='exp'?'full':'compact';
+  NumberTween.set(target,value,v=>text(v,target.dataset.numberFormat==='full'),`${numberScope}:${scope}`);
 }
 function fitAmounts() {
-  const targets=['exp','movement','rate','tracked-exp','window-rate','eta'].map(el).filter(n=>n.dataset.fullNumber!=null);
+  const targets=['movement','rate','tracked-exp','window-rate','eta'].map(el).filter(n=>n.dataset.fullNumber!=null);
   const narrow=targets.filter(n=>n.clientWidth>0 && n.scrollWidth>n.clientWidth+1);
-  narrow.forEach(n=>{n.textContent=n.dataset.compactNumber;});
+  narrow.forEach(n=>{n.dataset.numberFormat='compact';n.textContent=n.dataset.compactNumber;});
 }
-// No "EXP" suffix: the card's label already says "EXP gained", and the suffix overflowed narrow cards.
-function movementText(summary) { return summary?.estimated_exp?`+${expText(summary.estimated_exp.value.approximate)}`:summary?.difference_percentage_points!=null?`+${summary.difference_percentage_points}%`:'—'; }
 function displayedExp(r,full=false) {
   return r?.exp!=null?(['grammar_recovered','conditional_symbol'].includes(r.evidence)?'~ ':'')+expText(r.exp,full):
     r?.estimated_exp?`~${expText(r.estimated_exp.value.approximate,full)}`:'—';
@@ -205,8 +210,13 @@ function historicalSource(source,p) {
 function lastSeenReading(p) { return p.last_seen?.reading ?? p.last_seen?.full_exp ?? null; }
 // A level newer than the reading's: show that level's start, never the old level's % beside it.
 function shownReading(r,level) {
-  return r?.level?.value!=null && level?.value!=null && level.value>r.level.value && Date.parse(level.timestamp)>Date.parse(r.timestamp)
-    ?{...r,exp:'0',percentage:'0.00',bp:0,estimated_exp:null,estimated_percentage:false,exp_validity:null,evidence:'level_start'}:r;
+  if(r?.level?.value!=null && level?.value!=null && level.value>r.level.value && Date.parse(level.timestamp)>Date.parse(r.timestamp))
+    return {...r,exp:'0',percentage:'0.00',bp:0,estimated_exp:null,estimated_percentage:false,exp_validity:null,evidence:'level_start'};
+  if(!r || r.exp!=null || r.estimated_exp || r.level?.status==='conflict')return r;
+  const known=r.level?.value ?? level?.value,need=levelNeeds?.[known],bp=r.bp ?? (r.percentage!=null?Number(r.percentage)*100:null);
+  // A later badge cannot assign an older, unlevelled percentage to its new level.
+  if(!need || bp==null || !Number.isFinite(bp) || bp<0 || bp>10000 || r.level?.value==null && !(Date.parse(level?.timestamp)<=Date.parse(r.timestamp)))return r;
+  return {...r,estimated_exp:{value:{approximate:Math.min(need-1,Math.round(bp*need/10000))},level_evidence:{value:known},presentation_only:true}};
 }
 function displayLevel(p) { return p.display_level?.evidence ?? p.reading?.level; }
 function lastKnown(p) { const l=p.display_level;return !!l && (l.last_known || l.age_seconds+(performance.now()-receivedAt)/1000>p.stale_after_seconds); }
@@ -312,7 +322,7 @@ function statusText(p) {
   return game && !/maplestory/i.test(game)?'Not in MapleStory':'Online';
 }
 function etaText(value,compact=false) {
-  const seconds=value?.seconds?.approximate;
+  const seconds=typeof value==='number'?value:value?.seconds?.approximate;
   if(!Number.isFinite(seconds) || seconds<0)return '—';
   const minutes=Math.round(seconds/60);
   if(!minutes)return seconds>0?'<1m':'0m';
@@ -353,18 +363,25 @@ function dayChart(values) {
 }
 // The EXP bar and beneath it the 24 h chart, today's total, the next-level ETA and the reading's age.
 // The homepage keeps these short: no ~ marks, since nearly every number here is an estimate.
-function expSection(r,{label,buckets,day,eta,age,ageTitle,empty='Waiting for EXP'}) {
+function expSection(r,{label,scope,buckets,day,eta,age,ageTitle,empty='Waiting for EXP'}) {
   const section=node('div','exp-section'),bar=node('div','exp-bar'),progress=node('progress');progress.max=100;progress.value=r?.bp!=null?r.bp/100:0;progress.hidden=r?.bp==null;progress.setAttribute('aria-label',`${label} EXP progress`);
+  const levelScope=`${scope}:${r?.level?.value ?? r?.estimated_exp?.level_evidence?.value ?? ''}`;
+  NumberTween.set(progress,r?.bp!=null?r.bp/100:0,null,levelScope);
   bar.dataset.missing=String(!r);  // Partly unclear EXP keeps its ~ and hover note; the bar's border stays the same as every row's.
   const text=node('span','exp-label'),integer=node('span','exp-number',displayedExp(r,true));
-  integer.dataset.compactNumber=displayedExp(r);text.title=expTitle(r);text.append(node('small','','EXP'),integer,node('span','percentage',r?.percentage!=null?`[${percentageText(r)}]`:empty));
+  NumberTween.set(integer,expValue(r),v=>v==null?'—':expPrefix(r)+expText(v,true),levelScope);
+  const percentage=node('span','percentage');
+  NumberTween.set(percentage,r?.percentage!=null?Number(r.percentage):null,v=>v==null?empty:`[${r?.estimated_percentage?'~':''}${v.toFixed(2)}%]`,levelScope);
+  text.title=expTitle(r);text.append(node('small','','EXP'),integer,percentage);
   bar.append(progress,text);
   const meta=node('div','exp-meta');
   if(buckets?.length)meta.append(dayChart(buckets));
-  if(day!=null){const total=node('span','fact',`${expText(day)} today`);total.title=`${expText(day,true)} EXP tracked in the last 24 hours`;meta.append(total);}
+  if(day!=null){const total=NumberTween.set(node('span','fact'),day,v=>`${expText(v)} today`,scope);total.title=`${expText(day,true)} EXP tracked in the last 24 hours`;meta.append(total);}
   if(eta){
     const title=`At the ${eta.minutes} min pace, estimated ${ageText(eta.age)}. Not a live countdown.`;
     const soon=node('span','fact eta',`Next level in ${eta.text}`),short=node('span','fact eta-short',`ETA ${eta.text}`);  // Phones show the short one; CSS adds its ↑.
+    NumberTween.set(soon,eta.seconds,v=>`Next level in ${etaText(v)}`,`${scope}:eta:${eta.minutes}`);
+    NumberTween.set(short,eta.seconds,v=>`ETA ${etaText(v)}`,`${scope}:eta:${eta.minutes}`);
     soon.title=short.title=title;meta.append(soon,short);
   }
   const updated=node('span','updated',age);if(ageTitle)updated.title=ageTitle;
@@ -473,7 +490,7 @@ function rowETA(p,minutes=windowMinutes) {
   // Retain dated durations within the selected window; never turn them into a countdown.
   const saved=publicETA(p,minutes);
   return saved && saved.age>=0 && saved.age<=minutes*60 && etaText(saved.estimate)!=='—'
-    ?{text:etaText(saved.estimate),minutes:saved.window_minutes,age:saved.age}:null;
+    ?{text:etaText(saved.estimate),seconds:saved.estimate.seconds.approximate,minutes:saved.window_minutes,age:saved.age}:null;
 }
 function entry({player:p,value,rank},search='') {
   const r=shownReading(p.reading,p.display_level),s=current(p),row=node('li','entry streamer-entry');row.dataset.channel=p.channel;row.dataset.rank=rank??'';row.dataset.stale=String(s.stale && faded(s.age));
@@ -486,10 +503,11 @@ function entry({player:p,value,rank},search='') {
   const found=altMatch(p,search);  // The alt the search found takes the channel's line, so every row keeps one height.
   identity.append(nameLine(name,p.character?.job,content===row),found?altsNote(p,found,content===row):sourceLink(p,profile));
   const ago=r?ageText(s.age):null,seenAt=r?.timestamp?localTime(r.timestamp):'';
-  const section=expSection(r,{label:p.character?.label ?? p.channel,buckets:p.day_buckets,day:metricValue(p,'day'),eta:rowETA(p),age:ago?'Updated '+ago:'No reading yet',ageTitle:seenAt});
+  const scope=`${p.channel}:${p.character?.id ?? p.character?.label}:${p.session_id ?? ''}`;
+  const section=expSection(r,{label:p.character?.label ?? p.channel,scope,buckets:p.day_buckets,day:metricValue(p,'day'),eta:rowETA(p),age:ago?'Updated '+ago:'No reading yet',ageTitle:seenAt});
   content.append(badge,level,identity,section);
   if(sort==='level')value=metricValue(p,'exp_hour',5);
-  const score=node('div','score');score.append(node('strong','score-value',value==null?'—':expText(value)),node('small','score-label',sort==='day'?'EXP · 24h':'EXP / hour'));
+  const score=node('div','score');score.append(NumberTween.set(node('strong','score-value'),value,expText,`${scope}:${sort}:${windowMinutes}`),node('small','score-label',sort==='day'?'EXP · 24h':'EXP / hour'));
   score.title=sort!=='day'?rateTitle(value):value==null?'No tracked EXP in the last 24 hours':`${expText(value,true)} EXP in the last 24 hours while tracked`;
   scoreAge(score,ago,seenAt);content.append(score);return row;
 }
@@ -510,7 +528,7 @@ function patch(live,fresh) {
       if(live.style.cssText!==fresh.style.cssText)live.style.cssText=fresh.style.cssText;
     }else if(live.getAttribute(name)!==value)live.setAttribute(name,value);
   }
-  patchChildren(live,[...fresh.childNodes]);
+  if(!NumberTween.copy(live,fresh))patchChildren(live,[...fresh.childNodes]);
 }
 function patchChildren(parent,nodes) {
   if(!parent.childNodes){parent.replaceChildren(...nodes);return;}  // The Node tests' stand-in DOM.
@@ -559,7 +577,6 @@ function renderBoard() {
   const ranks=ranked(matching.filter(p=>jobMatches(p.character?.job)),sort),page=arrange(ranks,({player})=>statusText(player)==='Online',grouped()),rows=page.rows;
   const focus=document.activeElement?.closest?.('#entries a')?.getAttribute('href');
   patchChildren(el('entries'),divide(rows.map(r=>entry(r,search)),page).map(touchMark));showMore(page);
-  [...el('entries').querySelectorAll('.exp-number')].filter(n=>n.clientWidth>0 && n.scrollWidth>n.clientWidth+1).forEach(n=>{n.textContent=n.dataset.compactNumber;});
   if(focus) [...el('entries').querySelectorAll('a')].find(a=>a.getAttribute('href')===focus)?.focus({preventScroll:true});
   el('empty').hidden=rows.length>0 || !data;
   el('empty').textContent=search?'No streamers match your search.':jobFilter.length && all.length?'No streamers with these jobs.':all.length?`No ${presence} players right now.`:'No players are being tracked yet.';
@@ -590,10 +607,10 @@ function renderCharacters() {
     identity.append(nameLine(link,r.job,content===row),sourceLink({...r,source_kind:r.source_kind ?? 'twitch'},profile));
     // The refresher's saved summary: undefined until it is built, null reading if nothing was ever read.
     const at=r.reading?.timestamp ?? r.last_seen_at,ago=at?ageText(Math.max(0,(now-Date.parse(at))/1000)):null;
-    const section=expSection(shownReading(r.reading,r.display_level) ?? null,{label:r.label,buckets:r.day_buckets,day:r.day,eta:rowETA(r,5),empty:r.reading===undefined?'Loading EXP…':'No saved EXP',
+    const section=expSection(shownReading(r.reading,r.display_level) ?? null,{label:r.label,scope:`${r.channel}:${r.id}`,buckets:r.day_buckets,day:r.day,eta:rowETA(r,5),empty:r.reading===undefined?'Loading EXP…':'No saved EXP',
       age:ago?`Updated ${ago}`:'Not seen yet',ageTitle:at?localTime(at):''});
     const value=metricValue(r,'exp_hour',5),score=node('div','score');
-    score.append(node('strong','score-value',value==null?'—':expText(value)),node('small','score-label','EXP / hour'));score.title=rateTitle(value);scoreAge(score,ago,at?localTime(at):'');
+    score.append(NumberTween.set(node('strong','score-value'),value,expText,`${r.channel}:${r.id}:rate`),node('small','score-label','EXP / hour'));score.title=rateTitle(value);scoreAge(score,ago,at?localTime(at):'');
     content.append(level,identity,section,badge,score);return row;
   }),page).map(touchMark));showMore(page);
   if(focus)[...el('entries').querySelectorAll('a')].find(a=>a.getAttribute('href')===focus)?.focus({preventScroll:true});
@@ -615,6 +632,7 @@ function selectBoard(mode,historyMode='push') {
 function renderPlayer() {
   if(view==='player')syncDailyHistory();
   const p=data?.player,r=p?.reading;
+  numberScope=`${channel}:${p?.character?.id ?? p?.character?.label ?? viewCharacter ?? ''}:${p?.session_id ?? ''}`;
   // The chart opens on 1 min bars over the last hour while EXP is being read (46% of profile views, 2026-12-03), else on
   // 30 min bars over 24h, since the hour ends now and would be empty. When only the % is read, EXP moves in 0.01% steps:
   // where a minute's bar holds fewer than 5 (Lv. 91-92 held 1-2 on 2026-12-03, Lv. 69-85 held 9-21), 1 min bars look like a
@@ -640,12 +658,12 @@ function renderPlayer() {
     if(warming || view==='overlay' && viewCharacter && failed) {
       // Warming can mean ownership changed: never retain another character's display.
       for(const id of ['level','exp','percentage','movement','rate','pp-rate','eta','age','tracked-exp','tracked-note','early-value','eta-note','segment-note','history-note','window-rate']) {
-        const target=el(id);if(target){amount(id,'—','—');target.title='';}
+        const target=el(id);if(target){amount(id,null);target.title='';}
       }
-      el('level').textContent='Lv. —';el('progress').hidden=true;el('progress').value=0;
+      el('level').textContent='Lv. —';el('progress').hidden=true;NumberTween.set(el('progress'),0,null,numberScope);
       if(view==='overlay'){
         el('general-chart').replaceChildren();el('overlay-chart').replaceChildren();el('hour-total').textContent='—';
-        document.querySelectorAll('[data-rate-window]').forEach(n=>{n.textContent='—';});
+        document.querySelectorAll('[data-rate-window]').forEach(n=>NumberTween.set(n,null,expText,numberScope));
       }
       for(const id of ['player-name','player-source','streamer','character'])if(el(id)){el(id).textContent=channel;el(id).title='';}
       if(el('player-job'))el('player-job').hidden=true;
@@ -657,13 +675,13 @@ function renderPlayer() {
       const saved=chosen && String(data?.summary?.character_id)===String(chosen.id)?data.summary:null,reading=shownReading(saved?.reading,saved?.display_level);
       if(reading) {
         const bp=reading.bp ?? (reading.percentage!=null?Math.round(Number(reading.percentage)*100):null);
-        el('progress').hidden=bp==null;el('progress').value=bp==null?0:bp/100;
-        const exp=displayedExp(reading,true);amount('exp',exp==='—'?'—':`${exp} EXP`,displayedExp(reading));el('exp').title=expTitle(reading);
+        el('progress').hidden=bp==null;NumberTween.set(el('progress'),bp==null?0:bp/100,null,`${numberScope}:${reading.level?.value}`);
+        amount('exp',expValue(reading),v=>expPrefix(reading)+expText(v,true)+' EXP',`exp:${reading.level?.value}`);el('exp').title=expTitle(reading);
         el('percentage').textContent=percentageText(reading);
         el('age').textContent=`Updated ${ageText(Math.max(0,(Date.now()-Date.parse(reading.timestamp))/1000))}`;el('age').title=localTime(reading.timestamp);
       }
       if(saved?.day!=null) {
-        amount('tracked-exp',`${expText(saved.day,true)}`,`${expText(saved.day)}`);
+        amount('tracked-exp',saved.day);
         el('tracked-note').textContent='Saved · preparing history';
       }
       hideTip();
@@ -703,11 +721,11 @@ function renderPlayer() {
   el('level').dataset.inferred=String(!!levelTransition(p) || !!LEVEL_SOURCES[displayLevel(p)?.status]);
   const shown=shownReading(r ?? (s.stale?last:null),p.display_level);
   const shownBp=shown?.bp ?? (shown?.percentage!=null?Math.round(Number(shown.percentage)*100):null);
-  el('progress').value=shownBp!=null?shownBp/100:0;
+  const levelScope=displayLevel(p)?.value ?? shown?.level?.value;
+  NumberTween.set(el('progress'),shownBp!=null?shownBp/100:0,null,`${numberScope}:${levelScope}`);
   el('progress').hidden=shownBp==null;
-  const absolute=displayedExp(shown,true);
-  amount('exp',absolute==='—'?'—':absolute+' EXP',displayedExp(shown));el('exp').title=expTitle(shown);
-  el('percentage').textContent=percentageText(shown);el('percentage').title='';
+  amount('exp',expValue(shown),v=>expPrefix(shown)+expText(v,true)+(view==='player'?' EXP':''),`exp:${levelScope}`);el('exp').title=expTitle(shown);
+  amount('percentage',shown?.percentage!=null?Number(shown.percentage):null,v=>`${shown?.estimated_percentage?'~':''}${v.toFixed(2)}%`,`percentage:${levelScope}`);el('percentage').title='';
   el('status').textContent=statusText(p);el('status').dataset.online=String(statusText(p)==='Online');
   // Skip "Updated …" when the status already says how long ago, e.g. "Not currently tracked · updated 13m ago".
   const lastAge=p.last_seen?.age_seconds==null?s.age:p.last_seen.age_seconds+(performance.now()-receivedAt)/1000;
@@ -718,74 +736,73 @@ function renderPlayer() {
   if(movement==null && !p.recent_windows && !p.tracked_status)
     movement=view==='overlay'?(p.segment?.readings>=2?p.segment.difference_percentage_points:null):selectedWindow(p)?.eligible?selectedWindow(p).difference_percentage_points:null;
   const summary=observed ?? (movement!=null?{difference_percentage_points:movement}:null);
-  el('movement').textContent=(observed || !s.stale && !failed) && (summary?.estimated_exp || movement!=null)?movementText(summary):'—';
-  amount('movement',el('movement').textContent==='—'?'—':summary?.estimated_exp?`+${expText(summary.estimated_exp.value.approximate,true)}`:el('movement').textContent,el('movement').textContent);
-  if(view==='overlay')el('movement').textContent=el('movement').textContent.replace(/ EXP$/,'');
+  const gain=(observed || !s.stale && !failed)?summary?.estimated_exp?.value.approximate ?? (movement!=null?Number(movement):null):null;
+  amount('movement',gain,(v,full)=>summary?.estimated_exp?`+${expText(v,full)}`:`+${v.toFixed(2)}%`,`movement:${windowMinutes}:${summary?.estimated_exp?'exp':'percent'}`);
   el('movement').dataset.paused=String(!!observed && (observed.paused || s.stale || failed) && faded(s.age));
   el('movement').title=observed?`${el('movement').dataset.fullNumber}${summary?.estimated_exp?' EXP':''}${movement!=null?` (+${movement}% of level)`:''} gained between the first and last update in this time.`:windowNote(p);
-  amount('rate',m?.exp_per_hour?`${expText(m.exp_per_hour.value.approximate,true)}`:'—',m?.exp_per_hour?`${expText(m.exp_per_hour.value.approximate)}`:'—');el('rate').title=(view==='overlay' && earlyText(p)?earlyText(p)+'. ':'')+rateTitle(m?.exp_per_hour);
+  amount('rate',m?.exp_per_hour?.value.approximate ?? null,expText,`rate:${windowMinutes}:exp`);el('rate').title=(view==='overlay' && earlyText(p)?earlyText(p)+'. ':'')+rateTitle(m?.exp_per_hour);
   let ppHour=percentPerHour(m);
-  el('pp-rate').textContent=ppHour!=null?ppHour.toFixed(2):'—';
+  amount('pp-rate',ppHour,v=>v.toFixed(2),`pp-rate:${windowMinutes}`);
   el('pp-rate').title='Estimated level % per hour.';
   const savedETA=publicETA(p),eta=p.recent_windows?savedETA?.estimate:m?.eta;
   // What the level planner starts from (static/local/level-plan.js): the shown reading and the rate.
   plannerState={level:displayLevel(p)?.value ?? null,exp:shown?.exp!=null && shown.exp!==''?Number(shown.exp):null,bp:shownBp,rate:m?.exp_per_hour?.value.approximate ?? savedETA?.rate?.approximate ?? null,pph:m?.percentage_per_hour?.value.approximate ?? null,
     tracked:rollingData && rollingData.character_id===p.character?.id?rollingData.coverage_seconds?.approximate ?? null:null};
-  amount('eta',etaText(eta),etaText(eta,true));el('eta').title=eta?`${etaText(eta)} to the next level at ${savedETA?`the ${savedETA.window_minutes} min pace${Date.parse(savedETA.estimated_at)?`, estimated ${localTime(savedETA.estimated_at)}`:''}`:'the recent pace'}. Not a live countdown.`:'Needs recent EXP gains';
+  amount('eta',eta?.seconds?.approximate ?? null,etaText,`eta:${windowMinutes}:${levelScope}`);el('eta').title=eta?`${etaText(eta)} to the next level at ${savedETA?`the ${savedETA.window_minutes} min pace${Date.parse(savedETA.estimated_at)?`, estimated ${localTime(savedETA.estimated_at)}`:''}`:'the recent pace'}. Not a live countdown.`:'Needs recent EXP gains';
   if(view==='overlay')el('eta').textContent=etaText(eta);
   if(view==='overlay') for(const id of ['exp','movement','rate','pp-rate','eta']) el(id).dataset.size=el(id).textContent.length>(id==='exp'?16:8)?'long':'normal';
   el('rate').dataset.paused=String(!!pace && !pace.active && faded(pace.age));
   if(pace)el('rate').title=`${pace.label} · ${rateTitle(m?.exp_per_hour ?? m?.percentage_per_hour)}`;
   if(view==='overlay') {
-    if(el('eta').clientWidth>0 && el('eta').scrollWidth>el('eta').clientWidth+1)el('eta').textContent=etaText(eta,true);
+    if(el('eta').clientWidth>0 && el('eta').scrollWidth>el('eta').clientWidth+1){el('eta').dataset.numberFormat='compact';el('eta').textContent=etaText(eta,true);}
     if(pace && !pace.active && !failed && !p.twitch && !levelTransition(p) && !p.percentage_state?.pending_since && !['capture_finished','capture_interrupted','historical_session','stopped','coordinator_stopped'].includes(p.activity?.state))el('status').textContent=`Last estimate ${ageText(pace.age)}`;
     el('rate-label').textContent=pace && !pace.active?'Last EXP / hour':'EXP / hour';
     for(const n of document.querySelectorAll('[data-rate-window]')) {
       const windowPace=publicPace(p,Number(n.dataset.rateWindow)),rate=windowPace?.estimates.exp_per_hour;
-      n.textContent=rate?`${expText(rate.value.approximate)}`:'—';n.dataset.paused=String(!!windowPace && !windowPace.active && faded(windowPace.age));
+      NumberTween.set(n,rate?.value.approximate ?? null,expText,`${numberScope}:rate:${n.dataset.rateWindow}`);n.dataset.paused=String(!!windowPace && !windowPace.active && faded(windowPace.age));
     }
     OverlayStats.render(overlayStatsOptions, (metric, minutes) => {
       const lookback=Number(minutes), maxAge=lookback*60;
       if(metric==='eta'){
         const saved=publicETA(p,lookback);
-        return etaText(saved && saved.age<maxAge?saved.estimate:null);
+        return {value:saved && saved.age<maxAge?saved.estimate?.seconds?.approximate ?? null:null,format:etaText};
       }
       const pace=publicPace(p,lookback), estimates=pace && pace.age<maxAge?pace.estimates:null;
-      if(metric==='rate')return expText(estimates?.exp_per_hour?.value.approximate);
-      if(metric==='percent'){const value=percentPerHour(estimates);return value==null?'—':value.toFixed(2)+'%';}
+      if(metric==='rate')return {value:estimates?.exp_per_hour?.value.approximate ?? null,format:expText};
+      if(metric==='percent')return {value:percentPerHour(estimates),format:v=>v==null?'—':v.toFixed(2)+'%'};
       const total=p.tracked_windows?.[minutes];
-      return total?.available?expText(total.gain?.approximate):'—';
-    });
+      return {value:total?.available?total.gain?.approximate ?? null:null,format:expText};
+    },`${numberScope}:${levelScope}`);
     if(document.body.dataset.layout==='card')drawHourChart(el('general-chart'),Number(document.body.dataset.interval),Number(document.body.dataset.range)*60);
     else if(document.body.dataset.layout==='chart' && document.body.dataset.plot==='pace')drawOverlayPace(el('overlay-chart'),Number(document.body.dataset.pacerange)*60,Number(document.body.dataset.pacewindow)*60);
     else if(document.body.dataset.layout==='chart')drawHourChart(el('overlay-chart'),Number(document.body.dataset.interval),Number(document.body.dataset.range)*60);
   }
   if(view==='player') {
     const rolling=rollingData?.character_id===p.character?.id?rollingData:null;
-    amount('tracked-exp',rolling?.tracked_exp?`${expText(rolling.tracked_exp.approximate,true)}`:'—',rolling?.tracked_exp?`${expText(rolling.tracked_exp.approximate)}`:'—');
+    amount('tracked-exp',rolling?.tracked_exp?.approximate ?? null);
     el('tracked-exp').title=rolling?`${el('tracked-exp').dataset.fullNumber} EXP gained in the last 24 hours while tracked.`:'';
     const rollingAge=(performance.now()-rollingReceived)/1000;
     el('tracked-note').textContent=rollingFailed?(rolling?`Saved · updated ${ageText(rollingAge)}`:'History unavailable'):rolling?.status==='history_limit'?'History unavailable':rolling?(rolling.tracked_exp?`${spanText(rolling.coverage_seconds.approximate)} tracked`:'Not enough data'):'Loading history';
     const early=p.early_pace,text=earlyText(p);
     el('early-value').textContent=pace?(pace.label==='Recent pace' && ppHour!=null?'':pace.label):text ?? (early?.segment?'Paused':'Calculating…');
     el('rate-label').textContent=m?.exp_per_hour?'EXP / hour':'% / hour';
-    if(!m?.exp_per_hour && m?.percentage_per_hour)amount('rate',`${m.percentage_per_hour.value.approximate.toFixed(2)}%`,`${m.percentage_per_hour.value.approximate.toFixed(2)}%`);
+    if(!m?.exp_per_hour && m?.percentage_per_hour)amount('rate',m.percentage_per_hour.value.approximate,v=>v.toFixed(2)+'%',`rate:${windowMinutes}:percent`);
     // No current pace, but an ETA kept from the last time they were seen: the EXP / hour that ETA was estimated at.
     const lastRate=!m?.exp_per_hour && !m?.percentage_per_hour && savedETA?.rate?.approximate?savedETA:null;
     if(lastRate) {
-      amount('rate',expText(lastRate.rate.approximate,true),expText(lastRate.rate.approximate));
+      amount('rate',lastRate.rate.approximate,expText,`rate:${windowMinutes}:exp`);
       el('rate-label').textContent='Last EXP / hour';el('rate').dataset.paused='true';
       // The saved rate has no requirement with it; this level's comes from the EXP table the site already ships.
       if(!levelNeeds)loadExpTable().then(t=>{levelNeeds=t?.to_next ?? null;});
       const need=levelNeeds?.[displayLevel(p)?.value];ppHour=need?100*lastRate.rate.approximate/need:null;
-      if(ppHour!=null)el('pp-rate').textContent=ppHour.toFixed(2);
+      if(ppHour!=null)amount('pp-rate',ppHour,v=>v.toFixed(2),`pp-rate:${windowMinutes}`);
       el('early-value').textContent=`Last seen ${ageText((lastRate.rate_age_seconds ?? lastRate.age)+(performance.now()-receivedAt)/1000)}`;
     }
     el('movement-label').textContent=`${observed?.historical || s.stale && ['completed','interrupted'].includes(p.capture_lifecycle)?'Saved':'Last'} ${windowMinutes} min`;
     el('segment-note').textContent=windowNote(p);
     el('window-rate').textContent=selectedWindow(p)?.eligible && s.metrics?.exp_per_hour?`${expText(s.metrics.exp_per_hour.value.approximate)}`:observed?(s.stale || failed || observed.paused?'Paused':`Needs a full ${windowMinutes} min`):'Calculating…';
-    if(selectedWindow(p)?.eligible && s.metrics?.exp_per_hour)amount('window-rate',`${expText(s.metrics.exp_per_hour.value.approximate,true)}`,el('window-rate').textContent);
-    else {delete el('window-rate').dataset.fullNumber;delete el('window-rate').dataset.compactNumber;}
+    if(selectedWindow(p)?.eligible && s.metrics?.exp_per_hour)amount('window-rate',s.metrics.exp_per_hour.value.approximate,expText,`window-rate:${windowMinutes}`);
+    else {NumberTween.clear(el('window-rate'));delete el('window-rate').dataset.fullNumber;delete el('window-rate').dataset.compactNumber;}
     el('window-rate-label').textContent=`${windowMinutes} min EXP / hour`;
     el('pp-stat').hidden=ppHour==null || !m?.exp_per_hour && !lastRate;
     el('eta-stat').hidden=false;

@@ -21,7 +21,7 @@ API = 'https://api.example.org'  # Illustrative; the real API hostname is suppli
 EXPECTED = {'.msxp-pages-export', '404.html', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'index.html', 'live-overlay.html', 'player.html',
             'static/fonts/OFL-Fredoka.txt', 'static/fonts/OFL-Nunito.txt', 'static/fonts/fredoka-latin.woff2',
             'static/fonts/nunito-latin.woff2', 'static/leaderboard.css', 'static/live-overlay.css', 'static/product.css',
-            'static/product.js', 'static/overlay-style.js', 'static/username-history.js', 'static/overlay-stats.js', 'static/exp-bars.js', 'static/steely.png', 'static/sleepywood.webp', 'static/sleepywood-forest.webp',
+            'static/product.js', 'static/number-tween.js', 'static/overlay-style.js', 'static/username-history.js', 'static/overlay-stats.js', 'static/exp-bars.js', 'static/steely.png', 'static/sleepywood.webp', 'static/sleepywood-forest.webp',
             'static/kerning.webp', 'static/kerning-sky.webp', 'static/forgotten-hollow.webp'} | {f'static/mobs/{p.name}' for p in (export_pages.WEB / 'mobs').glob('*.*')} \
     | {f'static/jobs/{p.name}' for p in (export_pages.WEB / 'jobs').glob('*.png')}     | {f'static/classes/{p.name}' for p in (export_pages.WEB / 'classes').glob('*.gif')}     | {'local.html', 'local-overlay.html', 'exp-table.html', 'static/local/community-exp.json'}     | {f'static/local/{p.relative_to(export_pages.WEB / "local").as_posix()}' for p in (export_pages.WEB / 'local').rglob('*.*')}
 ROUTES = ['/streams / 200', '/streams/ / 200', '/stream/:channel /player 200', '/stream/:channel/ /player 200',
@@ -221,6 +221,29 @@ def test_demo_preview_ctrl_c_closes_both_servers_and_removes_temporary_database(
     assert len(databases) == 1 and not databases[0].parent.exists()
     output = capsys.readouterr().out
     assert 'Ctrl+C' in output and 'refresh' in output and '?background=kerning' in output
+
+
+def test_demo_live_loop_uses_only_its_supplied_database_and_stops(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    calls = []
+    class Stop:
+        stopped = False
+        def is_set(self):return self.stopped
+        def wait(self, seconds):
+            calls.append(seconds)
+            self.stopped = True
+    class Store:
+        def __init__(self, path):calls.append(path)
+        def __enter__(self):return self
+        def __exit__(self, *args):pass
+    monkeypatch.setattr(character_demo, 'Store', Store)
+    monkeypatch.setattr(character_demo, 'tick', lambda store, **kwargs: {'synthetic_demo': 'run-1'})
+    server = SimpleNamespace(active_run_ids=set(), coordinator_status={})
+    path = tmp_path / 'demo.sqlite3'
+    character_demo.live_loop(server, path=path, stop=Stop())
+    assert calls == [path, character_demo.LIVE_SECONDS]
+    assert server.active_run_ids == {'run-1'}
+    assert server.coordinator_status['synthetic_demo']['state'] == 'waiting'
 
 
 def test_live_preview_requires_a_local_api():

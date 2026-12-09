@@ -273,16 +273,17 @@ def demo_twitch(server, channels, *, offline=()):
     server.twitch_availability.snapshot = snapshot
 
 
-def live_loop(server, offline=()):
+def live_loop(server, offline=(), *, path=DATABASE, stop=None):
     """Stands in for the capture coordinator so demo streams read as live; real capture is never started."""
-    while True:
+    stop = stop or threading.Event()
+    while not stop.is_set():
         now = datetime.now(timezone.utc)
-        with Store(DATABASE) as store:live = tick(store, now=now, offline=offline)
+        with Store(path) as store:live = tick(store, now=now, offline=offline)
         for channel, run in live.items():
             server.active_run_ids.add(run)
             server.coordinator_status[channel] = dict(state='waiting', updated_at=now.isoformat(), run_id=run,
                                                       next_due_at=(now + timedelta(seconds=LIVE_SECONDS)).isoformat())
-        time.sleep(LIVE_SECONDS)
+        stop.wait(LIVE_SECONDS)
 
 
 def main(argv=None):

@@ -67,6 +67,8 @@ function render() {
   if (!table) return;
   if (!character) {
     $('character').textContent = 'Start tracking at msxp.pages.dev/local';
+    for (const id of ['exp', 'percentage', 'movement', 'rate', 'pp-rate', 'eta', 'live-rate', 'live-eta', 'live-other', 'live-percent', 'live-exp']) NumberTween.set($(id), null, exp, '');
+    for (const id of ['progress', 'live-progress']) NumberTween.set($(id), 0, null, '');
     OverlayStats.render(options, () => '\u2014');
     return;
   }
@@ -75,16 +77,17 @@ function render() {
   $('character').textContent = character.name;
   $('overlay-job').textContent = character.job || '';
   $('level').textContent = view.last ? `Lv. ${view.last.level}` : 'Lv. —';
-  $('progress').value = view.progress;
-  $('exp').textContent = view.last ? `${view.last.estimated ? '≈' : ''}${exp(view.last.exp)}` : '—';
-  $('percentage').textContent = view.last ? percent(view.last.bp) : '—';
-  $('movement').textContent = view.recent == null ? '—' : expText(view.recent);
+  const scope = `${character.id}:${view.last?.level}`;
+  NumberTween.set($('progress'), view.progress, null, scope);
+  NumberTween.set($('exp'), view.last?.exp ?? null, v => v == null ? '—' : `${view.last?.estimated ? '≈' : ''}${exp(v)}`, scope);
+  NumberTween.set($('percentage'), view.last?.bp ?? null, percent, scope);
+  NumberTween.set($('movement'), view.recent, expText, character.id);
   $('rate-label').textContent = view.early ? 'EXP/h · so far' : 'EXP / hour';
-  $('rate').textContent = view.perHour == null ? '—' : expText(view.perHour);
-  $('pp-rate').textContent = view.percentPerHour == null ? '—' : view.percentPerHour.toFixed(2) + '%';
-  $('eta').textContent = view.eta == null ? '—' : duration(view.eta);
+  NumberTween.set($('rate'), view.perHour, expText, character.id);
+  NumberTween.set($('pp-rate'), view.percentPerHour, v => v == null ? '—' : v.toFixed(2) + '%', scope);
+  NumberTween.set($('eta'), view.eta, duration, scope);
   for (const id of ['exp', 'movement', 'rate', 'pp-rate', 'eta']) $(id).dataset.size = $(id).textContent.length > (id === 'exp' ? 16 : 8) ? 'long' : 'normal';
-  for (const cell of document.querySelectorAll('[data-rate-window]')) cell.textContent = expText(view.rates[cell.dataset.rateWindow]);
+  for (const cell of document.querySelectorAll('[data-rate-window]')) NumberTween.set(cell, view.rates[cell.dataset.rateWindow], expText, character.id);
   const chart = {anchor: now, seconds: Number(options.interval), range: Number(options.range) * 60};
   drawHourChart($('general-chart'), view.allIntervals, {...chart, labelled: false});
   const total = drawHourChart($('overlay-chart'), view.allIntervals, {...chart, labelled: true});
@@ -94,17 +97,17 @@ function render() {
     const minutes = Number(period), sessionId = readings.at(-1)?.sessionId;
     const stats = period === 'session' ? sessionStats(view.allIntervals.filter(it => it.sessionId === sessionId)) : windowStats(view.allIntervals, now, minutes * 60);
     const rate = stats.ok ? stats.perHour : null;
-    if (metric === 'gain') return stats.covered > 0 ? expText(stats.gain) : '—';
-    if (metric === 'rate') return expText(rate);
-    if (metric === 'percent') return rate != null && view.total ? (rate / view.total * 100).toFixed(2) + '%' : '—';
-    if (metric === 'eta') return duration(eta(table, view.last, rate));
+    if (metric === 'gain') return {value: stats.covered > 0 ? stats.gain : null, format: expText};
+    if (metric === 'rate') return {value: rate, format: expText};
+    if (metric === 'percent') return {value: rate != null && view.total ? rate / view.total * 100 : null, format: v => v.toFixed(2) + '%'};
+    if (metric === 'eta') return {value: eta(table, view.last, rate), format: duration};
     const rows = pickups.filter(r => r.kind === 'mesos' && r.at <= now), cutoff = now - minutes * 60e3;
     if (!rows.length) return '—';
     const gain = rows.filter(r => r.at > cutoff).reduce((sum, r) => sum + r.amount, 0);
-    if (metric === 'mesos') return expText(gain);
+    if (metric === 'mesos') return {value: gain, format: expText};
     const elapsed = Math.min(minutes * 60, (now - rows[0].at) / 1000);
-    return elapsed >= 120 ? expText(gain * 3600 / elapsed) : '—';
-  });
+    return {value: elapsed >= 120 ? gain * 3600 / elapsed : null, format: expText};
+  }, scope);
 }
 
 // The Live layout mirrors the tracker page's Live rate panel: the big number is the line's latest value,
@@ -123,18 +126,19 @@ function renderLive(view, now) {
   // The eased line only approaches 0: below 1 an hour it is 0 (else the time to the next level is absurd).
   const tip = (line) => { const v = line.at(-1)?.perHour; return v == null ? null : v < 1 ? 0 : v; };
   const expRate = tip(expLine), mesoRate = tip(mesoLine), mesos = options.focus === 'mesos';
-  $('live-rate').textContent = (mesos ? mesoRate : expRate) == null ? '—' : exp(mesos ? mesoRate : expRate);
+  const scope = `${character.id}:${liveWindow}:${options.focus}`, levelScope = `${scope}:${view.last?.level}`;
+  NumberTween.set($('live-rate'), mesos ? mesoRate : expRate, exp, scope);
   $('live-rate-label').textContent = `${mesos ? 'Mesos' : 'EXP'} / hour · last ${liveWindow} min`;
-  $('live-other').textContent = (mesos ? expRate : mesoRate) == null ? '—' : exp(mesos ? expRate : mesoRate);
+  NumberTween.set($('live-other'), mesos ? expRate : mesoRate, exp, scope);
   $('live-other-label').textContent = mesos ? 'EXP / hour' : 'Mesos / hour';
   const left = expRate ? eta(table, view.last, expRate) : null;
-  $('live-eta').textContent = left == null ? '—' : duration(left);
+  NumberTween.set($('live-eta'), left, duration, levelScope);
   $('live-eta-label').textContent = view.last ? `to Lv. ${view.last.level + 1}` : 'to next level';
-  $('live-progress').value = view.progress;
+  NumberTween.set($('live-progress'), view.progress, null, levelScope);
   // Share of the level gained per hour at the line's EXP rate; then EXP gained over the line's window.
   const need = view.last ? requirement(table, view.last.level) : null, gained = readings.filter((r) => r.at > now - window && r.gain != null);
-  $('live-percent').textContent = expRate != null && need ? `${(expRate / need * 100).toFixed(2)}%` : '—';
-  $('live-exp').textContent = view.last ? exp(gained.reduce((sum, r) => sum + r.gain, 0)) : '—';
+  NumberTween.set($('live-percent'), expRate != null && need ? expRate / need * 100 : null, v => v == null ? '—' : v.toFixed(2) + '%', levelScope);
+  NumberTween.set($('live-exp'), view.last ? gained.reduce((sum, r) => sum + r.gain, 0) : null, exp, scope);
   $('live-exp-label').textContent = `Last ${liveWindow} min`;
   const rows = mesos ? pickups.filter((r) => r.kind === 'mesos') : readings;
   liveView = {series: mesos ? mesoLine : expLine, window, unit: mesos ? 'mesos / h' : 'EXP / h', empty: '', live: rows.some((r) => r.at > now - window)};
