@@ -2,6 +2,10 @@
 (() => {
   const metrics = {rate: 'EXP / hour', percent: '% / hour', gain: 'EXP earned', eta: 'Next level ETA', mesoRate: 'Mesos / hour', mesos: 'Mesos earned'};
   const counts = {card: 4, bar: 4, rates: 4, live: 5};
+  const hiddenRates = options => new Set([...new Set((options.rateshide ?? '').split(',').filter(i => /^[1-4]$/.test(i)))].slice(0, 3));
+  const rateCount = options => 4 - hiddenRates(options).size;
+  // Keep room for the title and optional icon when only one stat remains.
+  const ratesWidth = options => Math.max(170, 125 * rateCount(options));
   const windows = (metric, local) => ['5', '10', '15', '30', '60', ...(['gain', 'mesos'].includes(metric) ? ['1440', ...(local && metric === 'gain' ? ['session'] : [])] : [])];
   const keys = (local) => Object.entries(counts).filter(([layout]) => local || layout !== 'live').flatMap(([layout, count]) => Array.from({length: count}, (_, i) => `${layout}${i + 1}`));
   function read(search, local = false) {
@@ -10,10 +14,14 @@
       const value = q.get(key), [metric, window] = (value ?? '').split(':');
       if (Object.hasOwn(metrics, metric) && (local || !metric.startsWith('meso')) && windows(metric, local).includes(window) && value === `${metric}:${window}`) result[key] = value;
     }
+    const hidden = hiddenRates({rateshide: q.get('rateshide') ?? ''});
+    if (hidden.size) result.rateshide = [...hidden].sort().join(',');
     return result;
   }
   function query(q, options, local = false) {
     for (const key of keys(local)) if (options[key]) q.set(key, options[key]);
+    const hidden = hiddenRates(options);
+    if (hidden.size) q.set('rateshide', [...hidden].sort().join(','));
   }
   const timeLabel = (window) => window === 'session' ? 'session' : window === '1440' ? '24 h' : `${window} min`;
   const label = (metric, window) => metric === 'eta' ? 'NEXT LEVEL' : metric === 'gain' ? (window === 'session' ? 'This session' : `Last ${timeLabel(window)}`) : `${{rate:'EXP/h', percent:'%/h', gain:'EXP', mesoRate:'Mesos/h', mesos:'Mesos'}[metric]} · ${timeLabel(window)}`;
@@ -34,20 +42,35 @@
     root.hidden = !counts[layout];
     if (root.hidden) { previewHighlight(null, null); return; }
     const selections = Array.from({length: counts[layout]}, (_, i) => options[`${layout}${i + 1}`]);
-    const customized = selections.some(Boolean);
-    const overlap = selections.includes('rate:60') && selections.includes('gain:60')
+    const hidden = hiddenRates(options), customized = selections.some(Boolean) || layout === 'rates' && hidden.size > 0;
+    const shown = selections.filter((_, i) => layout !== 'rates' || !hidden.has(String(i + 1)));
+    const overlap = shown.includes('rate:60') && shown.includes('gain:60')
       ? '60m EXP/h and Last 60 min can show the same number when a full hour is tracked.' : '';
+    function visibility() {
+      if (layout !== 'rates') return;
+      const hidden = hiddenRates(options);
+      for (const row of root.querySelectorAll('.stat-edit-row')) {
+        const off = hidden.has(row.dataset.slot), [name, metric, period, toggle] = row.children;
+        row.dataset.statHidden = String(off); metric.disabled = off; period.disabled = off || metric.value === 'default';
+        toggle.textContent = off ? 'Show' : 'Hide'; toggle.disabled = !off && hidden.size === 3;
+        toggle.setAttribute('aria-label', `${off ? 'Show' : 'Hide'} ${name.textContent}`);
+        toggle.title = toggle.disabled ? 'At least one stat must remain visible.' : '';
+      }
+    }
     if (root.dataset.layout === layout) {
       const reset = root.querySelector('.stat-reset'), note = root.querySelector('.stat-overlap');
       if (reset) reset.disabled = !customized;
       if (note && note.textContent !== overlap) note.textContent = overlap;
+      visibility();
       return;
     }
     previewHighlight(null, null);
     root.dataset.layout = layout;
     const rows = document.createElement('div'); rows.className = 'stat-edit-rows';
+    rows.dataset.hideable = String(layout === 'rates');
     for (let i = 1; i <= counts[layout]; i++) {
       const key = `${layout}${i}`, row = document.createElement('div'); row.className = 'stat-edit-row';
+      row.dataset.slot = String(i);
       const name = document.createElement('label'), metric = document.createElement('select'), window = document.createElement('select');
       metric.id = `stat-${key}`; name.htmlFor = metric.id;
       name.textContent = layout === 'live' ? ['Main', 'Top right', 'Bottom left', 'Bottom middle', 'Bottom right'][i - 1] : `Stat ${i}`;
@@ -80,7 +103,20 @@
       row.addEventListener('mouseleave', () => { hovered = false; highlight(); });
       row.addEventListener('focusin', () => { focused = true; highlight(); });
       row.addEventListener('focusout', event => { focused = row.contains(event.relatedTarget); highlight(); });
-      row.append(name, metric, window); rows.append(row);
+      row.append(name, metric, window);
+      if (layout === 'rates') {
+        const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'stat-visibility'; toggle.textContent = 'Hide';
+        toggle.addEventListener('click', () => {
+          const hidden = hiddenRates(options), slot = String(i);
+          if (hidden.has(slot)) hidden.delete(slot);
+          else if (hidden.size < 3) hidden.add(slot);
+          else return;
+          if (hidden.size) options.rateshide = [...hidden].sort().join(','); else delete options.rateshide;
+          changed();
+        });
+        row.append(toggle);
+      }
+      rows.append(row);
     }
     const note = document.createElement('p'); note.className = 'stat-overlap';
     note.setAttribute('role', 'status'); note.textContent = overlap; rows.append(note);
@@ -89,12 +125,38 @@
     reset.setAttribute('aria-label', 'Reset stats to default for this layout'); reset.disabled = !customized;
     reset.addEventListener('click', () => {
       for (let i = 1; i <= counts[layout]; i++) delete options[`${layout}${i}`];
+      if (layout === 'rates') delete options.rateshide;
       delete root.dataset.layout; changed();
     });
     title.append(reset); root.replaceChildren(title, rows);
+    visibility();
   }
+  function fitHeader() {
+    if (!globalThis.getComputedStyle) return;
+    const body = document.body;
+    delete body.dataset.headerCrowded;
+    if (body.dataset.layout !== 'rates' || body.dataset.rateCount === '4' || body.dataset.title === 'none' || body.dataset.name === 'none') return;
+    const header = document.querySelector('#card > header'), identity = header?.querySelector('.identity');
+    if (!identity) return;
+    const visible = element => getComputedStyle(element).display !== 'none';
+    const names = [...identity.children].filter(visible), others = [...header.children].filter(e => e !== identity && visible(e));
+    const style = getComputedStyle(header), gap = parseFloat(style.columnGap) || 0, nameGap = parseFloat(getComputedStyle(identity).columnGap) || 0;
+    const required = names.reduce((sum, e) => sum + e.scrollWidth, 0) + Math.max(0, names.length - 1) * nameGap
+      + others.reduce((sum, e) => sum + e.getBoundingClientRect().width, 0) + others.length * gap;
+    const available = header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    body.dataset.headerCrowded = String(required > available);
+  }
+  function apply(options) {
+    const hidden = hiddenRates(options);
+    document.body.dataset.rateCount = String(4 - hidden.size);
+    [...document.querySelectorAll('.rate-stats strong')].forEach((cell, i) => { cell.parentElement.hidden = hidden.has(String(i + 1)); });
+    fitHeader();
+  }
+  globalThis.addEventListener?.('resize', fitHeader);
+  globalThis.document?.fonts?.ready?.then(fitHeader);
   const originals = new WeakMap();
   function render(options, resolve, scope = '') {
+    apply(options);
     const layout = options.layout;
     const cells = statCells(document, layout);
     cells.forEach((cell, i) => {
@@ -112,5 +174,5 @@
       cell.dataset.size = cell.textContent.length > 8 ? 'long' : 'normal'; cell.dataset.paused = 'false';
     });
   }
-  globalThis.OverlayStats = {read, query, editor, render, label};
+  globalThis.OverlayStats = {read, query, editor, render, label, apply, rateCount, ratesWidth};
 })();

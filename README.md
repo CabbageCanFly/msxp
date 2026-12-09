@@ -82,6 +82,20 @@ MapleStory. Capture options and details: [commands reference](docs/commands.md).
 
 *Overlay settings, preview and URL for an OBS Browser Source.*
 
+Twitch overlays default to rounded corners; choose **Corners → Square** for a square
+outer frame. Selecting **Title → None** and **Show → Neither** halves the empty
+header and reduces the suggested OBS height by 14px. The preview and copied URL
+include these options; the local tracker keeps its own overlay settings.
+The Twitch builder's **Last updated → Hide** removes the footer and another 21px
+from the suggested height; it defaults to Show and does not change `/local`.
+The **Level → Show/Hide** control is available for both General and EXP bar layouts
+in the Twitch and local overlay builders.
+**EXP rates** can show one to four stats using each slot's **Hide/Show** button;
+hidden slots keep their metric settings, and the suggested width follows the
+visible count. Narrow rates overlays hide names when they would crowd a title.
+The one-stat local overlay omits the `/local` badge, and names use an ellipsis when
+there is no title and the text is too long.
+
 ## Commands
 
 | Command | What it does |

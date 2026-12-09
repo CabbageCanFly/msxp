@@ -57,7 +57,8 @@ let chartWindow=60,longChartWindow=1440,lineWindow=15,paceWindow=10,paceRange=12
 let dailyDays=30,dailyKey='',dailyData=null,dailyRequested=false,dailyController=null,dailyError=false,dailyDrawKey='';
 const dailyCache=new Map();
 // Overlay options come from the copied overlay URL; anything unknown falls back to the first choice.
-const OVERLAY_CHOICES={layout:['card','bar','rates','chart'],plot:['bars','pace'],pacerange:['120','5','10','15','30','60'],pacewindow:['10','5','15','30','60'],title:['site','tracker','none'],icon:['off','on'],job:['off','on'],showlevel:['on','off'],name:['both','character','twitch','none'],theme:['night','day','red','green','blue','purple'],interval:['60','300','1800'],range:['60','15','30','720','1440']};
+const OVERLAY_CHOICES={layout:['card','bar','rates','chart'],plot:['bars','pace'],pacerange:['120','5','10','15','30','60'],pacewindow:['10','5','15','30','60'],title:['site','tracker','none'],icon:['off','on'],job:['off','on'],showlevel:['on','off'],name:['both','character','twitch','none'],corners:['rounded','square'],updated:['on','off'],theme:['night','day','red','green','blue','purple'],interval:['60','300','1800'],range:['60','15','30','720','1440']};
+const compactOverlayHeader=o=>o.title==='none' && o.name==='none';
 const {colors: OVERLAY_COLORS, themes: THEME_COLORS, headerInk, randomOverlayColors} = OverlayStyle;
 // Colors dim only once values are this old; the ~1 min stale flag is too twitchy for a cosmetic cue.
 const FADE_AFTER_SECONDS=300;
@@ -71,6 +72,7 @@ function applyOverlay(o) {
   o={...o,pacerange:String(paceRangeFor(Number(o.pacerange),Number(o.pacewindow)))};  // A hand-typed 2 h with a 30-60 min average.
   overlayStatsOptions = o;
   Object.assign(document.body.dataset,{layout:o.layout,plot:o.plot,pacerange:o.pacerange,pacewindow:o.pacewindow,theme:o.theme,name:o.name,icon:o.icon,job:o.job,showlevel:o.showlevel,title:o.title,interval:o.interval,range:o.range});
+  Object.assign(document.body.dataset,{compact:String(compactOverlayHeader(o)),corners:o.corners ?? 'rounded',updated:o.updated ?? 'on'});
   document.body.dataset.headerInk=headerInk(o.header ?? THEME_COLORS[o.theme].header);
   document.body.dataset.panelInk=o.background?headerInk(o.background):'';
   const historyLabel=`${Number(o.interval)/60} min · ${o.range==='1440'?'24h':o.range==='720'?'12h':o.range==='60'?'last hour':`last ${o.range} min`}`;
@@ -85,6 +87,7 @@ function applyOverlay(o) {
   }
   for(const key of OVERLAY_COLORS)if(/^[0-9a-f]{6}$/.test(o[key] ?? ''))document.body.style.setProperty('--'+key,'#'+o[key]);else document.body.style.removeProperty?.('--'+key);
   el('overlay-brand').textContent={site:'msxp.pages.dev',tracker:'EXP TRACKER',none:''}[o.title];
+  OverlayStats.apply(o);
   if(data?.player)renderPlayer();
 }
 let rollingData=null,rollingReceived=0,rollingRevision=null,rollingFailed=false,rollingController=null,rollingTimer=null;
@@ -1633,7 +1636,9 @@ if(view==='player') {
     builder.interval=String(bucketSeconds);builder.range=String(bucketSeconds===1800?longChartWindow:chartWindow);
     builder.pacewindow=String(paceWindow);builder.pacerange=String(paceRange);
     OverlayStats.editor(el('overlay-stat-controls'),builder,false,updateBuilder);
-    const url=overlayURL(),[width,height]=SIZES[builder.layout];
+    const url=overlayURL(),[defaultWidth,fullHeight]=SIZES[builder.layout];
+    const width=builder.layout==='rates'?OverlayStats.ratesWidth(builder):defaultWidth;
+    const height=fullHeight-(compactOverlayHeader(builder)?14:0)-(builder.updated==='off'?21:0);
     el('overlay-url').value=url;el('overlay-link').href=url;el('overlay-size').textContent=`OBS size · ${width} × ${height}`;el('copy-status').textContent='';
     document.querySelectorAll('[data-option] button').forEach(b=>{
       const key=b.closest('[data-option]').dataset.option;

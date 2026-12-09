@@ -817,10 +817,15 @@ html, body.product { overflow-x:clip; }
 
 .overlay-stat-controls { align-items:start; }
 .stat-edit-rows { display:grid; grid-template-columns:max-content minmax(0,1fr) 68px; gap:8px 0; }
+.stat-edit-rows[data-hideable="true"] { grid-template-columns:max-content minmax(0,1fr) 68px max-content; }
 .stat-edit-row { display:grid; grid-column:1 / -1; grid-template-columns:subgrid; align-items:center; border:1px solid var(--line); border-radius:8px; background:var(--surface-sunken); }
 .stat-edit-row label { padding:0 10px; font-size:12px; color:var(--text-muted); white-space:nowrap; text-align:right; }
 .stat-edit-row select { min-width:0; width:100%; padding:9px 24px 9px 8px; border:0; border-left:1px solid var(--line); border-radius:0; background:var(--surface-sunken); color:var(--text); font:inherit; font-size:13px; }
 .stat-edit-row select:disabled { opacity:.4; }
+.stat-edit-row[data-stat-hidden="true"] label { opacity:.5; }
+.stat-edit-row .stat-visibility { align-self:stretch; width:48px; min-height:0; padding:0 9px; border:0; border-left:1px solid var(--line); border-radius:0 8px 8px 0;
+  background:none; color:var(--text-soft); font:700 11px var(--font-ui); }
+.stat-edit-row .stat-visibility:disabled { opacity:.35; }
 .stat-overlap { grid-column:1 / -1; display:flex; gap:6px; margin:0; color:var(--text-muted); font-size:12px; line-height:1.4; }
 .stat-overlap:empty { display:none; }
 .stat-overlap::before { content:"ⓘ" / ""; color:var(--gold); }

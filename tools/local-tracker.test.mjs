@@ -1569,10 +1569,25 @@ test('an empty local overlay still applies custom stat labels with unavailable v
 });
 
 
-test('local General level visibility round trips without changing its independent badge color', () => {
-  const options=V.overlayOptions('?showlevel=off&level=abcdef');
-  assert.equal(options.showlevel,'off'); assert.equal(options.level,'abcdef');
-  assert.equal(V.overlayOptions(V.overlayQuery(options)).showlevel,'off');
+test('local rates visibility preserves metrics and updates widths, compact heights and background-free sizes', () => {
+  const options=V.overlayOptions('?layout=rates&rateshide=2,4&rates2=mesoRate:15');
+  assert.deepEqual(V.overlaySize(options),[250,96]);
+  const restored=V.overlayOptions(V.overlayQuery(options));
+  assert.equal(restored.rateshide,'2,4');assert.equal(restored.rates2,'mesoRate:15');
+  for(const [hidden,width] of [['',500],['4',375],['3,4',250],['2,3,4',170]]) {
+    const o=V.overlayOptions(`?layout=rates&rateshide=${hidden}`);
+    assert.deepEqual(V.overlaySize(o),[width,96]);
+    assert.deepEqual(V.overlaySize({...o,title:'none',name:'none'}),[width,82]);
+    assert.deepEqual(V.overlaySize({...o,title:'none',name:'none',bg:'none'}),[width-10,72]);
+  }
+});
+
+test('local General and EXP bar level visibility round trips without changing its independent badge color', () => {
+  for(const layout of ['card','bar']) {
+    const options=V.overlayOptions(`?layout=${layout}&showlevel=off&level=abcdef`);
+    assert.equal(options.showlevel,'off'); assert.equal(options.level,'abcdef');
+    assert.equal(V.overlayOptions(V.overlayQuery(options)).showlevel,'off');
+  }
   assert.equal(V.overlayOptions('').showlevel,'on');
 });
 

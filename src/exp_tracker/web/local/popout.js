@@ -31,6 +31,7 @@ function applyOverlay(o) {
   $('hour-caption').textContent = `EXP per ${Number(o.interval) / 60} min · ${historyLabel(o).split(' · ')[1]}`;
   for (const key of OVERLAY_COLORS) if (/^[0-9a-f]{6}$/.test(o[key] ?? '')) document.body.style.setProperty('--' + key, '#' + o[key]); else document.body.style.removeProperty('--' + key);
   $('overlay-brand').textContent = {site: 'msxp.pages.dev', tracker: 'EXP TRACKER', none: ''}[o.title];
+  OverlayStats.apply(o);
   render();
 }
 window.applyOverlay = applyOverlay;

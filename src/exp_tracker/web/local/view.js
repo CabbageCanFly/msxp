@@ -104,7 +104,8 @@ export const OVERLAY_SIZES = {card: [500, 135], bar: [500, 135], rates: [500, 96
 // An empty header (no title, no name) is half height: 14 px less (popout.css).
 export const compactHeader = (o) => o.title === 'none' && o.name === 'none';
 export const overlaySize = (o) => {
-  const [w, h] = OVERLAY_SIZES[o.layout] ?? OVERLAY_SIZES.card, short = compactHeader(o) ? 14 : 0;
+  const [defaultWidth, h] = OVERLAY_SIZES[o.layout] ?? OVERLAY_SIZES.card, short = compactHeader(o) ? 14 : 0;
+  const w = o.layout === 'rates' ? OverlayStats.ratesWidth(o) : defaultWidth;
   return o.bg === 'none' ? [w - 10, h - 10 - short] : [w, h - short];
 };
 

@@ -23,6 +23,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   const colorInputs=['background','header','graph','bar','text','level','badge'].map(color=>Object.assign(new Element('input'),{dataset:{color}}));
   const themeButtons=['night','day','red','green','blue','purple'].map(value=>Object.assign(new Element('button'),{dataset:{value},closest:()=>({dataset:{option:'theme'}})}));
   const chartLayoutButton=Object.assign(new Element('button'),{dataset:{value:'chart'},closest:()=>({dataset:{option:'layout'}})});
+  const overlayButtons=Object.entries({title:['site','tracker','none'],name:['both','character','twitch','none'],corners:['rounded','square'],updated:['on','off'],layout:['card','bar','rates']}).flatMap(([option,values])=>values.map(value=>Object.assign(new Element('button'),{dataset:{value},closest:()=>({dataset:{option}})})));
   const characterSortButtons=['name','level','recent'].map(value=>Object.assign(new Element(),{dataset:{characterSort:value}}));
   const pathname=view==='overlay'?'/live/overlay/alpha':view==='board'?'/':'/stream/alpha';
   const modes=['streamers','characters'].map(mode=>{const button=new Element();button.dataset.mode=mode;return button;});
@@ -32,7 +33,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
     sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
     navigator:{},addEventListener:(name,fn)=>{events[name]=fn;},document:{documentElement:{dataset:api==null?{}:{api}},body:Object.assign(new Element('body'),{dataset:view==='overlay'?{view}:{view,loading:''}}),hidden:false,addEventListener:(name,fn)=>{events[name]=fn;},getElementById:id=>elements[id]??=new Element(),
       querySelector:selector=>selector==='.sky'?sky:null,
-      querySelectorAll:selector=>selector==='.board > .board-header'?snowHeaders:selector==='[data-color]'?colorInputs:selector==='[data-option] button'?[...themeButtons,chartLayoutButton]:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-pace-window]'?paceWindowButtons:selector==='[data-pace-range]'?paceRangeButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
+      querySelectorAll:selector=>selector==='.board > .board-header'?snowHeaders:selector==='[data-color]'?colorInputs:selector==='[data-option] button'?[...themeButtons,chartLayoutButton,...overlayButtons]:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-pace-window]'?paceWindowButtons:selector==='[data-pace-range]'?paceRangeButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
     fetch:(url,options)=>url==='/static/local/community-exp.json'?Promise.resolve({ok:true,json:async()=>JSON.parse(readFileSync(new URL('../src/exp_tracker/data/community-exp-v2.json',import.meta.url),'utf8'))}):fetcher(url,options),setInterval:()=>{},setTimeout:(fn,delay)=>{timers.push(delay);return timers.length;},clearTimeout:()=>{}});
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/number-tween.js',import.meta.url),'utf8'),context);
   vm.runInContext(readFileSync(new URL('../src/exp_tracker/web/overlay-style.js',import.meta.url),'utf8'),context);
@@ -42,7 +43,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   vm.runInContext(source,context);
   // Most cases below were written against the original 5 minute card and chart windows with 1 minute bars.
   if(view==='player' && !search.includes('defaults'))vm.runInContext('windowMinutes=5;lineWindow=5;chartWindow=5;bucketSeconds=60;bucketDecided=true',context);
-  return {context,elements,timers,buttons,colorInputs,themeButtons,chartLayoutButton,bucketButtons,paceWindowButtons,paceRangeButtons,chartButtons,characterSortButtons,modes,events,visits,images,sky,snowHeaders,run:expression=>vm.runInContext(expression,context),render:player=>{context.fixture={player};vm.runInContext('data=fixture;receivedAt=0;renderPlayer()',context);}};
+  return {context,elements,timers,buttons,colorInputs,themeButtons,chartLayoutButton,overlayButtons,bucketButtons,paceWindowButtons,paceRangeButtons,chartButtons,characterSortButtons,modes,events,visits,images,sky,snowHeaders,run:expression=>vm.runInContext(expression,context),render:player=>{context.fixture={player};vm.runInContext('data=fixture;receivedAt=0;renderPlayer()',context);}};
 }
 function player(changes={}){return {channel:'alpha',character:{label:'Main'},source_kind:'twitch',reading:{exp:'71441',percentage:'5.90',bp:590,evidence:'strict_full',timestamp:'2026-01-01T00:00:00Z',level:{value:60,status:'agreement'}},
   age_seconds:1,stale:false,stale_after_seconds:45,activity:{state:'waiting'},segment:{readings:3,difference_percentage_points:'0.05',span_seconds:{approximate:30}},
@@ -2016,8 +2017,8 @@ test('character page defaults: 15 min cards, 24h bar chart and a 15 min line cha
 test('overlay URL options fall back on unknown values and accept only six-digit hex colours',()=>{
   const p=page('overlay');
   assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions("?layout=rates&name=nope&title=tracker&bar=ABCDEF&accent=red&header=%23123456"))')),
-    {layout:'rates',plot:'bars',pacerange:'120',pacewindow:'10',title:'tracker',icon:'off',job:'off',showlevel:'on',name:'both',theme:'night',interval:'60',range:'60',bar:'abcdef'});
-  assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions(""))')),{layout:'card',plot:'bars',pacerange:'120',pacewindow:'10',title:'site',icon:'off',job:'off',showlevel:'on',name:'both',theme:'night',interval:'60',range:'60'});
+    {layout:'rates',plot:'bars',pacerange:'120',pacewindow:'10',title:'tracker',icon:'off',job:'off',showlevel:'on',name:'both',corners:'rounded',updated:'on',theme:'night',interval:'60',range:'60',bar:'abcdef'});
+  assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions(""))')),{layout:'card',plot:'bars',pacerange:'120',pacewindow:'10',title:'site',icon:'off',job:'off',showlevel:'on',name:'both',corners:'rounded',updated:'on',theme:'night',interval:'60',range:'60'});
   assert.equal(p.run('overlayOptions("?icon=on").icon'),'on');
   assert.equal(p.run('overlayOptions("?job=on").job'),'on');assert.equal(p.run('overlayOptions("?job=yes").job'),'off');
   assert.equal(p.run('overlayOptions("?layout=bar").layout'),'bar');
@@ -2027,6 +2028,52 @@ test('overlay URL options fall back on unknown values and accept only six-digit 
   assert.equal(p.run('overlayOptions("?interval=1800&range=720").range'),'720');
   assert.equal(p.run('overlayOptions("?interval=300&range=720").range'),'60');
   assert.equal(p.run('overlayOptions("?interval=bad&range=bad").interval'),'60');
+});
+
+test('Twitch overlay corners default to rounded and empty headers reduce every suggested size by 14px',()=>{
+  const p=page('player'),overlay=page('overlay');
+  const choose=(key,value)=>[...p.overlayButtons,p.chartLayoutButton].find(b=>b.closest().dataset.option===key && b.dataset.value===value).listeners.click();
+  assert.equal(new URL(p.elements['overlay-url'].value).searchParams.has('corners'),false);
+  assert.equal(overlay.run('overlayOptions("?corners=invalid").corners'),'rounded');
+  choose('corners','square');
+  assert.equal(new URL(p.elements['overlay-url'].value).searchParams.get('corners'),'square');
+  for(const [layout,height] of [['card',160],['bar',160],['rates',110],['chart',180]]) {
+    choose('layout',layout);
+    for(const [title,name] of [['site','none'],['none','character'],['none','none']]) {
+      choose('title',title);choose('name',name);
+      const compact=title==='none' && name==='none',expected=height-(compact?14:0);
+      assert.equal(p.elements['overlay-preview'].height,expected);
+      assert.equal(p.elements['overlay-size'].textContent,`OBS size · 500 × ${expected}`);
+      const search=new URL(p.elements['overlay-url'].value).search;
+      overlay.run(`applyOverlay(overlayOptions(${JSON.stringify(search)}))`);
+      assert.equal(overlay.context.document.body.dataset.compact,String(compact));
+      assert.equal(overlay.context.document.body.dataset.corners,'square');
+    }
+  }
+  choose('corners','rounded');
+  assert.equal(new URL(p.elements['overlay-url'].value).searchParams.has('corners'),false);
+});
+
+test('Last updated defaults to shown and hiding its footer reduces every Twitch layout by 21px',()=>{
+  const p=page('player'),overlay=page('overlay');
+  const choose=(key,value)=>[...p.overlayButtons,p.chartLayoutButton].find(b=>b.closest().dataset.option===key && b.dataset.value===value).listeners.click();
+  assert.equal(new URL(p.elements['overlay-url'].value).searchParams.has('updated'),false);
+  assert.equal(overlay.run('overlayOptions("?updated=invalid").updated'),'on');
+  choose('updated','off');
+  for(const [layout,height] of [['card',160],['bar',160],['rates',110],['chart',180]]) {
+    choose('layout',layout);
+    for(const compact of [false,true]) {
+      choose('title',compact?'none':'site');choose('name',compact?'none':'both');
+      const expected=height-21-(compact?14:0);
+      assert.equal(p.elements['overlay-preview'].height,expected);
+      assert.equal(p.elements['overlay-size'].textContent,`OBS size · 500 × ${expected}`);
+      const search=new URL(p.elements['overlay-url'].value).search;
+      assert.equal(new URLSearchParams(search).get('updated'),'off');
+      overlay.run(`applyOverlay(overlayOptions(${JSON.stringify(search)}))`);
+      assert.equal(overlay.context.document.body.dataset.updated,'off');
+    }
+  }
+  choose('updated','on');assert.equal(new URL(p.elements['overlay-url'].value).searchParams.has('updated'),false);
 });
 
 test('independent colours reach the live preview and copied URL; presets and reset clear overrides',()=>{
@@ -2422,6 +2469,37 @@ test('custom public stats select trusted totals and restore the default caption'
   assert.equal(caption.textContent,'Last 5 min');
 });
 
+test('rates hiding round trips, keeps custom metrics, and always leaves at least one slot', () => {
+  const p=page('overlay');
+  const options=JSON.parse(p.run(`JSON.stringify(OverlayStats.read('?rateshide=4,2,2&rates2=rate:15'))`));
+  assert.deepEqual(options,{rates2:'rate:15',rateshide:'2,4'});
+  assert.equal(p.run(`OverlayStats.rateCount(overlayOptions('?layout=rates&rateshide=1,2,3,4'))`),1);
+  assert.equal(p.run(`OverlayStats.ratesWidth(overlayOptions('?layout=rates&rateshide=1,2,3,4'))`),170);
+  assert.equal(p.run(`OverlayStats.rateCount(overlayOptions('?layout=rates&rateshide=invalid'))`),4);
+  for(const [hidden,width] of [['',500],['4',375],['3,4',250],['2,3,4',170]]) {
+    assert.equal(p.run(`OverlayStats.ratesWidth(overlayOptions('?layout=rates&rateshide=${hidden}'))`),width);
+  }
+  assert.equal(p.run(`(()=>{const q=new URLSearchParams();OverlayStats.query(q,{rateshide:'4,2',rates2:'rate:15'});return q.get('rateshide')+':'+q.get('rates2');})()`),'2,4:rate:15');
+});
+
+test('rates Hide/Show preserves selections, prevents hiding the last slot, and Reset restores four', () => {
+  const p=page('player'),root=p.elements['overlay-stat-controls'];
+  root.querySelectorAll=selector=>selector==='.stat-edit-row'?(root.children[1]?.children??[]).filter(r=>r.className==='stat-edit-row'):[];
+  root.querySelector=selector=>selector==='.stat-reset'?root.children[0]?.children[0]:selector==='.stat-overlap'?root.children[1]?.children.at(-1):null;
+  p.run(`globalThis.rateOptions={layout:'rates',rates2:'percent:15'};globalThis.editRates=()=>OverlayStats.editor(el('overlay-stat-controls'),rateOptions,false,editRates);editRates();`);
+  const rows=()=>root.querySelectorAll('.stat-edit-row'),toggle=i=>rows()[i].children[3];
+  for(const i of [1,2,3])toggle(i).listeners.click();
+  assert.equal(p.run('rateOptions.rateshide'),'2,3,4');
+  assert.equal(toggle(0).disabled,true);
+  toggle(0).listeners.click();assert.equal(p.run('rateOptions.rateshide'),'2,3,4');
+  assert.equal(rows()[1].children[1].disabled,true);assert.equal(toggle(1).textContent,'Show');
+  toggle(1).listeners.click();
+  assert.equal(p.run('rateOptions.rates2'),'percent:15');
+  assert.equal(rows()[1].children[1].disabled,false);assert.equal(toggle(0).disabled,false);
+  root.querySelector('.stat-reset').listeners.click();
+  assert.equal(p.run('OverlayStats.rateCount(rateOptions)'),4);assert.equal(p.run('rateOptions.rates2'),undefined);
+});
+
 test('stat editor starts with Default selected and its time control disabled', () => {
   const p=page('player');
   p.run("OverlayStats.editor(el('stat-editor-test'), {layout:'bar'}, false, () => {})");
@@ -2457,12 +2535,14 @@ test('stat rows highlight only their preview position on hover or focus and clea
 });
 
 
-test('General level visibility defaults to shown and reaches the preview independently of its color', () => {
+test('General and EXP bar level visibility defaults to shown and reaches the preview independently of its color', () => {
   const p=page('overlay');
   assert.equal(p.run("overlayOptions('?showlevel=bad').showlevel"),'on');
-  p.run("applyOverlay(overlayOptions('?showlevel=off&level=abcdef'))");
-  assert.equal(p.context.document.body.dataset.showlevel,'off');
-  assert.equal(p.context.document.body.style['--level'],'#abcdef');
+  for(const layout of ['card','bar']) {
+    p.run(`applyOverlay(overlayOptions('?layout=${layout}&showlevel=off&level=abcdef'))`);
+    assert.equal(p.context.document.body.dataset.showlevel,'off');
+    assert.equal(p.context.document.body.style['--level'],'#abcdef');
+  }
 });
 
 
