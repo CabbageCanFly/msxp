@@ -403,9 +403,10 @@ replay also read the name, job and level, including one badge with the game curs
 **Track pickups** (off by default, remembered) reads the game's pickup messages while tracking and
 keeps meso and item pickups in IndexedDB (`pickups` store, 24 hours like readings; included in the
 JSON export and deleted with the character). EXP messages are read but never kept: EXP comes only
-from the HUD's EXP number. Items are kept only when the name matches the item list (`local/items/`, built by `tools/build_local_items.py`
-from the Classic World client data, with 2,033 non-cash Equip, Use and Etc items, one per name and tab).
-See [November item catalog sources](#november-item-catalog-sources). Unread messages are dropped. The Pickups panel shows mesos per hour (see Live rate), mesos in the last 24 hours, and the items picked up with their icons. With `?debug`
+from the HUD's EXP number. Items are kept only when the name matches the item list (`local/items/`,
+initially built by `tools/build_local_items.py` and refreshed from the installed client,
+with 2,093 Equip, Use and Etc entries, one per name and tab).
+See [item catalog updates](#item-catalog-updates). Unread messages are dropped. The Pickups panel shows mesos per hour (see Live rate), mesos in the last 24 hours, and the items picked up with their icons. With `?debug`
 a log lists every message as read. Not yet in the OBS overlay; the learned message font is saved
 (setting `pickupFont`; the older `messageFont` held shapes misread before word alignment and is ignored), one
 font for game pixels and one per other window size, so reading starts from it next time; *Clear all* resets it.
@@ -711,3 +712,38 @@ and Turkey Egg. The named Turkey references are scoped to the Thanksgiving event
 The installed client exposes item definitions and quest references. A complete live monster
 loot pool and drop rates are unavailable from the client. The tracker identifies items by the
 pickup text and inventory tab. Monster references have no role in OCR matching or counting.
+
+### Item catalog updates
+
+The December 9, 2026 refresh compares the installed Classic World 3.0.0 `String`, `Character`
+and `Item` archives with the existing catalog. It adds 60 previously uncatalogued names:
+11 Equip, 25 Use and 24 Etc entries, including Winter Box, holiday food, quest materials,
+Rudolph's Horn and weapons. It corrects item `1060041` to `Silver Black Stealer Pants`.
+All 60 additions have client icons in `icons-8.png`; existing IDs, monster references and
+sprite slots are preserved. The catalog now has 2,093 entries. These are client definitions,
+including potentially unused content, rather than a list of confirmed December monster drops.
+
+MapleStory.io's version listing still showed MCW `1`, `CBT2` and `1.2` during the check.
+Direct item requests were unavailable, so December coverage could not be established and
+the refresh used the installed client. Item records parsed without warnings or truncation;
+all added icons decoded. Live pickup footage for the new items has not been tested.
+
+For the next patch:
+
+1. Wait for the launcher to finish. Preserve the current catalog and record the source build
+   and archive hashes privately. Open a fresh extractor process to avoid cached old archives.
+2. Use the separate Maple Client Explorer's read-only `reader.Client` against the installation's
+   `appdata/Data`. Read names from `String` (`Eqp`, `Consume`, `Etc`) and require corresponding
+   records in `Character` or `Item`. Keep named, non-cash, seven-digit IDs in Equip, Use and Etc;
+   exclude bodies, skins, hair, faces, Setup and Cash. Stop on parser warnings or truncation.
+3. Compare by item ID and review name/tab changes. Preserve existing records absent from the
+   snapshot and keep one entry per case-insensitive name and tab, retaining existing IDs when
+   names repeat. Review removals separately. Keep monster-source claims separate from matching.
+4. Build a candidate outside `web/`. Preserve existing sprite slots and append new icons on
+   a new sheet; missing icons may remain text-only. Verify the installation did not change
+   during extraction. Never run the MCW 1 builder directly over the refreshed catalog: it
+   rebuilds the older snapshot and would discard client additions.
+5. Check IDs, name/tab uniqueness, icon references and pickup matching against the full catalog,
+   including similar and truncated names. Run `python -m pytest`, reporting sample skips
+   separately, and check the static export includes the catalog and new sheets. Record the
+   source and untested behavior here; keep raw extraction output and footage private.

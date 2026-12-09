@@ -57,3 +57,22 @@ def test_msio_items_keep_pickups_in_sheet_order():
                row(4000019, 'Etc', 'Monster Drop'), row(5000000, 'Cash', 'Pet', cash=True), row(1002186, 'Equip', 'Hat', cash=True),
                row(3010000, 'Setup', 'Chair'), row(4000020, 'Etc', 'Monster Drop', name=' '), row(2000008, 'Use', 'Potion')]  # Same name as 2000000.
     assert [x['id'] for x in b.msio_items(listing)] == [4000019, 2000000, 1302000]  # Etc, Use, Equip; no hair, cash, setup or nameless.
+
+
+def test_shipped_catalog_has_unique_names_ids_and_valid_icon_slots():
+    import json
+    from PIL import Image
+    from tools.build_local_items import OUT
+
+    data = json.loads((OUT / 'items.json').read_text(encoding='utf-8'))
+    rows = data['items']
+    assert all(len(r) in (4, 6) and isinstance(r[2], int) and r[2] > 0 for r in rows)
+    assert len({r[2] for r in rows}) == len(rows)
+    assert len({(r[0].casefold(), r[1]) for r in rows}) == len(rows)
+    assert all(r[0].strip() and r[1] in ('Equip', 'Use', 'Etc') for r in rows)
+    for sheet in {r[4] for r in rows if len(r) == 6}:
+        with Image.open(OUT / f'icons-{sheet}.png') as image:
+            assert image.size == (data['cell'] * data['perRow'],) * 2
+            for row in rows:
+                if len(row) == 6 and row[4] == sheet:
+                    assert 0 <= row[5] < data['perRow'] ** 2

@@ -10,6 +10,20 @@ const H = await import(new URL('hud.js', web));
 const V = await import(new URL('view.js', web));
 const table = JSON.parse(readFileSync(new URL('../src/exp_tracker/data/community-exp-v2.json', import.meta.url)));
 const at = (s) => Date.UTC(2026, 0, 1) + s * 1000;
+
+test('December pickups resolve against the shipped catalog and ambiguous holiday names are refused', async () => {
+  const P = await import(new URL('pickups.js', web));
+  const items = JSON.parse(readFileSync(new URL('items/items.json', web))).items
+    .map(([name, tab, id]) => ({name, tab, id}));
+  for (const [name, tab, id] of [
+    ['Winter Box', 'Use', 2430069], ["Cliff's Gift Box", 'Etc', 4031255],
+    ["Rudolph's Horn", 'Equip', 1003002], ['Heavenpiercer', 'Equip', 1432010],
+    ['Silver Black Stealer Pants', 'Equip', 1060041],
+  ]) assert.equal(P.resolveItem(items, {name, tab, cut: false})?.id, id, name);
+  assert.equal(P.resolveItem(items, {name: 'Gingerbread', tab: 'Use', cut: true}), null);
+  assert.equal(P.resolveItem(items, {name: 'Winter Box', tab: 'Etc', cut: false}), null);
+});
+
 // Synthetic readings from the published requirement, so tests never hold real character data.
 const pair = (level, exp) => ({level, exp, bp: Math.floor(exp * 10000 / table.to_next[level])});
 const r = (s, level, exp) => ({at: at(s), ...pair(level, exp)});
