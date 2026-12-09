@@ -173,15 +173,21 @@ request or separate entrance. Turning scenery off hides the winter decorations;
 OBS overlays and the local pop-out have none. Outside December, the three usual
 towns return unless Happyville is explicitly selected.
 Its final placement uses width `0.55em`, left `-0.17em`, top `0.1em` and height
-`0.36em`. Static snow caps on the brown panel headers use one shared inline SVG
-pattern. Small irregular mounds repeat at a fixed pixel size, rather than stretching
-with the viewport. Each panel shifts the pattern and alternates its direction, so
-the bumps differ between panels without changing on every refresh. Successive
+`0.36em`. Static snow caps on the brown panel headers use inline SVG curves drawn
+at each header's actual width. The mounds vary by panel without changing on every
+refresh. Smooth rounded ends join the upper and lower curves directly, avoiding
+the pointed intersections caused by clipping varied waves with end masks.
+A shared ResizeObserver redraws only when headers resize; there is no frame loop.
+Successive
 panels compress the trim by roughly another pixel, down to a minimum half height.
+Each successive trim also shifts down a pixel, keeping its underside seated on
+the header instead of exposing the brown top edge as it shrinks.
+An additional vertical compression anchored at the underside trims roughly 2px
+from the top overall. The waves are broadly spaced rather than tightly repeated.
 A pale blue shaded body, white upper surface and faint shadow
-give the snow some depth. Curved end masks taper it toward the rounded card corners.
+give the snow some depth. Rounded ends follow the card corners.
 Their 28-pixel canvases sit 14 pixels above the header and compress vertically to
-92%, leaving roughly 10 pixels above the card edge and up to 8 pixels inside it,
+92%, with the inner compression leaving roughly 8 pixels above the card edge and up to 8 pixels inside it,
 clear of its controls. Happyville cards allow
 this overhang; headers retain their rounded top corners and the final content
 element keeps its rounded bottom corners. The caps share the panel fade, with no

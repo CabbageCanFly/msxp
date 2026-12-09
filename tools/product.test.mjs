@@ -26,7 +26,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   const characterSortButtons=['name','level','recent'].map(value=>Object.assign(new Element(),{dataset:{characterSort:value}}));
   const pathname=view==='overlay'?'/live/overlay/alpha':view==='board'?'/':'/stream/alpha';
   const modes=['streamers','characters'].map(mode=>{const button=new Element();button.dataset.mode=mode;return button;});
-  const context=vm.createContext({Intl,Date:clock,BigInt,AbortController,URL,URLSearchParams,Math:Object.assign(Object.create(Math),{random}),performance:{now:()=>0,getEntriesByType:()=>[{type:navigationType}]},
+  const context=vm.createContext({Intl,Date:clock,BigInt,AbortController,URL,URLSearchParams,ResizeObserver:class {observe(){}},Math:Object.assign(Object.create(Math),{random}),performance:{now:()=>0,getEntriesByType:()=>[{type:navigationType}]},
     location:{pathname,search,href:'http://127.0.0.1:8765'+pathname+search,origin:'http://127.0.0.1:8765'},innerWidth:390,innerHeight:700,
     history:{state:historyState,length:1,go:steps=>visits.push(['go',steps]),pushState:(s,t,u)=>{context.history.state=s;context.history.length++;visits.push(['push',String(u)]);},replaceState:(s,t,u)=>{context.history.state=s;visits.push(['replace',String(u)]);}},
     sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
@@ -274,7 +274,7 @@ test('snow caps and frost follow Happyville year-round and turn off with scenery
     if(enabled) {
       assert.match(p.snowHeaders[0].insertions[0].html,/class="header-snow".*aria-hidden="true"/);
       assert.match(p.snowHeaders[0].parentElement.insertions[0].html,/class="panel-frost".*aria-hidden="true"/);
-      assert.match(p.run('document.body.insertions[0].html'),/id="winter-snow-cap"/);
+      assert.match(p.run('document.body.insertions[0].html'),/id="winter-snow-shade"/);
       p.run('TownBackground.set(false)');assert.equal(p.run('document.body.dataset.festive'),'false');
       p.run('TownBackground.set(true)');assert.equal(p.run('document.body.dataset.festive'),'true');
     }
