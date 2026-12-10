@@ -338,7 +338,12 @@ def test_about_motion_control_exists_on_every_public_page_and_exp_table_stays_si
     text = (export_pages.WEB / 'exp-table.html').read_text(encoding='utf-8')
     about = re.search(r'<div id="about".*?\n</div>', text, re.S).group()
     assert 'own formula' in about and 'level planner' in about
-    assert '/local' not in about and 'Twitch' not in about
+    assert '<a href="/">Twitch tracker</a>' in about
+    assert '<a href="/local">Track your EXP</a>' in about
+    assert 'github.com/cabbagecanfly/msxp' in about and '<!-- site-updated -->' in about
+    assert 'An independent fan-made reference' not in about and 'Not affiliated' not in about
+    intro = re.search(r'<p class="reading-info">.*?</p>', text, re.S).group()
+    assert 'local-link' not in intro and 'local-tab' not in intro
     assert '/static/local/popover-guard.js' in text
 
 
