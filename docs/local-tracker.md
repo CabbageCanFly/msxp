@@ -646,6 +646,12 @@ meso total:
 
 ## Configurable overlay stats
 
+**Number animation → On/Off** in the overlay builder controls number and EXP-bar
+tweening (default On). Off shows each new value instantly and finishes any active
+tween. It applies to the overlay preview and pop-out, is saved with this browser's
+overlay settings, and travels in the URL as `animation=off`. The tracker page's
+own numbers and the Live chart's rate smoothing keep their existing behavior.
+
 Under the overlay preview, **Stats** provides one statistic and time-window dropdown per
 position: four for General, EXP bar and EXP rates, plus five for the local Live layout.
 Choose EXP/hour, level %/hour, EXP earned or next-level ETA, with 5, 10, 15, 30 or 60 minutes.

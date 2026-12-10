@@ -31,6 +31,22 @@ test('first values are immediate; a shared loop tweens updates, ignores repeated
   p.step(3500); assert.equal(n.textContent, '211,500'); assert.equal(second.textContent, '40'); assert.equal(p.frames.size, 0);
 });
 
+test('disabling animation finishes active tweens and snaps pending and repeated updates; enabling restores tweening', () => {
+  const p = page(), n = p.node(), bar = p.node();
+  assert.equal(p.api.enabled, true);
+  p.api.set(n, 100, format); p.api.set(bar, 10, null); p.flush();
+  p.api.set(n, 200, format); p.api.set(bar, 20, null); p.flush(); p.step(1750);
+  assert.equal(n.textContent, '150'); assert.equal(bar.value, 15);
+  p.api.enabled = false;
+  assert.equal(n.textContent, '200'); assert.equal(bar.value, 20); assert.equal(p.frames.size, 0);
+  p.api.set(n, 200, format); p.flush(); assert.equal(n.textContent, '200');
+  p.api.set(n, 300, format); p.flush(); assert.equal(n.textContent, '300'); assert.equal(p.frames.size, 0);
+  p.api.enabled = true;
+  p.api.set(n, 400, format); p.flush(); p.step(3500); assert.equal(n.textContent, '350');
+  p.api.set(n, 500, format); p.api.enabled = false; p.flush();
+  assert.equal(n.textContent, '500'); assert.equal(p.frames.size, 0);
+});
+
 test('retargeting starts at the visible value, downward corrections work, and unavailable numbers cancel old animations', () => {
   const p = page(), n = p.node();
   p.api.set(n, 100, format); p.flush(); p.api.set(n, 200, format); p.flush(); p.step(1750);

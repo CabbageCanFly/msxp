@@ -1074,6 +1074,16 @@ test('overlay options use the live URL parameters; unknown values fall back', ()
   assert.match(V.randomOverlayColors().background, /^[0-9a-f]{6}$/);
 });
 
+test('local overlay number animation defaults on and survives saved URL round trips', () => {
+  assert.equal(V.overlayOptions('').animation, 'on');
+  assert.equal(V.overlayOptions('?animation=invalid').animation, 'on');
+  assert.equal(V.overlayQuery(V.overlayOptions('?animation=on')), '');
+  for (const layout of ['card', 'bar', 'rates', 'chart', 'live', 'items']) {
+    const options = V.overlayOptions(`?layout=${layout}&animation=off`);
+    assert.equal(V.overlayOptions(V.overlayQuery(options)).animation, 'off');
+  }
+});
+
 test('identity: a matching on-screen name skips the different-character pause; jobs match a closed list', async () => {
   const other = [r(0, 20, 5000), r(20, 20, 5100), r(40, 35, 100), r(60, 35, 200)];
   let state = {last: null, pending: null};

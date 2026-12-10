@@ -93,7 +93,7 @@ export function trackedBetween(readings, pickups, from, to, days = [], detailSin
 // 'live', 'items', 'focus', 'last' and 'kind' exist only here (the local pop-out): a live EXP or mesos line, and
 // the items picked up over the last N minutes, of one category or all. title 'none' leaves the header to the name, as on the site's overlay.
 export const OVERLAY_CHOICES = {layout: ['card', 'bar', 'rates', 'chart', 'live', 'items'], title: ['site', 'tracker', 'none'], icon: ['off', 'on'], job: ['off', 'on'], showlevel: ['on', 'off'], focus: ['exp', 'mesos'],
-  last: ['1440', '5', '10', '15', '30', '60'], kind: ['all', 'equip', 'use', 'etc'],
+  last: ['1440', '5', '10', '15', '30', '60'], kind: ['all', 'equip', 'use', 'etc'], animation: ['on', 'off'],
   name: ['none', 'character'], theme: ['night', 'day', 'red', 'green', 'blue', 'purple'], bg: ['dark', 'green', 'magenta', 'none'],
   interval: ['60', '300', '1800'], range: ['60', '15', '30', '720', '1440']};
 export const {colors: OVERLAY_COLORS, themes: THEME_COLORS, headerInk, randomOverlayColors} = OverlayStyle;

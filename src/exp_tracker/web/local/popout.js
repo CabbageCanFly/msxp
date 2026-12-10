@@ -22,6 +22,7 @@ const LAYOUT_NAMES = {card: 'General', bar: 'EXP bar', rates: 'EXP rates', chart
 
 function applyOverlay(o) {
   options = o;
+  NumberTween.enabled = o.animation !== 'off';
   document.title = `${LAYOUT_NAMES[o.layout] ?? 'Overlay'} - msxp overlay · On this device`;
   Object.assign(document.body.dataset, {layout: o.layout, theme: o.theme, name: o.name, icon: o.icon, job: o.job, showlevel: o.showlevel, title: o.title, focus: o.focus, bg: o.bg, interval: o.interval, range: o.range});
   document.body.dataset.headerInk = headerInk(o.header ?? THEME_COLORS[o.theme].header);

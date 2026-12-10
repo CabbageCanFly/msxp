@@ -57,7 +57,7 @@ let chartWindow=60,longChartWindow=1440,lineWindow=15,paceWindow=10,paceRange=12
 let dailyDays=30,dailyKey='',dailyData=null,dailyRequested=false,dailyController=null,dailyError=false,dailyDrawKey='';
 const dailyCache=new Map();
 // Overlay options come from the copied overlay URL; anything unknown falls back to the first choice.
-const OVERLAY_CHOICES={layout:['card','bar','rates','chart'],plot:['bars','pace'],pacerange:['120','5','10','15','30','60'],pacewindow:['10','5','15','30','60'],title:['site','tracker','none'],icon:['off','on'],job:['off','on'],showlevel:['on','off'],name:['both','character','twitch','none'],corners:['rounded','square'],updated:['on','off'],theme:['night','day','red','green','blue','purple'],interval:['60','300','1800'],range:['60','15','30','720','1440']};
+const OVERLAY_CHOICES={layout:['card','bar','rates','chart'],plot:['bars','pace'],pacerange:['120','5','10','15','30','60'],pacewindow:['10','5','15','30','60'],title:['site','tracker','none'],icon:['off','on'],job:['off','on'],showlevel:['on','off'],name:['both','character','twitch','none'],corners:['rounded','square'],updated:['on','off'],animation:['on','off'],theme:['night','day','red','green','blue','purple'],interval:['60','300','1800'],range:['60','15','30','720','1440']};
 const compactOverlayHeader=o=>o.title==='none' && o.name==='none';
 const {colors: OVERLAY_COLORS, themes: THEME_COLORS, headerInk, randomOverlayColors} = OverlayStyle;
 // Colors dim only once values are this old; the ~1 min stale flag is too twitchy for a cosmetic cue.
@@ -69,6 +69,7 @@ function overlayOptions(search) {
 // Also called by the character page's live preview (same origin) as options change.
 let overlayStatsOptions = {};
 function applyOverlay(o) {
+  NumberTween.enabled = o.animation !== 'off';
   o={...o,pacerange:String(paceRangeFor(Number(o.pacerange),Number(o.pacewindow)))};  // A hand-typed 2 h with a 30-60 min average.
   overlayStatsOptions = o;
   Object.assign(document.body.dataset,{layout:o.layout,plot:o.plot,pacerange:o.pacerange,pacewindow:o.pacewindow,theme:o.theme,name:o.name,icon:o.icon,job:o.job,showlevel:o.showlevel,title:o.title,interval:o.interval,range:o.range});

@@ -3,7 +3,7 @@
   const bindings = new WeakMap(), states = new WeakMap(), pending = new Map(), active = new Map();
   const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const interval = 1000 / 30;
-  let frame = null, queued = false, painted = -Infinity;
+  let frame = null, queued = false, painted = -Infinity, enabled = true;
   const numeric = value => Number.isFinite(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER;
   function write(node, value, format) {
     if (!format) { node.value = value ?? 0; return; }
@@ -44,7 +44,7 @@
     // Read visibility together before writing any animation frames; no layout reads in the frame loop.
     const updates = [...pending].map(([node, binding]) => {
       const old = states.get(node);
-      let animate = !!old && old.scope === binding.scope && numeric(old.value) && numeric(binding.value)
+      let animate = enabled && !!old && old.scope === binding.scope && numeric(old.value) && numeric(binding.value)
         && old.target !== binding.value && node.isConnected && !document.hidden && !motion?.matches;
       if (animate) {
         const box = node.getBoundingClientRect();
@@ -87,5 +87,7 @@
   }
   globalThis.document?.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
   motion?.addEventListener('change', () => { if (motion.matches) finish(); });
-  globalThis.NumberTween = {set, copy, clear, duration: 3500};
+  globalThis.NumberTween = {set, copy, clear, duration: 3500,
+    get enabled() { return enabled; },
+    set enabled(value) { enabled = value; if (!enabled) finish(); }};
 })();

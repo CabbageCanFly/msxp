@@ -23,7 +23,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   const colorInputs=['background','header','graph','bar','text','level','badge'].map(color=>Object.assign(new Element('input'),{dataset:{color}}));
   const themeButtons=['night','day','red','green','blue','purple'].map(value=>Object.assign(new Element('button'),{dataset:{value},closest:()=>({dataset:{option:'theme'}})}));
   const chartLayoutButton=Object.assign(new Element('button'),{dataset:{value:'chart'},closest:()=>({dataset:{option:'layout'}})});
-  const overlayButtons=Object.entries({title:['site','tracker','none'],name:['both','character','twitch','none'],corners:['rounded','square'],updated:['on','off'],showlevel:['on','off'],layout:['card','bar','rates']}).flatMap(([option,values])=>values.map(value=>Object.assign(new Element('button'),{dataset:{value},closest:()=>({dataset:{option}})})));
+  const overlayButtons=Object.entries({title:['site','tracker','none'],name:['both','character','twitch','none'],corners:['rounded','square'],updated:['on','off'],animation:['on','off'],showlevel:['on','off'],layout:['card','bar','rates']}).flatMap(([option,values])=>values.map(value=>Object.assign(new Element('button'),{dataset:{value},closest:()=>({dataset:{option}})})));
   const characterSortButtons=['name','level','recent'].map(value=>Object.assign(new Element(),{dataset:{characterSort:value}}));
   const pathname=view==='overlay'?'/live/overlay/alpha':view==='board'?'/':'/stream/alpha';
   const modes=['streamers','characters'].map(mode=>{const button=new Element();button.dataset.mode=mode;return button;});
@@ -2021,8 +2021,8 @@ test('character page defaults: 15 min cards, 24h bar chart and a 15 min line cha
 test('overlay URL options fall back on unknown values and accept only six-digit hex colours',()=>{
   const p=page('overlay');
   assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions("?layout=rates&name=nope&title=tracker&bar=ABCDEF&accent=red&header=%23123456"))')),
-    {layout:'rates',plot:'bars',pacerange:'120',pacewindow:'10',title:'tracker',icon:'off',job:'off',showlevel:'on',name:'both',corners:'rounded',updated:'on',theme:'night',interval:'60',range:'60',bar:'abcdef'});
-  assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions(""))')),{layout:'card',plot:'bars',pacerange:'120',pacewindow:'10',title:'site',icon:'off',job:'off',showlevel:'on',name:'both',corners:'rounded',updated:'on',theme:'night',interval:'60',range:'60'});
+    {layout:'rates',plot:'bars',pacerange:'120',pacewindow:'10',title:'tracker',icon:'off',job:'off',showlevel:'on',name:'both',corners:'rounded',updated:'on',animation:'on',theme:'night',interval:'60',range:'60',bar:'abcdef'});
+  assert.deepEqual(JSON.parse(p.run('JSON.stringify(overlayOptions(""))')),{layout:'card',plot:'bars',pacerange:'120',pacewindow:'10',title:'site',icon:'off',job:'off',showlevel:'on',name:'both',corners:'rounded',updated:'on',animation:'on',theme:'night',interval:'60',range:'60'});
   assert.equal(p.run('overlayOptions("?icon=on").icon'),'on');
   assert.equal(p.run('overlayOptions("?job=on").job'),'on');assert.equal(p.run('overlayOptions("?job=yes").job'),'off');
   assert.equal(p.run('overlayOptions("?layout=bar").layout'),'bar');
@@ -2032,6 +2032,29 @@ test('overlay URL options fall back on unknown values and accept only six-digit 
   assert.equal(p.run('overlayOptions("?interval=1800&range=720").range'),'720');
   assert.equal(p.run('overlayOptions("?interval=300&range=720").range'),'60');
   assert.equal(p.run('overlayOptions("?interval=bad&range=bad").interval'),'60');
+});
+
+test('overlay number animation follows the builder preview and copied URL without changing the player page',()=>{
+  const p=page('player'),overlay=page('overlay'),updates=[];
+  const choose=value=>p.overlayButtons.find(b=>b.closest().dataset.option==='animation' && b.dataset.value===value).listeners.click();
+  p.elements['overlay-preview'].dataset.loaded='true';
+  p.elements['overlay-preview'].contentWindow={applyOverlay:o=>updates.push({...o})};
+  assert.equal(new URL(p.elements['overlay-url'].value).searchParams.has('animation'),false);
+  assert.equal(overlay.run('overlayOptions("?animation=invalid").animation'),'on');
+  choose('off');
+  assert.equal(updates.at(-1).animation,'off');
+  assert.equal(p.run('NumberTween.enabled'),true);
+  const search=new URL(p.elements['overlay-url'].value).search;
+  assert.equal(new URLSearchParams(search).get('animation'),'off');
+  overlay.run(`applyOverlay(overlayOptions(${JSON.stringify(search)}))`);
+  assert.equal(overlay.run('NumberTween.enabled'),false);
+  assert.equal(overlay.run('NumberTween.duration'),3500);
+  const off=p.overlayButtons.find(b=>b.closest().dataset.option==='animation' && b.dataset.value==='off');
+  assert.equal(off.attributes['aria-pressed'],'true');
+  choose('on');
+  assert.equal(updates.at(-1).animation,'on');
+  assert.equal(new URL(p.elements['overlay-url'].value).searchParams.has('animation'),false);
+  overlay.run('applyOverlay(overlayOptions(""))');assert.equal(overlay.run('NumberTween.enabled'),true);
 });
 
 test('Twitch overlay corners default to rounded and empty headers reduce every suggested size by 14px',()=>{

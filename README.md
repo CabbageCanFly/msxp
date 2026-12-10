@@ -90,6 +90,8 @@ The Twitch builder's **Last updated → Hide** removes the footer and another 21
 from the suggested height; it defaults to Show and does not change `/local`.
 The **Level → Show/Hide** control is available for both General and EXP bar layouts
 in the Twitch and local overlay builders.
+Both builders offer **Number animation → On/Off** (default On). Off updates numbers
+and EXP bars instantly; the preview and overlay URL include the choice.
 **General**, **EXP bar**, and **EXP rates** can show one to four stats using each slot's **Hide/Show** button;
 hidden slots keep their metric settings, and the suggested width follows the
 visible count. Narrow overlays hide names when they would crowd a title.
