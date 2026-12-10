@@ -176,7 +176,9 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 /* Opaque headers cover the frost, leaving it on the navy panel body. */
 .product[data-festive=true] .board > .board-header { position:relative; z-index:3; }
 /* Let the snow rise above the card; headers already round their own top corners. */
-.product[data-festive=true] .board:has(> .board-header) { position:relative; overflow:visible; }
+.product[data-festive=true] .board:has(> .board-header) { overflow:visible; }
+/* Anchor the frost without overriding panels that already use sticky positioning. */
+:where(.product[data-festive=true] .board:has(> .board-header)) { position:relative; }
 .product[data-festive=true] .board:has(> .board-header) > :last-child { border-bottom-left-radius:var(--radius-lg); border-bottom-right-radius:var(--radius-lg); }
 .winter-defs { position:absolute; width:0; height:0; overflow:hidden; pointer-events:none; }
 .product[data-festive=true] :is(.panel-frost,.header-snow) { display:block; }
@@ -882,7 +884,7 @@ html, body.product { overflow-x:clip; }
 
 /* The /exp-table page (exp-table.html): the table (rows written in at build time, tools/export_pages.py) beside the
    level planner (static/local/level-plan.js, the popup's own module and styles). Stacked on narrow screens. */
-.exp-layout { position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,440px); gap:20px; align-items:start; }
+.exp-layout { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,440px); gap:20px; align-items:start; }
 /* scenery.js puts the mobs' lane before the first board; it shares the boards' row (0 tall), so nothing moves as it comes and goes. */
 .exp-layout > .mob-lane { grid-area:1 / 1 / 2 / -1; align-self:start; }
 .exp-board { grid-area:1 / 1; }
@@ -892,7 +894,7 @@ html, body.product { overflow-x:clip; }
 .exp-page main { padding-bottom:16px; }
 .exp-planner { grid-area:1 / 2; }
 /* A wooden plank over the gap, level with the boards' tops and over their rounded corners, for the mobs to walk across. */
-.exp-layout::before { content:""; position:absolute; z-index:1; top:-1px; right:426px; width:48px; height:7px; box-sizing:border-box;
+.exp-layout::before { content:""; position:absolute; z-index:-1; top:-1px; right:426px; width:48px; height:7px; box-sizing:border-box;
   border:1px solid #4b3423; border-radius:3px; box-shadow:0 2px 3px #0007, inset 0 1px #ffffff26; pointer-events:none;
   background:repeating-linear-gradient(90deg, transparent 0 11px, #4b342399 11px 12px), linear-gradient(var(--wood-line), var(--wood));
   transition:opacity .2s ease-out; }
@@ -911,7 +913,7 @@ html, body.product { overflow-x:clip; }
 .exp-planner .planner-table { height:clamp(150px, calc(100dvh - 510px), 240px); }  /* Shorter windows: the planner's list gives way too. */
 .exp-page-foot { margin:14px 4px 0; color:var(--text-muted); font-size:12px; font-weight:600; }
 .exp-page-foot a { color:var(--text-soft); }
-@media(max-width:860px) { .exp-planner .planner-table { height:240px; } .exp-layout { grid-template-columns:minmax(0,1fr); } .exp-layout::before { display:none; } .exp-planner { grid-area:2 / 1; position:static; } .exp-board { max-height:none; } .exp-page-scroll { flex:none; max-height:60vh; } }
+@media(max-width:860px) { .exp-planner .planner-table { height:240px; } .exp-layout { grid-template-columns:minmax(0,1fr); } .exp-layout::before { display:none; } .exp-planner { grid-area:2 / 1; position:relative; top:auto; } .exp-board { max-height:none; } .exp-page-scroll { flex:none; max-height:60vh; } }
 @media(max-width:650px) { .exp-page-table th, .exp-page-table td { padding:5px 12px; } .exp-page-intro { padding:10px 14px 8px; } .exp-planner .planner { padding:12px 14px 14px; } }
 /* Long lists: each group's label above its first row, in the toolbar captions' style (SORT BY, JOB) and left edge,
    with a rule to the right: 12px under the pills and 5px above its row, as SORT BY sits under the header and above the pills. */
