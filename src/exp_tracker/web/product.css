@@ -95,7 +95,7 @@ main { margin-left:max(0px,calc((100vw - 1160px)/2)); margin-right:0; }
 .product .brand strong { position:relative; }
 .brand-hat { display:none; }
 /* Inline artwork follows the title's introduction, with no separate image request or entrance. */
-.product[data-festive=true] .brand-hat { display:block; position:absolute; left:-.17em; top:.1em; width:.55em; height:.36em; transform:rotate(-15deg); pointer-events:none; }
+.product[data-festive=true] .brand-hat { display:block; position:absolute; left:-.2em; top:.1em; width:.55em; height:.36em; transform:rotate(-15deg) scaleX(-1); pointer-events:none; }
 @media (prefers-reduced-motion:no-preference) {
   .product .emblem { transition:rotate .18s ease-out; }
   .product .brand:focus-visible .emblem { rotate:15deg; }
