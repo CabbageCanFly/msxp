@@ -90,11 +90,17 @@ The Twitch builder's **Last updated → Hide** removes the footer and another 21
 from the suggested height; it defaults to Show and does not change `/local`.
 The **Level → Show/Hide** control is available for both General and EXP bar layouts
 in the Twitch and local overlay builders.
-**EXP rates** can show one to four stats using each slot's **Hide/Show** button;
+**General**, **EXP bar**, and **EXP rates** can show one to four stats using each slot's **Hide/Show** button;
 hidden slots keep their metric settings, and the suggested width follows the
-visible count. Narrow rates overlays hide names when they would crowd a title.
+visible count. Narrow overlays hide names when they would crowd a title.
 The one-stat local overlay omits the `/local` badge, and names use an ellipsis when
 there is no title and the text is too long.
+With one visible stat, General and EXP bar always hide the level badge, even if
+the URL requests it. Adding another stat restores the chosen level preference.
+EXP-bar text scales down when needed to fit the available space.
+With two stats, the EXP bar omits the `EXP` caption and keeps the percentage at its
+normal size. If the full number would need text smaller than 11px, only the
+percentage is shown instead.
 
 ## Commands
 

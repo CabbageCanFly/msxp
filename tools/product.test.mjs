@@ -23,7 +23,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   const colorInputs=['background','header','graph','bar','text','level','badge'].map(color=>Object.assign(new Element('input'),{dataset:{color}}));
   const themeButtons=['night','day','red','green','blue','purple'].map(value=>Object.assign(new Element('button'),{dataset:{value},closest:()=>({dataset:{option:'theme'}})}));
   const chartLayoutButton=Object.assign(new Element('button'),{dataset:{value:'chart'},closest:()=>({dataset:{option:'layout'}})});
-  const overlayButtons=Object.entries({title:['site','tracker','none'],name:['both','character','twitch','none'],corners:['rounded','square'],updated:['on','off'],layout:['card','bar','rates']}).flatMap(([option,values])=>values.map(value=>Object.assign(new Element('button'),{dataset:{value},closest:()=>({dataset:{option}})})));
+  const overlayButtons=Object.entries({title:['site','tracker','none'],name:['both','character','twitch','none'],corners:['rounded','square'],updated:['on','off'],showlevel:['on','off'],layout:['card','bar','rates']}).flatMap(([option,values])=>values.map(value=>Object.assign(new Element('button'),{dataset:{value},closest:()=>({dataset:{option}})})));
   const characterSortButtons=['name','level','recent'].map(value=>Object.assign(new Element(),{dataset:{characterSort:value}}));
   const pathname=view==='overlay'?'/live/overlay/alpha':view==='board'?'/':'/stream/alpha';
   const modes=['streamers','characters'].map(mode=>{const button=new Element();button.dataset.mode=mode;return button;});
@@ -2469,35 +2469,62 @@ test('custom public stats select trusted totals and restore the default caption'
   assert.equal(caption.textContent,'Last 5 min');
 });
 
-test('rates hiding round trips, keeps custom metrics, and always leaves at least one slot', () => {
+test('General, EXP bar and rates hiding round trips and always leaves at least one slot', () => {
   const p=page('overlay');
-  const options=JSON.parse(p.run(`JSON.stringify(OverlayStats.read('?rateshide=4,2,2&rates2=rate:15'))`));
-  assert.deepEqual(options,{rates2:'rate:15',rateshide:'2,4'});
-  assert.equal(p.run(`OverlayStats.rateCount(overlayOptions('?layout=rates&rateshide=1,2,3,4'))`),1);
-  assert.equal(p.run(`OverlayStats.ratesWidth(overlayOptions('?layout=rates&rateshide=1,2,3,4'))`),170);
-  assert.equal(p.run(`OverlayStats.rateCount(overlayOptions('?layout=rates&rateshide=invalid'))`),4);
-  for(const [hidden,width] of [['',500],['4',375],['3,4',250],['2,3,4',170]]) {
-    assert.equal(p.run(`OverlayStats.ratesWidth(overlayOptions('?layout=rates&rateshide=${hidden}'))`),width);
+  for(const layout of ['card','bar','rates']) {
+    const options=JSON.parse(p.run(`JSON.stringify(OverlayStats.read('?${layout}hide=4,2,2&${layout}2=rate:15'))`));
+    assert.deepEqual(options,{[layout+'2']:'rate:15',[layout+'hide']:'2,4'});
+    assert.equal(p.run(`OverlayStats.statCount(overlayOptions('?layout=${layout}&${layout}hide=1,2,3,4'))`),1);
+    assert.equal(p.run(`OverlayStats.statCount(overlayOptions('?layout=${layout}&${layout}hide=invalid'))`),4);
+    for(const [hidden,width] of [['',500],['4',375],['3,4',250],['2,3,4',170]]) {
+      assert.equal(p.run(`OverlayStats.statWidth(overlayOptions('?layout=${layout}&${layout}hide=${hidden}'))`),width);
+    }
   }
-  assert.equal(p.run(`(()=>{const q=new URLSearchParams();OverlayStats.query(q,{rateshide:'4,2',rates2:'rate:15'});return q.get('rateshide')+':'+q.get('rates2');})()`),'2,4:rate:15');
+  assert.equal(p.run(`(()=>{const q=new URLSearchParams();OverlayStats.query(q,{cardhide:'4,2',barhide:'3',rateshide:'4',card2:'rate:15'});return q.get('cardhide')+':'+q.get('barhide')+':'+q.get('rateshide')+':'+q.get('card2');})()`),'2,4:3:4:rate:15');
 });
 
-test('rates Hide/Show preserves selections, prevents hiding the last slot, and Reset restores four', () => {
+test('General, EXP bar and rates Hide/Show preserves selections and Reset restores four', () => {
   const p=page('player'),root=p.elements['overlay-stat-controls'];
   root.querySelectorAll=selector=>selector==='.stat-edit-row'?(root.children[1]?.children??[]).filter(r=>r.className==='stat-edit-row'):[];
   root.querySelector=selector=>selector==='.stat-reset'?root.children[0]?.children[0]:selector==='.stat-overlap'?root.children[1]?.children.at(-1):null;
-  p.run(`globalThis.rateOptions={layout:'rates',rates2:'percent:15'};globalThis.editRates=()=>OverlayStats.editor(el('overlay-stat-controls'),rateOptions,false,editRates);editRates();`);
-  const rows=()=>root.querySelectorAll('.stat-edit-row'),toggle=i=>rows()[i].children[3];
-  for(const i of [1,2,3])toggle(i).listeners.click();
-  assert.equal(p.run('rateOptions.rateshide'),'2,3,4');
-  assert.equal(toggle(0).disabled,true);
-  toggle(0).listeners.click();assert.equal(p.run('rateOptions.rateshide'),'2,3,4');
-  assert.equal(rows()[1].children[1].disabled,true);assert.equal(toggle(1).textContent,'Show');
-  toggle(1).listeners.click();
-  assert.equal(p.run('rateOptions.rates2'),'percent:15');
-  assert.equal(rows()[1].children[1].disabled,false);assert.equal(toggle(0).disabled,false);
-  root.querySelector('.stat-reset').listeners.click();
-  assert.equal(p.run('OverlayStats.rateCount(rateOptions)'),4);assert.equal(p.run('rateOptions.rates2'),undefined);
+  for(const layout of ['card','bar','rates']) {
+    delete root.dataset.layout;
+    p.run(`globalThis.statOptions={layout:'${layout}',${layout}2:'percent:15'};globalThis.editStats=()=>OverlayStats.editor(el('overlay-stat-controls'),statOptions,false,editStats);editStats();`);
+    const rows=()=>root.querySelectorAll('.stat-edit-row'),toggle=i=>rows()[i].children[3];
+    for(const i of [1,2,3])toggle(i).listeners.click();
+    assert.equal(p.run(`statOptions.${layout}hide`),'2,3,4');
+    assert.equal(toggle(0).disabled,true);
+    toggle(0).listeners.click();assert.equal(p.run(`statOptions.${layout}hide`),'2,3,4');
+    assert.equal(rows()[1].children[1].disabled,true);assert.equal(toggle(1).textContent,'Show');
+    toggle(1).listeners.click();
+    assert.equal(p.run(`statOptions.${layout}2`),'percent:15');
+    assert.equal(rows()[1].children[1].disabled,false);assert.equal(toggle(0).disabled,false);
+    root.querySelector('.stat-reset').listeners.click();
+    assert.equal(p.run('OverlayStats.statCount(statOptions)'),4);assert.equal(p.run(`statOptions.${layout}2`),undefined);
+  }
+});
+
+test('one stat forces the level off despite the URL and restoring stats restores the saved level choice', () => {
+  const p=page('overlay');
+  for(const layout of ['card','bar']) {
+    p.run(`applyOverlay(overlayOptions('?layout=${layout}&${layout}hide=2,3,4&showlevel=on'))`);
+    assert.equal(p.context.document.body.dataset.showlevel,'off');
+    p.run(`applyOverlay(overlayOptions('?layout=${layout}&${layout}hide=3,4&showlevel=on'))`);
+    assert.equal(p.context.document.body.dataset.showlevel,'on');
+    p.run(`applyOverlay(overlayOptions('?layout=${layout}&${layout}hide=3,4&showlevel=off'))`);
+    assert.equal(p.context.document.body.dataset.showlevel,'off');
+    const builder=page('player');
+    const choose=(key,value)=>[...builder.overlayButtons,builder.chartLayoutButton].find(b=>b.closest().dataset.option===key && b.dataset.value===value).listeners.click();
+    choose('layout',layout);
+    const rows=builder.elements['overlay-stat-controls'].children[1].children;
+    for(const i of [1,2,3])rows[i].children[3].listeners.click();
+    const levelButtons=builder.overlayButtons.filter(b=>b.closest().dataset.option==='showlevel');
+    assert.ok(levelButtons.every(b=>b.disabled));
+    assert.equal(levelButtons.find(b=>b.dataset.value==='off').attributes['aria-pressed'],'true');
+    rows[1].children[3].listeners.click();
+    assert.ok(levelButtons.every(b=>!b.disabled));
+    assert.equal(levelButtons.find(b=>b.dataset.value==='on').attributes['aria-pressed'],'true');
+  }
 });
 
 test('stat editor starts with Default selected and its time control disabled', () => {
@@ -2583,7 +2610,7 @@ test('selecting ETA starts at five minutes while saved and explicitly chosen win
     metric.value='eta';metric.listeners.change();
     assert.equal(window.value,'5');assert.equal(p.run('etaOptions.bar1'),'eta:5');
     assert.equal(row.dataset.metric,'eta');assert.equal(window.children[0].textContent,'5m pace');
-    assert.equal(window.children.at(-1).textContent,'60m pace');assert.equal(row.children.length,3);
+    assert.equal(window.children.at(-1).textContent,'60m pace');assert.equal(row.children.length,4);
     window.value='30';window.listeners.change();
     assert.equal(p.run('etaOptions.bar1'),'eta:30');
     assert.equal(p.run("OverlayStats.label('eta','30')"),'NEXT LEVEL');

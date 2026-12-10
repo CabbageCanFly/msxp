@@ -1637,12 +1637,17 @@ if(view==='player') {
     builder.pacewindow=String(paceWindow);builder.pacerange=String(paceRange);
     OverlayStats.editor(el('overlay-stat-controls'),builder,false,updateBuilder);
     const url=overlayURL(),[defaultWidth,fullHeight]=SIZES[builder.layout];
-    const width=builder.layout==='rates'?OverlayStats.ratesWidth(builder):defaultWidth;
+    const width=OverlayStats.statWidth(builder,defaultWidth);
     const height=fullHeight-(compactOverlayHeader(builder)?14:0)-(builder.updated==='off'?21:0);
     el('overlay-url').value=url;el('overlay-link').href=url;el('overlay-size').textContent=`OBS size · ${width} × ${height}`;el('copy-status').textContent='';
     document.querySelectorAll('[data-option] button').forEach(b=>{
       const key=b.closest('[data-option]').dataset.option;
-      b.setAttribute('aria-pressed',String(builder[key]===b.dataset.value && (key!=='theme' || !OVERLAY_COLORS.some(color=>builder[color]))));
+      const selected=key==='showlevel'?OverlayStats.levelMode(builder):builder[key];
+      if(key==='showlevel'){
+        b.disabled=OverlayStats.statCount(builder)===1;
+        b.title=b.disabled?'The level badge is hidden with one stat.':'';
+      }
+      b.setAttribute('aria-pressed',String(selected===b.dataset.value && (key!=='theme' || !OVERLAY_COLORS.some(color=>builder[color]))));
     });
     document.querySelectorAll('[data-color]').forEach(input=>{input.value='#'+(builder[input.dataset.color] ?? THEME_COLORS[builder.theme][input.dataset.color]);});
     document.querySelectorAll('[data-for-layout]').forEach(row=>{row.hidden=!row.dataset.forLayout.split(' ').includes(builder.layout);});

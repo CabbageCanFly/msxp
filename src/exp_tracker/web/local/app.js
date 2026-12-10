@@ -1118,7 +1118,12 @@ function updateBuilder() {
   $('overlay-url').value = location.origin + url; $('overlay-link').href = url; $('overlay-size').textContent = `Window · ${width} × ${height}`;
   for (const button of document.querySelectorAll('[data-option] button')) {
     const key = button.closest('[data-option]').dataset.option;
-    button.setAttribute('aria-pressed', String(builder[key] === button.dataset.value && (key !== 'theme' || !OVERLAY_COLORS.some((color) => builder[color]))));
+    const selected = key === 'showlevel' ? OverlayStats.levelMode(builder) : builder[key];
+    if (key === 'showlevel') {
+      button.disabled = OverlayStats.statCount(builder) === 1;
+      button.title = button.disabled ? 'The level badge is hidden with one stat.' : '';
+    }
+    button.setAttribute('aria-pressed', String(selected === button.dataset.value && (key !== 'theme' || !OVERLAY_COLORS.some((color) => builder[color]))));
   }
   for (const input of document.querySelectorAll('[data-color]')) input.value = '#' + (builder[input.dataset.color] ?? THEME_COLORS[builder.theme][input.dataset.color]);
   for (const row of document.querySelectorAll('[data-for-layout]')) row.hidden = !row.dataset.forLayout.split(' ').includes(builder.layout);

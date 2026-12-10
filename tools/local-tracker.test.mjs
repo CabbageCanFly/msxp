@@ -1569,16 +1569,19 @@ test('an empty local overlay still applies custom stat labels with unavailable v
 });
 
 
-test('local rates visibility preserves metrics and updates widths, compact heights and background-free sizes', () => {
-  const options=V.overlayOptions('?layout=rates&rateshide=2,4&rates2=mesoRate:15');
-  assert.deepEqual(V.overlaySize(options),[250,96]);
-  const restored=V.overlayOptions(V.overlayQuery(options));
-  assert.equal(restored.rateshide,'2,4');assert.equal(restored.rates2,'mesoRate:15');
-  for(const [hidden,width] of [['',500],['4',375],['3,4',250],['2,3,4',170]]) {
-    const o=V.overlayOptions(`?layout=rates&rateshide=${hidden}`);
-    assert.deepEqual(V.overlaySize(o),[width,96]);
-    assert.deepEqual(V.overlaySize({...o,title:'none',name:'none'}),[width,82]);
-    assert.deepEqual(V.overlaySize({...o,title:'none',name:'none',bg:'none'}),[width-10,72]);
+test('local General, EXP bar and rates visibility preserves settings and updates all suggested sizes', () => {
+  for(const layout of ['card','bar','rates']) {
+    const height=layout==='rates'?96:135;
+    const options=V.overlayOptions(`?layout=${layout}&${layout}hide=2,4&${layout}2=mesoRate:15`);
+    assert.deepEqual(V.overlaySize(options),[250,height]);
+    const restored=V.overlayOptions(V.overlayQuery(options));
+    assert.equal(restored[layout+'hide'],'2,4');assert.equal(restored[layout+'2'],'mesoRate:15');
+    for(const [hidden,width] of [['',500],['4',375],['3,4',250],['2,3,4',170]]) {
+      const o=V.overlayOptions(`?layout=${layout}&${layout}hide=${hidden}`);
+      assert.deepEqual(V.overlaySize(o),[width,height]);
+      assert.deepEqual(V.overlaySize({...o,title:'none',name:'none'}),[width,height-14]);
+      assert.deepEqual(V.overlaySize({...o,title:'none',name:'none',bg:'none'}),[width-10,height-24]);
+    }
   }
 });
 
