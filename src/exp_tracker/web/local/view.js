@@ -5,6 +5,7 @@ import '../overlay-style.js';
 import {eta, intervals, requirement, sessionStats, windowStats} from './exp.js';
 
 NumberTween.duration = 500;  // Local capture can update every second.
+NumberTween.fps = 60;
 
 export const CHANNEL = 'msxp-local';
 export const WINDOWS = [5, 10, 15, 30, 60];

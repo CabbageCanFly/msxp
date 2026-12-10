@@ -38,6 +38,8 @@ const clock = (at) => new Date(at).toLocaleTimeString([], {hour: '2-digit', minu
  * `axes: false` draws the line alone (the pop-out overlay).
  */
 export function liveChart(canvas, source, {axes = true} = {}) {
+  const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const reduced = () => document.body.dataset.motion === 'off' || motion?.matches;
   let hover = null, frame = 0, last = 0, visible = true, top = 0, easing = false, drawn = null;
   const loop = (time) => {
     frame = 0;
@@ -46,7 +48,7 @@ export function liveChart(canvas, source, {axes = true} = {}) {
     // only needs its clock labels kept current (measured on an idle /local page: 8% of a core before, under 1%).
     // A scale still easing toward its peak (switching EXP and mesos) also draws at full speed.
     const view = source();  // A new view (switching EXP and mesos, a new reading) draws at once.
-    if (view !== drawn || time - last >= (hover != null || easing || view.live !== false ? 33 : 1000)) { last = time; drawn = view; draw(); }
+    if (view !== drawn || time - last >= (hover != null || !reduced() && (easing || view.live !== false) ? 33 : 1000)) { last = time; drawn = view; draw(); }
     frame = requestAnimationFrame(loop);
   };
   const wake = () => { if (!frame && visible && !document.hidden) frame = requestAnimationFrame(loop); };
@@ -69,7 +71,7 @@ export function liveChart(canvas, source, {axes = true} = {}) {
     // The scale eases toward the visible peak instead of jumping: quickly across a big change (switching
     // between EXP and mesos), gently for the line's own ups and downs.
     const target = Math.max(1, ...shown.map((p) => p.perHour)) * 1.2;
-    top = top ? top + (target - top) * (Math.max(target, top) > 2 * Math.min(target, top) ? .35 : .12) : target;
+    top = top && !reduced() ? top + (target - top) * (Math.max(target, top) > 2 * Math.min(target, top) ? .35 : .12) : target;
     easing = Math.abs(target - top) > top * .005;  // Full speed until the scale settles (switching EXP and mesos).
     const y = (value) => bottom - value / top * (bottom - upper);
     c.font = `600 11px ${style.fontFamily}`; c.fillStyle = css('--muted'); c.strokeStyle = css('--grid'); c.lineWidth = 1;
@@ -105,15 +107,18 @@ export function liveChart(canvas, source, {axes = true} = {}) {
     c.globalAlpha = .12; c.fillStyle = color; c.fill(area); c.globalAlpha = 1;
     c.strokeStyle = color; c.lineWidth = 2.5; c.lineJoin = 'round'; c.stroke(line);
     // "Live": a faint light sweeps along the line every 3.2 s, toward the tip.
-    const pulse = performance.now(), sweep = left - 80 + (pulse % 3200) / 3200 * (right - left + 160);
-    const glow = c.createLinearGradient(sweep - 70, 0, sweep + 70, 0);
-    glow.addColorStop(0, '#fff0'); glow.addColorStop(.5, '#ffffff59'); glow.addColorStop(1, '#fff0');
-    c.strokeStyle = glow; c.lineWidth = 2.5; c.stroke(line);
+    const pulse = performance.now();
+    if (!reduced()) {
+      const sweep = left - 80 + (pulse % 3200) / 3200 * (right - left + 160);
+      const glow = c.createLinearGradient(sweep - 70, 0, sweep + 70, 0);
+      glow.addColorStop(0, '#fff0'); glow.addColorStop(.5, '#ffffff59'); glow.addColorStop(1, '#fff0');
+      c.strokeStyle = glow; c.lineWidth = 2.5; c.stroke(line);
+    }
     c.restore();
     // The leading edge: a dot at "now" with a slow, soft pulse around it.
     const [tx, ty] = points.at(-1), beat = (Math.sin(pulse / 260) + 1) / 2;
     c.fillStyle = color;
-    c.globalAlpha = .18 + .12 * beat; c.beginPath(); c.arc(tx - 3, ty, 6 + 3 * beat, 0, Math.PI * 2); c.fill();
+    if (!reduced()) { c.globalAlpha = .18 + .12 * beat; c.beginPath(); c.arc(tx - 3, ty, 6 + 3 * beat, 0, Math.PI * 2); c.fill(); }
     c.globalAlpha = 1; c.beginPath(); c.arc(tx - 3, ty, 3.5, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#fff'; c.beginPath(); c.arc(tx - 3, ty, 1.4, 0, Math.PI * 2); c.fill();
     if (hover != null && hover >= left && hover <= right) {

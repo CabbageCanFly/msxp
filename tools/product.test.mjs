@@ -31,6 +31,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
     location:{pathname,search,href:'http://127.0.0.1:8765'+pathname+search,origin:'http://127.0.0.1:8765'},innerWidth:390,innerHeight:700,
     history:{state:historyState,length:1,go:steps=>visits.push(['go',steps]),pushState:(s,t,u)=>{context.history.state=s;context.history.length++;visits.push(['push',String(u)]);},replaceState:(s,t,u)=>{context.history.state=s;visits.push(['replace',String(u)]);}},
     sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
+    localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
     navigator:{},addEventListener:(name,fn)=>{events[name]=fn;},document:{documentElement:{dataset:api==null?{}:{api}},body:Object.assign(new Element('body'),{dataset:view==='overlay'?{view}:{view,loading:''}}),hidden:false,addEventListener:(name,fn)=>{events[name]=fn;},getElementById:id=>elements[id]??=new Element(),
       querySelector:selector=>selector==='.sky'?sky:null,
       querySelectorAll:selector=>selector==='.board > .board-header'?snowHeaders:selector==='[data-color]'?colorInputs:selector==='[data-option] button'?[...themeButtons,chartLayoutButton,...overlayButtons]:selector==='[data-window]'?buttons:selector==='[data-mode]'?modes:selector==='[data-bucket]'?bucketButtons:selector==='[data-pace-window]'?paceWindowButtons:selector==='[data-pace-range]'?paceRangeButtons:selector==='[data-chart-window]'?chartButtons:selector==='[data-character-sort]'?characterSortButtons:[],createElement:tag=>Object.assign(new Element(tag),tag==='img'?{decode(){images.push(this);return decodeImage(this.src);}}:{}),createElementNS:(ns,tag)=>new Element(tag)},
@@ -2055,6 +2056,30 @@ test('overlay number animation follows the builder preview and copied URL withou
   assert.equal(updates.at(-1).animation,'on');
   assert.equal(new URL(p.elements['overlay-url'].value).searchParams.has('animation'),false);
   overlay.run('applyOverlay(overlayOptions(""))');assert.equal(overlay.run('NumberTween.enabled'),true);
+});
+
+test('page motion follows both scenery buttons while explicit overlay choices and URLs stay independent',()=>{
+  const storage=new Map([['scenery','off']]);
+  const p=page('player',undefined,'',null,Math.random,undefined,storage);
+  const choose=value=>p.overlayButtons.find(b=>b.closest().dataset.option==='animation' && b.dataset.value===value).listeners.click();
+  assert.equal(p.run('NumberTween.enabled'),false);
+  assert.equal(p.run('document.body.dataset.motion'),'off');
+  assert.equal(new URL(p.elements['overlay-url'].value).searchParams.get('animation'),'off');
+  p.elements['scenery-toggle-about'].listeners.click();
+  assert.equal(p.run('NumberTween.enabled'),true);
+  assert.equal(p.elements['scenery-toggle'].attributes['aria-pressed'],'true');
+  assert.equal(new URL(p.elements['overlay-url'].value).searchParams.has('animation'),false);
+  choose('on');p.elements['scenery-toggle'].listeners.click();
+  assert.equal(p.run('NumberTween.enabled'),false);
+  assert.equal(p.elements['scenery-toggle-about'].attributes['aria-pressed'],'false');
+  assert.equal(new URL(p.elements['overlay-url'].value).searchParams.has('animation'),false);
+  assert.equal(storage.get('scenery'),'off');
+  assert.equal(page('overlay',undefined,'?animation=on',null,Math.random,undefined,storage).run('NumberTween.enabled'),true);
+  assert.equal(page('overlay',undefined,'',null,Math.random,undefined,storage).run('NumberTween.enabled'),true);
+  assert.equal(page('overlay',undefined,'?animation=off').run('NumberTween.enabled'),false);
+  assert.equal(page('overlay').run('NumberTween.fps'),30);
+  choose('off');p.elements['scenery-toggle-about'].listeners.click();
+  assert.equal(new URL(p.elements['overlay-url'].value).searchParams.get('animation'),'off');
 });
 
 test('Twitch overlay corners default to rounded and empty headers reduce every suggested size by 14px',()=>{

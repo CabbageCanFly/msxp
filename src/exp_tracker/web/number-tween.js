@@ -2,7 +2,6 @@
 (() => {
   const bindings = new WeakMap(), states = new WeakMap(), pending = new Map(), active = new Map();
   const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const interval = 1000 / 30;
   let frame = null, queued = false, painted = -Infinity, enabled = true;
   const numeric = value => Number.isFinite(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER;
   function write(node, value, format) {
@@ -25,8 +24,11 @@
   function tick(now) {
     frame = null;
     if (document.hidden || motion?.matches) { finish(); return; }
-    if (now - painted >= interval) {
-      painted = now;
+    const interval = 1000 / NumberTween.fps;
+    const elapsed = now - painted;
+    if (elapsed + .001 >= interval) {
+      // Retain fractional intervals and tolerate timestamp roundoff to avoid skipped frames.
+      painted = Number.isFinite(painted) ? painted + Math.floor((elapsed + .001) / interval) * interval : now;
       const selection = globalThis.getSelection?.();
       for (const [node, state] of active) {
         if (!node.isConnected || selection && !selection.isCollapsed) { active.delete(node); continue; }
@@ -87,7 +89,7 @@
   }
   globalThis.document?.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
   motion?.addEventListener('change', () => { if (motion.matches) finish(); });
-  globalThis.NumberTween = {set, copy, clear, duration: 3500,
+  globalThis.NumberTween = {set, copy, clear, duration: 3500, fps: 30,
     get enabled() { return enabled; },
     set enabled(value) { enabled = value; if (!enabled) finish(); }};
 })();

@@ -1075,6 +1075,7 @@ test('overlay options use the live URL parameters; unknown values fall back', ()
 });
 
 test('local overlay number animation defaults on and survives saved URL round trips', () => {
+  assert.equal(NumberTween.fps, 60);
   assert.equal(V.overlayOptions('').animation, 'on');
   assert.equal(V.overlayOptions('?animation=invalid').animation, 'on');
   assert.equal(V.overlayQuery(V.overlayOptions('?animation=on')), '');

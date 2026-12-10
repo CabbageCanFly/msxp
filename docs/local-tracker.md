@@ -650,7 +650,13 @@ meso total:
 tweening (default On). Off shows each new value instantly and finishes any active
 tween. It applies to the overlay preview and pop-out, is saved with this browser's
 overlay settings, and travels in the URL as `animation=off`. The tracker page's
-own numbers and the Live chart's rate smoothing keep their existing behavior.
+own numbers are controlled by the page's scenery icon. With no explicit overlay
+animation preference, the builder follows that icon; choosing On or Off saves an
+independent override, including On. Overlay URLs never consult the page's scenery
+setting. Local number tweens use a 60 FPS cap and retain their 500 ms duration.
+The scenery icon also turns off page CSS animations and the Live chart's decorative
+sweep and pulse. It is available beside Close in About on mobile. The Live chart's
+rate smoothing and accepted readings are unchanged.
 
 Under the overlay preview, **Stats** provides one statistic and time-window dropdown per
 position: four for General, EXP bar and EXP rates, plus five for the local Live layout.

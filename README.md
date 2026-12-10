@@ -91,7 +91,11 @@ from the suggested height; it defaults to Show and does not change `/local`.
 The **Level → Show/Hide** control is available for both General and EXP bar layouts
 in the Twitch and local overlay builders.
 Both builders offer **Number animation → On/Off** (default On). Off updates numbers
-and EXP bars instantly; the preview and overlay URL include the choice.
+and EXP bars instantly; the preview and overlay URL include the choice. The page's
+scenery switch also turns off page animations and supplies the builder's initial
+animation choice; an explicit overlay choice stays independent.
+On mobile, the same scenery icon is available beside Close in About.
+Local page and overlay number tweens run at up to 60 FPS; Twitch views keep 30 FPS.
 **General**, **EXP bar**, and **EXP rates** can show one to four stats using each slot's **Hide/Show** button;
 hidden slots keep their metric settings, and the suggested width follows the
 visible count. Narrow overlays hide names when they would crowd a title.

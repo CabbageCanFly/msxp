@@ -93,3 +93,16 @@ test('customized overlay stats animate only the final metric in a render and res
   assert.equal(n.textContent, '100'); p.step(1750); assert.equal(n.textContent, '150');
   p.step(1760); assert.equal(n.textContent, '150'); p.step(3500); assert.equal(n.textContent, '200');
 });
+
+test('30 and 60 FPS caps keep their cadence on 60 and 144 Hz displays without extending the tween', () => {
+  for (const hz of [60, 144]) for (const fps of [30, 60]) {
+    const p = page(), n = p.node(); let paints = 0;
+    assert.equal(p.api.fps, 30);
+    p.api.fps = fps; p.api.duration = 500;
+    const count = value => { paints++; return String(Math.round(value)); };
+    p.api.set(n, 0, count); p.flush(); p.api.set(n, 1000, count); p.flush(); paints = 0;
+    for (let i = 1; i <= hz; i++) p.step(i * 1000 / hz);
+    assert.ok(paints >= fps / 2 - 1 && paints <= fps / 2 + 2, `${fps} FPS on ${hz} Hz painted ${paints} frames`);
+    assert.equal(n.textContent, '1000'); assert.equal(p.frames.size, 0);
+  }
+});

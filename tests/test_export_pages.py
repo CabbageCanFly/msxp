@@ -329,6 +329,19 @@ def test_about_popover_is_identical_on_home_and_player_pages():
     assert about('tracker.html') == about('player.html')
 
 
+def test_about_motion_control_exists_on_every_public_page_and_exp_table_stays_simple():
+    for name in ('tracker.html', 'player.html', 'local.html', 'exp-table.html'):
+        text = (export_pages.WEB / name).read_text(encoding='utf-8')
+        assert text.count('id="scenery-toggle"') == text.count('id="scenery-toggle-about"') == 1
+        assert '<div class="about-actions"><button id="scenery-toggle-about"' in text
+        assert 'aria-label="Town background and animations"' in text
+    text = (export_pages.WEB / 'exp-table.html').read_text(encoding='utf-8')
+    about = re.search(r'<div id="about".*?\n</div>', text, re.S).group()
+    assert 'own formula' in about and 'level planner' in about
+    assert '/local' not in about and 'Twitch' not in about
+    assert '/static/local/popover-guard.js' in text
+
+
 def test_local_tracker_pages_get_their_own_policy_and_send_only_a_visit_ping(out, preview):
     """/local runs OCR (WebAssembly in a same-origin worker) and keeps readings in the browser; its only API request
     is one visit ping that carries no data."""

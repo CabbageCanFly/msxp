@@ -64,7 +64,8 @@ trusted Store accounting. Advanced retains technical evidence and historical vie
 
 ## Number tween verification (2026-12-08)
 
-One shared `requestAnimationFrame` loop paints at most 30 times a second, starts only
+One shared `requestAnimationFrame` loop paints at most 30 times a second on Twitch views
+(60 on the local tracker and its overlay), starts only
 for changed values visible at the update, and stops when finished. Formatting skips
 unchanged text; the frame loop does not read layout. Hidden tabs and reduced motion
 finish immediately. The final target stays in the numeric label's accessible name.
@@ -84,3 +85,9 @@ layout and paint. Browser checks found no script errors across the player, list,
 public overlays and local tracker/overlays, and full EXP labels fit at 320 px even
 with a 13-character EXP value. A separate five-row update check recorded no layout
 shift. Actual OBS capture/compositing and older mobile hardware remain untested.
+
+The scenery icon also controls page number tweens and decorative animations; it is
+available in About beside Close on mobile. An overlay builder without an explicit
+animation choice follows page motion, while explicit On/Off and standalone overlay
+URLs remain independent. The EXP table has a short reference-only About popup with
+the same motion control.

@@ -16,10 +16,12 @@ try {
 let on = (() => { try { return localStorage.getItem('scenery') !== 'off'; } catch { return true; } })();
 function show() {
   setScenery(on);
-  $('scenery-toggle').setAttribute('aria-pressed', String(on));
-  $('scenery-toggle').title = on ? 'Hide the town background and mobs' : 'Show the town background and mobs';
+  for (const id of ['scenery-toggle', 'scenery-toggle-about']) {
+    $(id).setAttribute('aria-pressed', String(on));
+    $(id).title = on ? 'Hide town background, mobs and animations' : 'Show town background, mobs and animations';
+  }
 }
-$('scenery-toggle').addEventListener('click', () => {
+for (const id of ['scenery-toggle', 'scenery-toggle-about']) $(id).addEventListener('click', () => {
   on = !on;
   try { if (on) localStorage.removeItem('scenery'); else localStorage.setItem('scenery', 'off'); } catch {}  // Storage can be unavailable.
   show();

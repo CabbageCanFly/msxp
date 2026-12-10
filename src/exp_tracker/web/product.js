@@ -7,6 +7,7 @@ if(view==='board')NumberTween.duration=1750;
 let sceneryOn=(()=>{try {return localStorage.getItem('scenery')!=='off';} catch {return true;}})();
 if(view==='board' || view==='player') {
   TownBackground.set(sceneryOn);
+  NumberTween.enabled=sceneryOn;
   try {
     if(!sessionStorage.getItem('site-intro-seen'))document.body.dataset.intro='true';
     sessionStorage.setItem('site-intro-seen','true');
@@ -53,7 +54,7 @@ const selecting=()=>{const s=globalThis.getSelection?.();return !!s && s.rangeCo
 const sorts=new Set(['exp_hour','level','day']);
 let data=null,receivedAt=0,failed=false,sort='level',characterSort='level',windowMinutes=view==='player'?15:5,chartMode='exp',bucketSeconds=1800,pollTimer=null,activeController=null;
 // The character page's charts keep their own time windows, separate from the stat cards above them.
-let chartWindow=60,longChartWindow=1440,lineWindow=15,paceWindow=10,paceRange=120,bucketDecided=false,syncBuilder=null;
+let chartWindow=60,longChartWindow=1440,lineWindow=15,paceWindow=10,paceRange=120,bucketDecided=false,syncBuilder=null,syncOverlayMotion=null;
 let dailyDays=30,dailyKey='',dailyData=null,dailyRequested=false,dailyController=null,dailyError=false,dailyDrawKey='';
 const dailyCache=new Map();
 // Overlay options come from the copied overlay URL; anything unknown falls back to the first choice.
@@ -1615,7 +1616,9 @@ if(view==='player') {
   document.querySelectorAll('[data-pace-range]').forEach(b=>b.addEventListener('click',()=>{const minutes=Number(b.dataset.paceRange);if(![5,10,15,30,60,120].includes(minutes))return;paceRange=minutes;drawHistory();updateBuilder();}));
   document.querySelectorAll('[data-line-window]').forEach(b=>b.addEventListener('click',()=>{if(![5,10,15,30,60].includes(Number(b.dataset.lineWindow)))return;lineWindow=Number(b.dataset.lineWindow);drawHistory();}));
   globalThis.addEventListener?.('resize',()=>{renderPlayer();drawHistory();rosterEdges();scalePreview();});
-  const builder=overlayOptions(''),SIZES={card:[500,160],bar:[500,160],rates:[500,110],chart:[500,180]};
+  const builder={...overlayOptions(''),animation:sceneryOn?'on':'off'},SIZES={card:[500,160],bar:[500,160],rates:[500,110],chart:[500,180]};
+  let animationChosen=false;
+  syncOverlayMotion=on=>{if(!animationChosen){builder.animation=on?'on':'off';updateBuilder();}};
   const frame=el('overlay-preview');
   const overlayURL=()=>{
     const q=new URLSearchParams();
@@ -1667,6 +1670,7 @@ if(view==='player') {
   el('overlay-character').addEventListener('change',updateBuilder);
   document.querySelectorAll('[data-option] button').forEach(b=>b.addEventListener('click',()=>{
     const key=b.closest('[data-option]').dataset.option;if(!OVERLAY_CHOICES[key]?.includes(b.dataset.value))return;
+    if(key==='animation')animationChosen=true;
     if(key==='theme')for(const color of OVERLAY_COLORS)delete builder[color];
     builder[key]=b.dataset.value;updateBuilder();
   }));
@@ -1742,7 +1746,7 @@ function render() { if(view==='board')renderBoard();else {renderPlayer();if(view
 // A Streamers/Characters switch lands all at once with a short cross-fade, never seen half rebuilt.
 let fadeTransition=null;
 function crossFade(update,slow=false) {
-  if(!document.startViewTransition || !globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){update();return;}
+  if(!sceneryOn || !document.startViewTransition || !globalThis.matchMedia?.('(prefers-reduced-motion: no-preference)').matches){update();return;}
   const transition=fadeTransition=document.startViewTransition(update),root=document.documentElement;
   if(slow)root.dataset.fade='slow';else delete root.dataset.fade;
   // A newer transition skips this one; only the latest may clear the slower timing.
@@ -1821,17 +1825,18 @@ function wander(lane) {
   }
   setTimeout(()=>wander(lane),10000+Math.random()*35000);
 }
-const sceneryTab=view==='overlay'?null:el('scenery-toggle');
+const sceneryTabs=view==='overlay'?[]:[el('scenery-toggle'),el('scenery-toggle-about')].filter(Boolean);
 function setScenery(on) {
   sceneryOn=on;
   try {if(on)localStorage.removeItem('scenery');else localStorage.setItem('scenery','off');} catch {}
-  sceneryTab?.setAttribute('aria-pressed',String(on));
-  if(sceneryTab)sceneryTab.title=on?'Hide the town background and mobs':'Show the town background and mobs';
+  NumberTween.enabled=on;
+  for(const tab of sceneryTabs){tab.setAttribute('aria-pressed',String(on));tab.title=on?'Hide town background, mobs and animations':'Show town background, mobs and animations';}
   TownBackground.set(on);
+  syncOverlayMotion?.(on);
   if(on)return;
   document.querySelectorAll('.mob-lane .mob, .boss').forEach(mob=>mob.remove());
 }
-if(sceneryTab){sceneryTab.setAttribute('aria-pressed',String(sceneryOn));sceneryTab.addEventListener('click',()=>setScenery(!sceneryOn));}
+for(const tab of sceneryTabs){tab.setAttribute('aria-pressed',String(sceneryOn));tab.title=sceneryOn?'Hide town background, mobs and animations':'Show town background, mobs and animations';tab.addEventListener('click',()=>setScenery(!sceneryOn));}
 // No matchMedia (the Node tests) or reduced motion: no mobs. Never on the OBS overlay.
 if(view!=='overlay' && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===false) {
   const board=document.querySelector('.board'),lane=node('div','mob-lane');lane.setAttribute('aria-hidden','true');

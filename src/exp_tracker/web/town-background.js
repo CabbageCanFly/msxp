@@ -60,6 +60,7 @@ globalThis.TownBackground = (() => {
   visibility();
   document.addEventListener('visibilitychange', visibility);
   return {set(on) {
+    body.dataset.motion = on ? 'on' : 'off';
     body.dataset.festive = String(on && festive);
     if (!on) {
       load++;

@@ -46,6 +46,7 @@ let character = null, readingsCache = [], daysCache = [], pickupsCache = [], ite
 // Chart and overlay-builder choices, as on the live character page (kept for this page view only).
 const charts = {mode: 'exp', bucket: 60, chartWindow: 60, longWindow: 1440, lineWindow: 15, days: 30, levelOnly: false};
 const builder = overlayOptions('');
+let overlayAnimationChosen = false;
 // Capture session state; only exists while the user is sharing a window.
 let capture = null;  // {stream, track, grabber, video, sessionId, tracker, timer, lastFrame, ...}
 let lastScan = null, identitySuspect = null, hudRecording = null;
@@ -994,9 +995,10 @@ async function init() {
     try { if (zones.value) localStorage.setItem('timezone', zones.value); else localStorage.removeItem('timezone'); } catch {}
     render();
   });
-  $('scenery-toggle').addEventListener('click', () => {
-    settings.scenery = $('scenery-toggle').getAttribute('aria-pressed') !== 'true';
+  for (const id of ['scenery-toggle', 'scenery-toggle-about']) $(id).addEventListener('click', () => {
+    settings.scenery = !settings.scenery;
     showScenery(settings.scenery); store.setSetting('scenery', settings.scenery).catch(() => {});
+    updateBuilder();
   });
   $('free-play').addEventListener('change', (event) => setFreePlay(event.target.checked).catch((error) => setStatus(`Couldn't switch Free play: ${error.message}`, 'warn')));
   $('track-pickups').addEventListener('change', async (event) => {
@@ -1081,9 +1083,11 @@ async function init() {
     if (!WINDOWS.includes(settings.window)) settings.window = 5;
     pressed('[data-interval]', 'interval', settings.interval); pressed('[data-window]', 'window', settings.window);
     $('track-pickups').checked = Boolean(settings.pickups);
+    const savedOverlay = (await store.getSetting('overlay')) ?? '';
+    Object.assign(builder, overlayOptions(savedOverlay));
+    overlayAnimationChosen = ['on', 'off'].includes(new URLSearchParams(savedOverlay).get('animation'));
     showScenery(settings.scenery !== false);
     showLive();
-    Object.assign(builder, overlayOptions((await store.getSetting('overlay')) ?? ''));
     await refreshCharacters();
     updateBuilder();
     store.prune().catch(() => {});
@@ -1134,13 +1138,18 @@ function scalePreview() {
   const frame = $('overlay-preview'), scale = Math.min(1, (($('overlay-stage').clientWidth || 524) - 26) / frame.width);
   frame.style.transform = `scale(${scale})`; $('overlay-stage').style.height = `${Math.ceil(frame.height * scale) + 26}px`;
 }
-const saveBuilder = () => store.setSetting('overlay', overlayQuery(builder)).catch(() => {});
+const saveBuilder = () => {
+  const query = new URLSearchParams(overlayQuery(builder));
+  if (overlayAnimationChosen) query.set('animation', builder.animation); else query.delete('animation');
+  return store.setSetting('overlay', String(query)).catch(() => {});
+};
 function setupBuilder() {
   const frame = $('overlay-preview');
   frame.addEventListener('load', () => { frame.dataset.loaded = 'true'; frame.contentWindow?.applyOverlay?.({...builder}); });
   for (const button of document.querySelectorAll('[data-option] button')) button.addEventListener('click', () => {
     const key = button.closest('[data-option]').dataset.option;
     if (!OVERLAY_CHOICES[key]?.includes(button.dataset.value)) return;
+    if (key === 'animation') overlayAnimationChosen = true;
     if (key === 'theme') for (const color of OVERLAY_COLORS) delete builder[color];
     builder[key] = button.dataset.value; saveBuilder(); updateBuilder();
   });
@@ -1158,8 +1167,12 @@ function setupBuilder() {
 
 function showScenery(on) {
   setScenery(on);
-  $('scenery-toggle').setAttribute('aria-pressed', String(on));
-  $('scenery-toggle').title = on ? 'Hide the town background and mobs' : 'Show the town background and mobs';
+  NumberTween.enabled = on;
+  if (!overlayAnimationChosen) builder.animation = on ? 'on' : 'off';
+  for (const id of ['scenery-toggle', 'scenery-toggle-about']) {
+    $(id).setAttribute('aria-pressed', String(on));
+    $(id).title = on ? 'Hide town background, mobs and animations' : 'Show town background, mobs and animations';
+  }
 }
 
 // ---------- Live rate ----------
