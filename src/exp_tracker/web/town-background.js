@@ -82,6 +82,16 @@ globalThis.TownBackground = (() => {
         sleigh.className = 'holiday-sleigh'; sleigh.alt = '';
         const lane = document.createElement('div'); lane.className = 'holiday-sleigh-lane';
         lane.append(sleigh); sky.append(lane);
+        const snow = document.createElement('div'); snow.className = 'holiday-snow';
+        snow.setAttribute('aria-hidden', 'true');
+        snow.insertAdjacentHTML('afterbegin', `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" focusable="false"><defs>
+          <pattern id="winter-snow-crystals" width="512" height="320" patternUnits="userSpaceOnUse">
+            <g fill="none" stroke="#e7f0ff" stroke-width="1.6" stroke-linecap="round">
+              <path transform="translate(236 186) scale(.5)" d="M8 1V15M1.94 4.5L14.06 11.5M1.94 11.5L14.06 4.5"/>
+              <path transform="translate(332 131) rotate(15 3.6 3.6) scale(.45)" d="M8 1V15M1.94 4.5L14.06 11.5M1.94 11.5L14.06 4.5"/>
+            </g>
+          </pattern></defs><rect width="100%" height="100%" fill="url(#winter-snow-crystals)"/></svg>`);
+        sky.append(snow);
       }
       body.dataset.backgroundState = 'ready';
     }, () => {

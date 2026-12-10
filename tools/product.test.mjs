@@ -250,16 +250,20 @@ test('a previous town load cannot hide a newer successful load after toggling sc
   assert.equal(p.run('document.body.dataset.backgroundState'),'ready');
 });
 
-test('Happyville reuses its decoded sleigh image and removes it when scenery is off',async()=>{
+test('Happyville reuses its sleigh, adds one tiled crystal layer and removes both when scenery is off',async()=>{
   const p=page('board',undefined,'?background=happyville');await settle();
-  assert.equal(p.sky.children.length,1);
+  assert.equal(p.sky.children.length,2);
   const lane=p.sky.children[0],sleigh=lane.children[0];
   assert.equal(lane.className,'holiday-sleigh-lane');
   assert.equal(sleigh.src,'/static/happyville-sleigh.webp');
   assert.equal(sleigh.className,'holiday-sleigh');
   assert.equal(sleigh.alt,'');
+  const snow=p.sky.children[1];
+  assert.equal(snow.className,'holiday-snow');
+  assert.equal(snow.attributes['aria-hidden'],'true');
+  assert.match(snow.insertions[0].html,/patternUnits="userSpaceOnUse"/);
   p.run('setScenery(false)');assert.equal(p.sky.children.length,0);
-  p.run('setScenery(true)');await settle();assert.equal(p.sky.children.length,1);
+  p.run('setScenery(true)');await settle();assert.equal(p.sky.children.length,2);
   const other=page('board',undefined,'?background=kerning');await settle();
   assert.equal(other.sky.children.length,0);
 });

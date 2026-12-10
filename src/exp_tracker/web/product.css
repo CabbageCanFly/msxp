@@ -28,7 +28,7 @@ main { margin-left:max(0px,calc((100vw - 1160px)/2)); margin-right:0; }
   background:url(happyville-lights.svg) center bottom / cover no-repeat; opacity:.23;
 }
 .product[data-background=happyville] .sky::after { content:none; }
-.holiday-sleigh-lane { display:none; }
+.holiday-sleigh-lane, .holiday-snow { display:none; }
 /* The viewport-sized scene stays behind pages of any length; the original pixels are preserved in lossless WebP.
    Sized to the large viewport (lvh), not inset:0: a fixed box with bottom:0 follows a phone's address bar as it
    slides in and out, and cover then rescales the scene on every scroll. Desktop viewports have no such bar. */
@@ -45,7 +45,7 @@ main { margin-left:max(0px,calc((100vw - 1160px)/2)); margin-right:0; }
 /* Overscan hides the town render's uneven transparent bottom edge. */
 .product[data-background=kerning]::before { top:-3vh; top:-3lvh; left:-3vw; width:106vw; height:106vh; height:106lvh; }
 .product[data-background-state=ready]::before { opacity:1; }
-/* One tiled snow layer moves behind the content; no particle elements or frame loop. */
+/* Two tiled layers give the snow depth; no per-flake elements or frame loop. */
 @media (prefers-reduced-motion:no-preference) {
   .product[data-background=happyville] .sky::before { animation:town-glow 9s ease-in-out infinite; }
   .product[data-festive=true][data-background=happyville] .holiday-sleigh-lane {
@@ -58,25 +58,36 @@ main { margin-left:max(0px,calc((100vw - 1160px)/2)); margin-right:0; }
     width:calc(var(--happyville-height) * .142); height:auto;
     opacity:0; filter:brightness(.55); pointer-events:none; animation:town-sleigh 60s linear infinite;
   }
-  .product[data-festive=true][data-background=happyville] .sky::after {
-    content:""; top:-320px; left:-24px; right:auto; width:calc(100vw + 48px); height:calc(100vh + 320px); height:calc(100lvh + 320px);
+  .product[data-festive=true][data-background=happyville] .sky::after,
+  .product[data-festive=true][data-background=happyville] .holiday-snow {
+    content:""; position:absolute; top:-320px; left:-24px; right:auto; width:calc(100vw + 48px); height:calc(100vh + 320px); height:calc(100lvh + 320px);
     border-radius:0; box-shadow:none; opacity:.32;
+    pointer-events:none;
+  }
+  .product[data-festive=true][data-background=happyville] .sky::after {
+    --snow-sway:8px;
     background:radial-gradient(circle at 45px 50px, #e7f0ff 0 1px, transparent 1.6px),
-      radial-gradient(circle at 240px 190px, #fff 0 1.5px, transparent 2px),
-      radial-gradient(circle at 430px 270px, #e7f0ff 0 1px, transparent 1.6px),
-      radial-gradient(circle at 110px 245px, #e7f0ff 0 1px, transparent 1.6px),
-      radial-gradient(circle at 370px 90px, #fff 0 1.5px, transparent 2px),
+      radial-gradient(circle at 430px 270px, #e7f0ff 0 1.3px, transparent 2px),
+      radial-gradient(circle at 110px 245px, #e7f0ffcc 0 1.8px, transparent 2.8px),
+      radial-gradient(circle at 370px 90px, #fff 0 1.5px, transparent 2.2px),
       radial-gradient(circle at 485px 160px, #e7f0ff 0 1px, transparent 1.6px),
       radial-gradient(circle at 185px 20px, #fff 0 1px, transparent 1.6px),
-      radial-gradient(circle at 300px 300px, #e7f0ff 0 1px, transparent 1.6px),
-      radial-gradient(circle at 335px 135px, #fff 0 1.5px, transparent 2px);
-    background-size:512px 320px; animation:town-snow 20s linear infinite;
+      radial-gradient(circle at 300px 300px, #e7f0ffcc 0 1.5px, transparent 2.4px);
+    background-size:512px 320px;
+    animation:town-snow 28s linear infinite, town-snow-sway 13s ease-in-out -7s infinite alternate;
   }
+  .product[data-festive=true][data-background=happyville] .holiday-snow {
+    display:block; --snow-sway:14px;
+    animation:town-snow 20s linear infinite, town-snow-sway 11s ease-in-out -5s infinite alternate-reverse;
+  }
+  .holiday-snow > svg { display:block; width:100%; height:100%; }
   .product[data-background=happyville][data-scenery-paused=true] .sky::after,
   .product[data-background=happyville][data-scenery-paused=true] .sky::before,
+  .product[data-background=happyville][data-scenery-paused=true] .holiday-snow,
   .product[data-background=happyville][data-scenery-paused=true] .holiday-sleigh { animation-play-state:paused; }
 }
 @keyframes town-snow { to { transform:translateY(320px); } }
+@keyframes town-snow-sway { from { translate:calc(-1 * var(--snow-sway)) 0; } to { translate:var(--snow-sway) 0; } }
 @keyframes town-glow { 0%,100% { opacity:.16; } 50% { opacity:.30; } }
 @keyframes town-sleigh {
   0%,10% { transform:translateX(0); opacity:0; }
