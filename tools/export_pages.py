@@ -36,6 +36,7 @@ ORIGIN = re.compile(rf"https://{LABEL}(?:\.{LABEL})+(?::[0-9]{{1,5}})?|http://(?
 PAGES = {'index.html': 'tracker.html', 'player.html': 'player.html', 'live-overlay.html': 'live-overlay.html',
          'local.html': 'local.html', 'local-overlay.html': 'local-overlay.html', 'exp-table.html': 'exp-table.html'}
 STATIC = ('town-background.js', 'number-tween.js', 'overlay-style.js', 'overlay-stats.js', 'exp-bars.js', 'username-history.js', 'product.js', 'product.css', 'leaderboard.css', 'live-overlay.css', 'steely.png', 'sleepywood.webp', 'sleepywood-forest.webp',
+          'app.webmanifest', 'icons/steely.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
           'kerning.webp', 'kerning-sky.webp', 'forgotten-hollow.webp', 'happyville.webp', 'happyville-lights.svg', 'happyville-sleigh.webp', 'happyville-sky-mask.webp',
           'fonts/fredoka-latin.woff2', 'fonts/nunito-latin.woff2', 'fonts/OFL-Fredoka.txt', 'fonts/OFL-Nunito.txt',
           *sorted(f'mobs/{p.name}' for p in WEB.glob('mobs/*.*')),  # Wandering mob sprites; the folder holds only these.
@@ -78,7 +79,7 @@ LOCAL_PATHS = ('/local', '/local/*', '/local-overlay', '/static/local/*')
 def local_policy(origin):
     return (f"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' {ANALYTICS_SCRIPT}; worker-src 'self'; "
             f"connect-src 'self' {origin} {ANALYTICS_REPORT}; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'")
-CACHED = ('/static/fonts/*', '/static/steely.png', '/static/sleepywood.webp', '/static/sleepywood-forest.webp',
+CACHED = ('/static/fonts/*', '/static/icons/*', '/static/steely.png', '/static/sleepywood.webp', '/static/sleepywood-forest.webp',
           '/static/kerning.webp', '/static/kerning-sky.webp', '/static/forgotten-hollow.webp', '/static/happyville.webp', '/static/happyville-lights.svg', '/static/happyville-sleigh.webp', '/static/happyville-sky-mask.webp', '/static/mobs/*', '/static/jobs/*', '/static/classes/*', '/static/local/vendor/*', '/static/local/items/*')
 NOT_FOUND = '''<!doctype html>
 <html lang="en" data-site="public"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -150,6 +151,7 @@ def headers(origin):
     # '!' detaches the site-wide policy so these paths get their own (Cloudflare _headers syntax).
     for path in LOCAL_PATHS:lines += [path, '  ! Content-Security-Policy', f'  Content-Security-Policy: {local_policy(origin)}']
     for path in CACHED:lines += [path, '  Cache-Control: public, max-age=86400']
+    lines += ['/static/app.webmanifest', '  Content-Type: application/manifest+json', '  Cache-Control: no-cache']
     return '\n'.join(lines) + '\n'
 
 

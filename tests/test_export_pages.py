@@ -1,5 +1,6 @@
 """Public-only Cloudflare Pages export: allowlisted files, routes, API origin and safe rebuilds."""
 from datetime import datetime, timezone
+from io import BytesIO
 import json
 import re
 import sys
@@ -9,6 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import pytest
+from PIL import Image
 
 from exp_tracker.api import server
 
@@ -19,6 +21,8 @@ import preview_pages  # noqa: E402
 
 API = 'https://api.example.org'  # Illustrative; the real API hostname is supplied at build time.
 EXPECTED = {'.msxp-pages-export', '404.html', '_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'index.html', 'live-overlay.html', 'player.html',
+            'static/app.webmanifest', 'static/icons/steely.svg', 'static/icons/icon-192.png', 'static/icons/icon-512.png',
+            'static/icons/icon-maskable-512.png', 'static/icons/apple-touch-icon.png',
             'static/fonts/OFL-Fredoka.txt', 'static/fonts/OFL-Nunito.txt', 'static/fonts/fredoka-latin.woff2',
             'static/fonts/nunito-latin.woff2', 'static/leaderboard.css', 'static/live-overlay.css', 'static/product.css',
             'static/product.js', 'static/town-background.js', 'static/number-tween.js', 'static/overlay-style.js', 'static/username-history.js', 'static/overlay-stats.js', 'static/exp-bars.js', 'static/steely.png', 'static/sleepywood.webp', 'static/sleepywood-forest.webp',
@@ -71,6 +75,36 @@ def test_private_and_developer_files_are_never_exported(out):
     assert (out / 'static/local/community-exp.json').read_bytes() == (export_pages.ROOT / 'src/exp_tracker/data/community-exp-v2.json').read_bytes()
     text = b'\n'.join(tree(out).values())
     assert b'8766' not in text and b'/admin' not in text and b'/dev/api' not in text
+
+
+def test_install_manifest_and_apple_icons_resolve_on_every_main_page(out, preview):
+    for name in ('index.html', 'player.html', 'local.html', 'exp-table.html'):
+        html = (out / name).read_text(encoding='utf-8')
+        assert '<link rel="manifest" href="/static/app.webmanifest">' in html
+        assert '<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">' in html
+        assert '<meta name="apple-mobile-web-app-capable" content="yes">' in html
+    status, body, headers = get(preview + '/static/app.webmanifest')
+    assert status == 200 and headers['Content-Type'].startswith('application/manifest+json')
+    manifest = json.loads(body)
+    assert manifest['id'] == manifest['start_url'] == manifest['scope'] == '/'
+    assert manifest['display'] == 'standalone' and manifest['short_name'] == 'msxp'
+    assert manifest['background_color'] == manifest['theme_color'] == '#101b32'
+    assert {(row['sizes'], row['purpose']) for row in manifest['icons']} == {
+        ('192x192', 'any'), ('512x512', 'any'), ('512x512', 'maskable')}
+    for icon in [*manifest['icons'], {'src': '/static/icons/apple-touch-icon.png', 'sizes': '180x180'}]:
+        status, png, headers = get(preview + icon['src'])
+        assert status == 200 and headers['Content-Type'].startswith('image/png')
+        image = Image.open(BytesIO(png)).convert('RGBA')
+        assert image.size == tuple(map(int, icon['sizes'].split('x')))
+        assert image.getextrema()[3] == (255, 255)  # Avoid OS-chosen colours behind transparent icons.
+        assert len(image.getcolors(image.width * image.height)) > 10
+        if icon.get('purpose') == 'maskable':
+            # Android may crop everything outside the central circle with radius 40%.
+            background, centre = image.getpixel((0, 0)), image.width / 2
+            for y in range(image.height):
+                for x in range(image.width):
+                    if image.getpixel((x, y)) != background:
+                        assert (x + .5 - centre) ** 2 + (y + .5 - centre) ** 2 <= (centre * .8) ** 2
 
 
 def test_pages_load_only_their_own_static_files_and_developer_links_stay_hidden(out):

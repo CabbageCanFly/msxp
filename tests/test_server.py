@@ -248,6 +248,23 @@ def test_shared_assets_keep_existing_http_security(database, http_server, monkey
     assert database.read_bytes() == before
 
 
+@pytest.mark.parametrize('public_only', [False, True])
+def test_install_assets_are_available_without_tracking_state(http_server, monkeypatch, public_only):
+    monkeypatch.setattr(http_server[0], 'public_only', public_only)
+    def forbidden(*args, **kwargs):
+        pytest.fail('Install assets must not read or write tracking state')
+    monkeypatch.setattr(server, 'Store', forbidden)
+    for name, mime in (
+        ('app.webmanifest', 'application/manifest+json'), ('icons/steely.svg', 'image/svg+xml'),
+        ('icons/icon-192.png', 'image/png'), ('icons/icon-512.png', 'image/png'),
+        ('icons/icon-maskable-512.png', 'image/png'), ('icons/apple-touch-icon.png', 'image/png'),
+    ):
+        code, headers, body = request(http_server, '/static/' + name)
+        assert code == 200 and headers['Content-Type'].startswith(mime)
+        assert body == (server.WEB / name).read_bytes()
+        assert headers['X-Content-Type-Options'] == 'nosniff'
+
+
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
 def test_leaderboard_has_no_write_endpoint(http_server, method):
     code, headers, body = request(http_server, "/demo/leaderboard", method)

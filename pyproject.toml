@@ -21,7 +21,7 @@ msxp = "exp_tracker.msxp:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-exp_tracker = ["web/*.html", "web/*.css", "web/*.js", "web/local/popover-guard.js", "web/*.svg", "web/*.png", "web/*.webp", "web/fonts/*", "web/jobs/*.png", "web/classes/*.gif", "data/*.json"]
+exp_tracker = ["web/*.html", "web/*.css", "web/*.js", "web/local/popover-guard.js", "web/*.svg", "web/*.png", "web/*.webp", "web/*.webmanifest", "web/icons/*.svg", "web/icons/*.png", "web/fonts/*", "web/jobs/*.png", "web/classes/*.gif", "data/*.json"]
 
 [tool.pytest.ini_options]
 addopts = "-n 8 --dist=worksteal"

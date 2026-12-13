@@ -29,7 +29,7 @@ sys.path.insert(0, str(export_pages.ROOT / 'src'))
 
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8',
-         '.json': 'application/json', '.wasm': 'application/wasm', '.gz': 'application/gzip', '.md': 'text/plain; charset=utf-8'}
+         '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.gz': 'application/gzip', '.md': 'text/plain; charset=utf-8'}
 
 
 def rewrites(root):

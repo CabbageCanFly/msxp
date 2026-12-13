@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512" role="img" aria-labelledby="title">
+  <title id="title">Steely icon</title>
+  <!-- Blade silhouette and the three flat faces retain the original drawing's geometry. -->
+  <path fill="#000" d="M9 112 44 54 51 42Q53 38 58 38L71 38 84 28 99 39 87 54 87 77Q87 81 82 82L65 88 13 116Q4 120 9 112Z"/>
+  <path fill="#fff" d="M17 106 49 56 56 44 73 44 85 34 92 42 81 55 81 76 63 82Z"/>
+  <path fill="#888" d="M17 106 64 64Q76 52 81 53L81 76 63 82Z"/>
+  <path fill="#444" d="M17 106 64 64Q76 52 81 53L81 63Z"/>
+  <path fill="#888" d="M58 44 71 44 71 48Q70 51 67 53 65 55 62 52L59 51Q57 48 58 44Z"/>
+  <path fill="#a00000" d="M77 44 91 33Q95 31 97 36L98 40 82 51Q78 52 77 49Z"/>
+  <path fill="#ce4a49" d="M71 41 83 30Q86 27 89 29L93 33 78 45Q73 48 71 44Z"/>
+  <!-- The blade border and ring sit in front of the diagonal red wrap. -->
+  <path fill="#000" d="M69 38 71 38 84 28 88 32 73 44 69 44Z"/>
+  <!-- Ring and connector: smooth curves, with the same white interior and dark eye. -->
+  <path fill="#000" d="M82 28Q77 20 80 13C84 4 97 0 106 2 116 3 122 12 122 22Q122 29 118 34L111 34 109 26 92 27 87 32Z"/>
+  <path fill="#fff" d="M88 28Q81 22 86 15C90 9 99 7 106 8Q115 10 116 21L111 26 98 28 90 32Z"/>
+  <path fill="#444" d="M108 24Q111 21 116 21L115 28 110 32 106 30Z"/>
+  <path fill="#000" d="M92 20C94 14 100 13 105 15 109 16 110 20 106 23 102 26 93 26 92 23Z"/>
+  <path fill="#fff" d="M99 18Q101 17 103 18L101 21Q100 22 98 22Z"/>
+  <!-- Hanging red wrap, enclosed by the original's heavy black edge. -->
+  <path id="hanging-outline" d="M96 27Q99 25 102 27L107 30 111 28 118 28 119 34 117 53 118 76 120 98 114 123Q113 128 109 125C101 118 96 106 94 98L94 78 93 55 92 39Q92 29 96 27Z"/>
+  <defs>
+    <clipPath id="hanging-clip"><use href="#hanging-outline"/></clipPath>
+    <clipPath id="dangling-rim"><rect x="90" y="53" width="38" height="75"/></clipPath>
+  </defs>
+  <g clip-path="url(#hanging-clip)">
+  <path fill="#fff" d="M108 30 112 28 112 40 111 52 108 51Z"/>
+  <path fill="#a00000" d="M101 27 105 26 106 48 108 53 114 56 113 65 115 78 114 91 116 98 112 115 109 118 103 106 101 98 102 82 100 66 98 48 100 40Z"/>
+  <path fill="#cf4b4d" d="M100 28 103 27 103 39 100 38Z"/>
+  <path fill="#ce484a" d="M101 51 105 52 106 58 110 58 111 64 104 64 102 61Z"/>
+  <path fill="#670000" d="M102 66 106 65 108 78 111 82 109 84 105 80Z"/>
+  <path fill="#d14a4d" d="M104 66 107 67 110 78 113 81 113 85 108 82 106 78Z"/>
+  <path fill="#ce484a" d="M103 84 105 86 104 91 107 95 108 103 111 106 111 115 109 118 103 105 102 98Z"/>
+  <!-- Draw the crease and outer rim last so every colour stays behind the black. -->
+  <path fill="#000" d="M106 81Q110 86 115 87L116 91Q109 90 106 85Z"/>
+  <use href="#hanging-outline" fill="none" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
+  <!-- The lower rim matches the bitmap's heavier border; keep the opening above intact. -->
+  <use href="#hanging-outline" fill="none" stroke="#000" stroke-width="14" stroke-linejoin="round" clip-path="url(#dangling-rim)"/>
+  </g>
+</svg>

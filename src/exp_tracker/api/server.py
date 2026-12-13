@@ -27,7 +27,14 @@ WEB = Path(__file__).parents[1] / "web"
 MOB_ASSETS = {f"/static/mobs/{p.name}" for p in WEB.glob("mobs/*.*")}
 # Skill icon per job (web/jobs/<slug>.png, named in data/jobs.json) and the old class badges for the home job filter.
 JOB_ASSETS = {f"/static/{p.parent.name}/{p.name}" for p in (*WEB.glob("jobs/*.png"), *WEB.glob("classes/*.gif"))}
+APP_ASSETS = {
+    '/static/app.webmanifest': ('app.webmanifest', 'application/manifest+json'),
+    '/static/icons/steely.svg': ('icons/steely.svg', 'image/svg+xml'),
+    **{f'/static/icons/{name}': (f'icons/{name}', 'image/png') for name in
+       ('icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png')},
+}
 ASSETS = {
+    **APP_ASSETS,
     **{path: (path.removeprefix("/static/"), f"image/{path.rsplit('.', 1)[1]}") for path in MOB_ASSETS | JOB_ASSETS},
     "/static/overlay.css": ("overlay.css", "text/css"),
     "/static/live-overlay.css": ("live-overlay.css", "text/css"),
@@ -59,7 +66,7 @@ PRODUCT_ASSETS = {'/static/town-background.js':('town-background.js','text/javas
 PUBLIC_ASSETS = {'/static/leaderboard.css', '/static/leaderboard.svg', '/static/overlay.css', '/static/live-overlay.css', '/static/steely.png',
                  '/static/sleepywood.webp', '/static/sleepywood-forest.webp',
                  '/static/kerning.webp', '/static/kerning-sky.webp', '/static/forgotten-hollow.webp', '/static/happyville.webp', '/static/happyville-lights.svg', '/static/happyville-sleigh.webp', '/static/happyville-sky-mask.webp',
-                 '/static/fonts/fredoka-latin.woff2', '/static/fonts/nunito-latin.woff2'} | MOB_ASSETS | JOB_ASSETS
+                 '/static/fonts/fredoka-latin.woff2', '/static/fonts/nunito-latin.woff2'} | MOB_ASSETS | JOB_ASSETS | APP_ASSETS.keys()
 # Unchanging binary assets may be cached briefly so page changes don't re-download them and re-flow text.
 CACHED_ASSETS = {'/static/steely.png', '/static/sleepywood.webp', '/static/sleepywood-forest.webp',
                  '/static/kerning.webp', '/static/kerning-sky.webp', '/static/forgotten-hollow.webp', '/static/happyville.webp', '/static/happyville-lights.svg', '/static/happyville-sleigh.webp', '/static/happyville-sky-mask.webp',

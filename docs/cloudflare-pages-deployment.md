@@ -26,6 +26,7 @@ on new API fields must wait for that backend to be live.
 | `index.html`, `player.html`, `live-overlay.html` | `tracker.html`, `player.html`, `live-overlay.html` with `<html data-site="public" data-api="…">` |
 | `static/product.js`, `product.css`, `leaderboard.css`, `live-overlay.css`, `steely.png` | Copied byte for byte |
 | `static/fonts/*.woff2`, `static/fonts/OFL-*.txt` | Self-hosted fonts and their licences |
+| `static/app.webmanifest`, `static/icons/*` | Install metadata, approved Steely SVG source, Android icons and Apple home-screen icon |
 | `static/mobs/*.gif`, `*.webp` | Wandering mob sprites (see README credits), copied byte for byte |
 | `static/jobs/*.png` | Job skill icons (see README credits), copied byte for byte |
 | `static/classes/*.gif` | Class badges for the home job filter (see README credits), copied byte for byte |
@@ -200,3 +201,44 @@ redeploy it.
   channel in the path they show an empty page; they expose nothing private.
 - If the API is down, Caddy's 502/504 has no CORS headers; pages keep their last data
   and say updates are delayed, as they do when the local server stops.
+
+## Home-screen installation
+
+The player list, player profile, `/local` and `/exp-table` link the same
+`/static/app.webmanifest`. One app identity (`id: /`), root scope, root start URL and
+`display: standalone` keep installs from different pages consistent. The installed
+app opens the player list; its existing navigation reaches the other tools.
+Android Chrome offers **Install app / Add to Home screen**; in iPhone/iPad Safari use
+**Share → Add to Home Screen** (and **Open as Web App** if offered). HTTPS is required
+outside local development.
+
+The approved artwork lives in `web/icons/steely.svg`. The pre-rendered PNGs are native
+SVG renders, with a solid `#f7eee1` background so the black outline stays visible:
+
+- `icon-192.png`, `icon-512.png`: artwork at 80% of the square, centred.
+- `icon-maskable-512.png`: artwork at 64%, centred inside Android's 40%-radius safe circle.
+- `apple-touch-icon.png`: 180×180, artwork at 80%, explicitly linked in all four page heads.
+  Safari uses this link ahead of manifest icons; iPad can scale it to its home-screen size.
+
+To regenerate, render the SVG paths in an SVG with a `0 0 128 128` viewBox and a full
+background rectangle. Wrap the paths in `translate(12.8 12.8) scale(.8)` for regular/Apple
+icons, or `translate(23.04 23.04) scale(.64)` for maskable, then export directly at the
+target pixel size. Keep the PNGs committed; the Pages build needs only Python's standard
+library and does not render SVGs or install image tools.
+
+The manifest and page theme use `#101b32`, matching the site's base background. Android
+can use the 512px icon and manifest colours for its launch screen. Apple web-app metadata
+requests standalone mode and a black status bar. iOS launch screens remain controlled by
+Safari/the OS; no device-specific `apple-touch-startup-image` images are supplied.
+There is no service worker or offline cache: installing does not make the site work offline.
+The local tracker's existing desktop capture requirements still apply on mobile.
+
+Verified locally: all four page links, manifest parsing, asset MIME types, icon sizes and
+opacity, maskable safe area, and serving through both Pages export/preview and the Python
+server's public asset allowlist. Actual Android/iOS installation, home-screen icon cache
+refresh and OS splash rendering still require device checks. Existing shortcuts may need
+to be removed and added again to pick up a new icon.
+
+Platform references: [WebKit on Apple touch-icon precedence](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/),
+[MDN install requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable),
+[maskable safe area](https://web.dev/articles/maskable-icon).

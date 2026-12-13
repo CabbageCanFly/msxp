@@ -28,6 +28,11 @@ read-only web server turns them into the leaderboard, history charts and overlay
 The [docs index](docs/README.md) covers the design, accuracy tests and operations;
 the previous, longer README is [here](docs/legacy-readme.md).
 
+The main pages can be added to your home screen: use **Install app / Add to Home screen**
+in Android Chrome, or **Share → Add to Home Screen** in iPhone/iPad Safari. The installed
+app opens the player list and includes links to the local tracker and EXP table.
+[Icons, installation details and platform limits](docs/cloudflare-pages-deployment.md#home-screen-installation).
+
 ## Browser tracker (no install)
 
 [msxp.pages.dev/local](https://msxp.pages.dev/local) tracks a player's own game in the browser,
