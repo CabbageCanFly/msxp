@@ -24,6 +24,26 @@ function setup(t, responder=async()=>({managed:true,streamers:[]})){
   t.after(()=>{ui.close();Object.assign(globalThis,old);});
   return {nodes,calls,ui};
 }
+
+test('reviewed names round-trip through protected preview and an empty list disables the rule',async t=>{
+  const rules=[{name:'CharAl',family:'Rogue'},{name:'CharAI',family:'Magician'}];
+  const {nodes,calls}=setup(t,async(path,data)=>path==='/api/preview'?{preview_id:'names',after:data}:
+    {managed:true,streamers:[{channel:'caster',automatic_characters:true,reviewed_names:rules}]});
+  await flush();await nodes.get('streamer-list').children[0].children.at(-1).trigger('click');
+  assert.equal(nodes.get('streamer-reviewed-names').value,'CharAl | Rogue\nCharAI | Magician');
+  await nodes.get('streamer-form').trigger('submit');
+  assert.deepEqual(calls.find(([path])=>path==='/api/preview')[1].reviewed_names,rules);
+  nodes.get('streamer-reviewed-names').value='';await nodes.get('streamer-form').trigger('submit');
+  assert.deepEqual(calls.filter(([path])=>path==='/api/preview').at(-1)[1].reviewed_names,[]);
+});
+
+test('malformed reviewed name lines are rejected before sending a preview',async t=>{
+  const {nodes,calls}=setup(t);await flush();await nodes.get('streamer-add').trigger('click');
+  nodes.get('streamer-reviewed-names').value='CharAl Rogue';
+  await nodes.get('streamer-form').trigger('submit');
+  assert.match(nodes.get('streamer-status').textContent,/CanonicalName \| Family/);
+  assert.equal(calls.filter(([path])=>path==='/api/preview').length,0);
+});
 test('adding an unknown streamer only needs tracking enabled',async t=>{
   const {nodes,calls}=setup(t,async(path,data)=>path==='/api/preview'?{preview_id:'p',before:null,after:data}:path==='/api/save'?{saved:true}:{managed:true,streamers:[]});
   await flush();await nodes.get('streamer-add').trigger('click');

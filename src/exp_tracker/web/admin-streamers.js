@@ -9,6 +9,7 @@ export function streamerUI({api, onSaved=()=>{}}) {
   function edit(row=null){
     cancel();form.reset();form.hidden=false;form.dataset.action=row?'roster_update':'roster_add';
     $('streamer-login').readOnly=!!row;$('streamer-login').value=row?.channel??'';
+    $('streamer-reviewed-names').value=(row?.reviewed_names??[]).map(rule=>`${rule.name} | ${rule.family}`).join('\n');
     for(const key of flags)$('streamer-'+key).checked=row?.[key]??['public_visible','automatic_characters','discover_characters','experimental_neural_level'].includes(key);
     for(const key of numeric)$('streamer-'+key).value=row?.[key]??({interval:20,timeout:20,max_age:15,ocr_timeout:10}[key]);
     $('streamer-quality').value=row?.quality??'best';
@@ -56,6 +57,11 @@ export function streamerUI({api, onSaved=()=>{}}) {
     try{
       const data={action:form.dataset.action,channel:$('streamer-login').value.trim(),quality:$('streamer-quality').value,
         reason:$('streamer-reason').value};
+      data.reviewed_names=$('streamer-reviewed-names').value.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{
+        const parts=line.split('|').map(value=>value.trim());
+        if(parts.length!==2||!parts[0]||!parts[1])throw new Error('Use CanonicalName | Family on each reviewed-name line.');
+        return {name:parts[0],family:parts[1]};
+      });
       for(const key of flags)data[key]=$('streamer-'+key).checked;
       for(const key of numeric)data[key]=Number($('streamer-'+key).value);
       const selected=$('streamer-selected-character');

@@ -15,6 +15,7 @@ from exp_tracker.ocr.models import Reading, one_letter_off, same_character_name,
 from exp_tracker.ocr.name_glyphs import refine, validated
 from exp_tracker.identity.validation import Observation, validate_transition
 from exp_tracker.ocr.name_ocr import clean_name_crop, job_region, name_region, name_text, second_look
+from exp_tracker.identity.reviewed_names import group, resolve
 
 
 # Numeric changes another character could explain; the rest stay ordinary EXP-validity questions.
@@ -130,9 +131,10 @@ class IdentitySuggestions:
 
 
 class IdentityCapture:
-    def __init__(self, channel, *, interval=0, confirmed=None, confirmation_source='operator_confirmed', known=()):
+    def __init__(self, channel, *, interval=0, confirmed=None, confirmation_source='operator_confirmed', known=(), reviewed_names=()):
         self.suggestions = IdentitySuggestions(channel, confirmed=confirmed,confirmation_source=confirmation_source)
         self.known = tuple(known)  # The streamer's other saved names: repairs may spell these, never a new name.
+        self.reviewed_names = reviewed_names
         self.interval = interval
         self.last_check = None
         self.previous = None
@@ -234,7 +236,7 @@ class IdentityCapture:
                                         frame_sequence=frame.sequence, owner_verified=False))
         numeric = self.numeric_check(result, frame.received_at, requirements)
         needs_confirmation = self.needs_confirmation()
-        due = (self.last_check is None or started - self.last_check >= self.interval
+        due = (bool(self.reviewed_names) or self.last_check is None or started - self.last_check >= self.interval
                or numeric['check_now'] or needs_confirmation)
         evidence['verification_reason'] = ('numeric_event' if numeric['check_now'] else
                                            'confirmation' if needs_confirmation else 'periodic')
@@ -347,7 +349,7 @@ class IdentityCapture:
                     evidence.update(look_alike_read=dict(name=evidence['name'], score=evidence['score']), name=None, score=None)
                 evidence['status'] = 'candidate' if evidence['name'] else 'unreadable_or_conflicting'
                 # The job line sits at a fixed place above the name, so a cached HUD reads it too.
-                if self.job_due(started):
+                if group(self.reviewed_names, evidence.get('name')) or self.job_due(started):
                     try:  # A failed job read must preserve this frame's name.
                         evidence['job'] = self.read_job(image, layouts[0], read_name, started)
                     except (OSError, RuntimeError, ValueError, KeyError) as error:
@@ -371,12 +373,17 @@ class IdentityCapture:
             evidence.update(status='stale_local_frame', name=None)
             if evidence.get('job'):evidence['job'].update(status='stale_local_frame', job=None, tier=None)
         evidence['seconds'] = clock() - started
+        resolution = resolve(evidence, self.reviewed_names, selected=self.suggestions.reference)
+        vote = evidence
+        if resolution:
+            vote = dict(evidence, name=resolution['name'],
+                        status='candidate' if resolution['status']=='resolved' else 'unreadable_or_conflicting')
         if evidence['status'] == 'not_due':
             # Skipping work must not manufacture another vote or break a real confirmation.
             suggestion = self.suggestions.snapshot('not_due')
         else:
-            suggestion = self.suggestions.observe(evidence)
-        reference, observed, pending = suggestion['reference_name'], evidence['name'], suggestion['pending_switch']
+            suggestion = self.suggestions.observe(vote)
+        reference, observed, pending = suggestion['reference_name'], vote['name'], suggestion['pending_switch']
         mismatch = bool(observed and reference and not same_character_name(observed, reference))
         verified = bool(observed and same_character_name(observed, reference))
         conflict = dict(reference_name=reference, reference_source=suggestion['reference_source'],
@@ -384,7 +391,8 @@ class IdentityCapture:
                         pending_name=pending['name'] if pending else None) if mismatch or pending else None
         anomaly = numeric['classification'] in OWNERSHIP_RISK
         hold = [r for r, on in (('name_mismatch', mismatch), ('pending_switch', bool(pending)),
-                                ('unverified_numeric_anomaly', anomaly and not verified)) if on]
+                                ('unverified_numeric_anomaly', anomaly and not verified),
+                                ('reviewed_name_unresolved', bool(resolution and resolution['status']!='resolved'))) if on]
         # A same-character change (name verified, or the existing wrap rule) becomes the next comparison anchor.
         if (numeric.get('transition', {}).get('status') == 'ambiguous' and not conflict
                 and (verified or numeric['classification'] == 'possible_normal_level_up')):

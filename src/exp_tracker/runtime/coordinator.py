@@ -425,6 +425,7 @@ def main(argv=None):
                             if lane['args'].character_names:  # Per channel; survives rotation, not restarts.
                                 from exp_tracker.identity.capture_identity import IdentityCapture
                                 lane['options']['identity']=IdentityCapture(lane['channel'],confirmed=lane['character'],
+                                    reviewed_names=lane.get('reviewed_names', ()),
                                     **({'confirmation_source':'persisted_selection','known':writer.saved_names(lane['channel'])} if lane['args'].automatic_characters else {}))
                                 writer.sync_identity(lane)
                         for lane in lanes:lane_options(lane)

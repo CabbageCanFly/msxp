@@ -11,8 +11,8 @@ label { display: block; margin: 12px 0; font-size: .93rem; }
 .label-line, .heading-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .label-line label { margin: 0; } .label-line button { font-size: .8rem; padding: 4px 0; margin: 0; }
 .label-line { min-height: 27px; } .selectors > label { margin-bottom: 0; }
-input, select, button { font: inherit; border: 1px solid #617c9e; border-radius: 6px; padding: 10px 12px; }
-input, select { display: block; width: 100%; margin-top: 6px; background: #0d1929; color: inherit; min-width: 0; }
+input, select, textarea, button { font: inherit; border: 1px solid #617c9e; border-radius: 6px; padding: 10px 12px; }
+input, select, textarea { display: block; width: 100%; margin-top: 6px; background: #0d1929; color: inherit; min-width: 0; }
 .check { display: flex; align-items: center; gap: 10px; } .check input { width: auto; margin: 0; }
 button { background: #2a405c; color: #eff7ff; cursor: pointer; margin: 6px 8px 6px 0; }
 button:hover { background: #385676; } button:disabled { opacity: .5; cursor: default; }

@@ -468,8 +468,9 @@ function showMore({live,rest,hidden}) {
   const total=live+rest;el('more-count').textContent=`${total-hidden} of ${total}`;el('more-fill').style.width=`${(total-hidden)/total*100}%`;
 }
 // Search text matches a streamer row by its character, channel, former usernames or, failing those, the channel's other characters.
-const ownText=p=>`${p.character?.label ?? ''} ${p.channel} ${(p.previous_usernames ?? []).join(' ')}`.toLowerCase();
-const altMatch=(p,search)=>search && !ownText(p).includes(search)?(p.alts ?? []).find(a=>a.label.toLowerCase().includes(search)):null;
+const nameText=row=>`${row?.label??''} ${(row?.search_aliases??[]).join(' ')}`.trim().toLowerCase();
+const ownText=p=>`${nameText(p.character)} ${p.channel} ${(p.previous_usernames ?? []).join(' ')}`.toLowerCase();
+const altMatch=(p,search)=>search && !ownText(p).includes(search)?(p.alts ?? []).find(a=>nameText(a).includes(search)):null;
 function showPresence() {
   const toggle=el('presence'),{label,title}=PRESENCE[presence];toggle.dataset.presence=presence;toggle.title=title;toggle.setAttribute('aria-label',title);
   if(toggle.textContent!==label)toggle.textContent=label;
@@ -577,7 +578,7 @@ function renderBoard() {
 function renderCharacters() {
   const search=el('character-filter').value.trim().toLowerCase(),order=characterSort;
   document.querySelectorAll('[data-character-sort]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.characterSort===order)));
-  const all=data?.characters ?? [],matching=all.filter(r=>shown(!!r.online) && `${r.label} ${r.channel} ${(r.previous_usernames ?? []).join(' ')}`.toLowerCase().includes(search));
+  const all=data?.characters ?? [],matching=all.filter(r=>shown(!!r.online) && `${nameText(r)} ${r.channel} ${(r.previous_usernames ?? []).join(' ')}`.toLowerCase().includes(search));
   showJobCounts(matching.map(r=>r.job));
   const filtered=matching.filter(r=>jobMatches(r.job));
   filtered.sort((a,b)=>(order==='level'?(b.level ?? -1)-(a.level ?? -1):order==='name'?a.label.localeCompare(b.label):
@@ -1459,7 +1460,7 @@ function renderRoster() {
     const track=el('roster-track'),left=track.scrollLeft,focused=document.activeElement?.closest?.('#roster a');
     const focus=focused && [focused.dataset.character,focused.closest('#roster-list')?'roster-list':'roster-track'];
     track.replaceChildren(...roster.map(r=>rosterLink(r,viewing,'roster-chip')));track.scrollLeft=left;
-    el('roster-list').replaceChildren(...roster.map(r=>{const item=node('li');item.dataset.name=r.label.toLowerCase();item.append(rosterLink(r,viewing,'roster-option'));return item;}));
+    el('roster-list').replaceChildren(...roster.map(r=>{const item=node('li');item.dataset.name=nameText(r);item.append(rosterLink(r,viewing,'roster-option'));return item;}));
     el('roster-all').hidden=roster.length<7;
     el('roster-count').textContent=`All ${roster.length}`;el('roster-count').setAttribute('aria-label',`All ${roster.length} characters`);
     filterRoster();

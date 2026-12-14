@@ -20,6 +20,11 @@ start a second coordinator against the running tracker's database or log root.
 
 ## Architecture and safety
 
+The optional **Reviewed name disambiguation** section in Configure handles
+manually confirmed I/l collisions with distinct job families, and publishes their
+reviewed search aliases. It uses the existing settings JSON, audit and capture
+reconciliation without a schema migration. [Setup and limits](reviewed-character-names.md).
+
 Schema **11** adds `streamer_capture` (desired settings and new-character identity
 state), `streamer_roster_events` (configuration audit), `streamer_runtime` (observed
 status/heartbeat), and `streamer_roster_bootstrap` (one-time import receipt). Existing

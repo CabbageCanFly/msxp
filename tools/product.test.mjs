@@ -1470,6 +1470,23 @@ test('large rosters stay one row and add a searchable list of every character',a
   const six=page('player',server([body(many.slice(0,6))]).fetch);await settle();assert.equal(six.elements['roster-all'].hidden,true);
 });
 
+test('reviewed I/l aliases search Characters and the profile roster without changing canonical labels',async()=>{
+  const pair=[{...ALPHA,label:'CharAl',search_aliases:['CharAI'],channel:'a',online:true},
+    {...BETA,label:'CharAI',search_aliases:['CharAl'],channel:'a',online:false}];
+  const list=page('board',server([{characters:[...pair,{id:9,label:'CharAl',channel:'b'}]}]).fetch,'?mode=characters');await settle();
+  for(const [search,expected] of [['charai',2],['charal',3],['unrelated',0]]){
+    list.elements['character-filter'].value=search;list.run('renderCharacters()');
+    assert.equal(list.elements.entries.children.length,expected);
+  }
+  const many=[...pair,...Array.from({length:6},(_,i)=>({id:10+i,label:`Other${i}`,current:false}))];
+  const profile=page('player',server([body(many)]).fetch);await settle();
+  for(const search of ['charai','charal']){
+    profile.elements['roster-search'].value=search;profile.elements['roster-search'].listeners.input();
+    assert.equal(profile.elements['roster-list'].children.filter(item=>!item.hidden).length,2);
+  }
+  assert.deepEqual(Array.from(profile.run('roster.slice(0,2).map(r=>r.label)')),['CharAl','CharAI']);
+});
+
 for(const view of ['player','overlay'])test(`${view} renders a validated level floor as the display level`,()=>{
   const p=page(view),evidence={value:67,status:'validated_level_floor',reason:'validated_level_floor',trusted:false};
   p.render(player({display_level:{value:67,status:'validated_level_floor',evidence,timestamp:'2026-01-01T00:00:00Z',age_seconds:1}}));
@@ -2736,6 +2753,18 @@ test('streamer search finds a channel by its other characters and names the one 
   assert.deepEqual(p.elements.entries.children.map(r=>r.dataset.channel),['a']);
   assert.equal(line().length,2);assert.equal(line()[1].textContent,'also SideKick · Lv. 31');assert.equal(line()[1].title,'ttv/a also plays SideKick (Lv. 31)');
   p.elements['character-filter'].value='a';p.run('renderBoard()');assert.equal(line()[1].className,'channel');  // Its own channel matched.
+});
+
+test('reviewed search aliases match only their streamer and show the canonical alt name',()=>{
+  const p=page('board');
+  p.context.fixtures=[player({channel:'a',character:{id:2,label:'CharAl',search_aliases:['CharAI']}}),
+    player({channel:'b',character:{id:3,label:'CharAl'}})];
+  p.elements['character-filter'].value='charai';p.run('data={players:fixtures};renderBoard()');
+  assert.deepEqual(p.elements.entries.children.map(row=>row.dataset.channel),['a']);
+  p.context.fixtures=[player({channel:'a',alts:[{id:7,label:'CharAI',level:14,search_aliases:['CharAl']}]}),player({channel:'b'})];
+  p.elements['character-filter'].value='charal';p.run('data={players:fixtures};renderBoard()');
+  assert.deepEqual(p.elements.entries.children.map(row=>row.dataset.channel),['a']);
+  assert.equal(p.elements.entries.children[0].children[2].children[1].textContent,'also CharAI · Lv. 14');
 });
 
 test('Esc leaves the search box and keeps the search',()=>{

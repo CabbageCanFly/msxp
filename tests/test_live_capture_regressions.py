@@ -64,7 +64,8 @@ def test_saved_stream_recognition_and_rejection(readers,case):
         def frame(self,**kw):return Frame(encoded.getvalue(),1,time.monotonic(),datetime.now(timezone.utc).isoformat())
         def close(self):pass
     expected=case['expected'];pool,resident,requirements=readers
-    identity=IdentityCapture('streamer_a',confirmed=expected.get('confirmed_name')) if 'name' in expected else None
+    identity=IdentityCapture('streamer_a',confirmed=expected.get('confirmed_name'),
+                             reviewed_names=expected.get('reviewed_names', ())) if 'name' in expected else None
     args=SimpleNamespace(timeout=10,max_age=600,ocr_timeout=30,ocr_python=OCR,save_crops=False,
         output=ROOT/'private/not-written.jsonl',experimental_neural_level=True,layout_first_hud=True)
     result=capture_attempt(args,Source('file',str(path)),requirements,1,session_factory=Session,
@@ -110,3 +111,5 @@ def test_saved_stream_recognition_and_rejection(readers,case):
         if expected.get('discovery_name'):assert name_evidence(result)['name']==expected['name']
         if 'job' in expected:
             assert evidence['job']['job']==expected['job'] and evidence['job']['score']>=.9
+        if 'resolved_name' in expected:
+            assert name_evidence(result,rules=expected['reviewed_names'])['name']==expected['resolved_name']

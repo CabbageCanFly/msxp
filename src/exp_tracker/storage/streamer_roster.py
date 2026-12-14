@@ -20,7 +20,8 @@ from ..ocr.models import PLACEHOLDER_CHARACTER
 # The legacy authorized column remains for database compatibility, not as a capture control.
 FLAGS = ('tracking_enabled','public_visible','automatic_characters')
 DEFAULTS = dict(interval=20, quality='best', timeout=20, max_age=15, ocr_timeout=10,
-                experimental_neural_level=False, save_crops=False, discover_characters=True, capture_1440p=False)
+                experimental_neural_level=False, save_crops=False, discover_characters=True, capture_1440p=False,
+                reviewed_names=[])
 
 
 def ready(store):
@@ -90,6 +91,21 @@ def selectable_character(store, channel, cid):
 
 
 def validate_policy(store, value):
+    from ..identity.reviewed_names import validate, family
+    rules = validate(value.get('reviewed_names', []))
+    if rules and not value['automatic_characters']:
+        raise ValueError('reviewed names require automatic character recognition')
+    existing = store.db.execute('SELECT id FROM streamers WHERE login=?', (value['channel'],)).fetchone()
+    if existing:
+        invalid = store.invalidated_characters(existing['id'])
+        for row in rules:
+            found = store.db.execute('SELECT id,label FROM characters WHERE streamer_id=? AND label=? COLLATE NOCASE',
+                                    (existing['id'], row['name'])).fetchall()
+            if len(found) > 1 or found and (found[0]['label'] != row['name'] or found[0]['id'] in invalid):
+                raise ValueError('reviewed name is duplicated, invalidated or has a different saved spelling')
+            job = store.character_job(found[0]['id']) if found else None
+            if job and family(job['job']) not in (None, row['family']):
+                raise ValueError('reviewed family conflicts with the saved character job')
     for k in FLAGS+('experimental_neural_level','save_crops','discover_characters','capture_1440p'):
         if type(value.get(k)) is not bool:raise ValueError(f'{k} must be an explicit boolean')
     for k,low,high in (('interval',5,300),('timeout',1,30),('max_age',1,30),('ocr_timeout',1,30)):
@@ -154,6 +170,10 @@ def commit(store, plan):
                 raise ValueError('character changed since preview; review again')
         value=plan['after']; validate_policy(store,value)
         sid=store.add_channel(plan['channel'])
+        for row in value['reviewed_names']:
+            cid=store.add_character(plan['channel'],row['name'])
+            if store.character_job(cid) is None:
+                store.set_character_job(cid,row['family'],source='manual_admin',evidence=dict(roster_event=plan['event_id']))
         revision=(plan['before'] or {}).get('revision',0)+1
         identity=dict(type='character_discovery',scope_id=f'roster-discovery:{sid}',started=False,verified=False,risk=None)
         store.db.execute('''INSERT INTO streamer_capture VALUES(?,?,?,?,?,?,?,?,?,?)

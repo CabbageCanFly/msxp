@@ -29,6 +29,10 @@
       <label class="check"><input id="streamer-automatic_characters" type="checkbox">Recognize and switch characters automatically</label>
       <label class="check"><input id="streamer-discover_characters" type="checkbox">Allow automatic discovery of new characters</label>
       <p class="muted">With automatic switching enabled, turn discovery off to track only saved characters. Unknown names hold EXP tracking until a saved character is recognized. This does not remove previously saved guests. For a genuine new character, temporarily enable discovery during confirmed gameplay, then turn it off again.</p>
+      <details><summary>Reviewed name disambiguation</summary>
+        <label>Canonical name | first-job family<textarea id="streamer-reviewed-names" rows="4" maxlength="2000" placeholder="CharAl | Rogue&#10;CharAI | Magician" aria-describedby="reviewed-name-help"></textarea></label>
+        <p id="reviewed-name-help" class="muted">Leave blank to disable. After reviewing the spelling and gameplay, list each I/l look-alike name with Swordsman, Magician, Archer or Rogue, one per line. Saving registers missing characters. Each group needs different families; later job advancements stay in that family. Ambiguous readings are held. Listed spellings also work as search aliases for each other.</p>
+      </details>
       <label id="streamer-character-field" hidden>Selected character<select id="streamer-selected-character"></select></label>
       <p id="streamer-character-help" class="muted" hidden>Pause tracking to select or confirm a saved character. Saving a selection confirms who to track, including while offline. Tracking and discovery stay as you set them.</p>
       <div class="fields">

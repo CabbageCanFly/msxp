@@ -58,6 +58,8 @@ The archived investigations below record the workload and revision behind each m
 
 ## Capture and OCR
 
+- [Reviewed I/l character names](reviewed-character-names.md): per-streamer identity exceptions and search aliases
+
 - [Layout-first HUD recognition](layout-first-hud.md) · [Merged HP/MP labels in 720p HUDs](720p-hud-label-recovery.md)
 - [Capture performance](capture-performance.md) · [Staggered capture and resident Tesseract](performance-integration.md)
 - [Character-name OCR](character-name-ocr.md) · [Level badge digits](badge-digits.md)

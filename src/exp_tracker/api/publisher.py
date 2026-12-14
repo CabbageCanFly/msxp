@@ -30,6 +30,8 @@ from ..history.diagnostics import Diagnostics, due, operation
 from ..history.product import refresh, tracked_statistics
 from ..storage.store import Store, utc
 from ..storage import streamer_aliases
+from ..storage import streamer_roster
+from ..identity import reviewed_names
 from ..twitch.twitch_probe import outside_maplestory
 
 PRESENT_SECONDS = 1  # A presented body is reused for at most this long.
@@ -47,7 +49,7 @@ PRIVATE_FIELDS = frozenset({
     'updated_at', 'next_due_at', 'expected_completion_seconds', 'requested_interval_seconds',
     'actual_interval_seconds', 'skipped_deadlines',
     'excluded', 'holes', 'latest_endpoint', 'last_observed_eta', 'eligibility_checks',
-    'evidence_counts', 'published_alternatives'})
+    'evidence_counts', 'published_alternatives', 'reviewed_identity'})
 CHARACTER_ONLY = ('current_level_windows', 'tracked_current_level_windows')  # Only the character page's level toggle reads them.
 BOARD_WINDOWS = ('5', '10', '15', '30')  # The Streamers list's window buttons (tracker.html).
 BOARD_FIELDS = ('channel', 'character', 'source_kind', 'twitch', 'age_seconds', 'stale', 'stale_after_seconds',
@@ -163,6 +165,7 @@ class Publisher:
         self.entries = {}; self.heads = []; self.truncated = False; self.statuses = {}
         self.visibility = {}
         self.username_aliases = {}; self.previous_usernames = {}
+        self.character_aliases = {}
         self.channel_views = {}; self.directory_logins = set()
         self.generation = 0; self.failures = {}; self.wanted = set()
         self.cards = {}  # Card cache owned by the refresher (see Diagnostics.card).
@@ -334,10 +337,33 @@ class Publisher:
 
     def refresh_aliases(self, store):
         aliases=streamer_aliases.load(store)
+        character_aliases = {}
+        for row in streamer_roster.entries(store) if streamer_roster.ready(store) else ():
+            if not row['reviewed_names']:continue
+            invalid = store.invalidated_characters(row['streamer_id'])
+            valid = {label for cid,label in store.db.execute('SELECT id,label FROM characters WHERE streamer_id=?',
+                     (row['streamer_id'],)) if cid not in invalid}
+            names = {}
+            for rule in row['reviewed_names']:
+                if rule['name'] not in valid:continue
+                matches = [name for name in reviewed_names.aliases(row['reviewed_names'], rule['name']) if name in valid]
+                if matches:names[rule['name'].casefold()] = matches
+            if names:character_aliases[row['channel']] = names
         with self.lock:
+            if character_aliases != self.character_aliases:
+                self.character_aliases = character_aliases
+                self.generation += 1
             if aliases!=self.username_aliases:
                 self.username_aliases=aliases;self.previous_usernames=streamer_aliases.previous(aliases)
                 self.generation+=1
+
+    def alias_character(self, channel, character):
+        if character is None:return None
+        row = dict(character)
+        row.pop('search_aliases', None)
+        aliases = self.character_aliases.get(channel, {}).get(row['label'].casefold())
+        if aliases:row['search_aliases'] = list(aliases)
+        return row
 
     def canonical(self, channel, query):
         with self.lock:return streamer_aliases.canonical(self.username_aliases,channel,query)
@@ -555,6 +581,7 @@ class Publisher:
         value = tracked_statistics(value, entry['public']['tracked'], now=now, pace_as_of=datetime.fromisoformat(card['recent_as_of']),
             current_level=character_page)
         value['activity'] = public(value['activity'])  # The coordinator's runtime state joins at presentation.
+        value['character'] = self.alias_character(card['channel'], value.get('character'))
         previous=self.previous_usernames.get(card['channel'])
         if previous:value['previous_usernames']=list(previous)
         if entry.get('restored'):value['publication']=dict(state='restored',computed_at=entry['built_at'],updating=True)
@@ -580,7 +607,8 @@ class Publisher:
                     value['publication']=dict(state='restored',computed_at=entry['built_at'],updating=True)
                 for field in CHARACTER_ONLY:value.pop(field, None)
                 # The channel's other characters, so the list's search finds every character without the Characters view.
-                alts = [{k: r[k] for k in ('id', 'label', 'level', 'job') if k in r} for r in entry.get('roster', ()) if not r['current']]
+                alts = [self.alias_character(head['login'], {k: r[k] for k in ('id', 'label', 'level', 'job') if k in r})
+                        for r in entry.get('roster', ()) if not r['current']]
                 if alts:value['alts'] = alts
                 players.append(value)
             rows = [board(p) for p in broadcast(players, statuses, now)]
@@ -615,6 +643,7 @@ class Publisher:
                     h['login'] not in self.entries or self.entries[h['login']].get('restored'))]
                 truncated = self.truncated
                 for row in rows:
+                    row.update(self.alias_character(row['channel'], row))
                     previous=self.previous_usernames.get(row['channel'])
                     if previous:row['previous_usernames']=list(previous)
             return encode(dict(characters=rows, warming=warming, served_at=utc(now), truncated=truncated, poll_seconds=2, experimental=True))
@@ -660,7 +689,7 @@ class Publisher:
         """Saved EXP times from published summaries; never mistake a HUD sighting for an EXP update."""
         with self.lock:
             head = next((h for h in self.heads if h['login'] == channel), None)
-            return [dict(row, last_exp_at=((self.summary(head, row['id'], now) if head else {}).get('reading') or {}).get('timestamp'))
+            return [dict(self.alias_character(channel, row), last_exp_at=((self.summary(head, row['id'], now) if head else {}).get('reading') or {}).get('timestamp'))
                 for row in entry['roster']]
 
     def missing_summaries(self, now):
@@ -731,6 +760,7 @@ class Publisher:
             value = refresh(found['public']['player'], now=now, activity=dict(state='historical_session'))
             value = tracked_statistics(value, found['public']['tracked'], now=now, pace_as_of=datetime.fromisoformat(found['card']['recent_as_of']))
             value.update(activity=public(value['activity']), twitch=dict(status='not_applicable', reason='inactive_character'))
+            value['character'] = self.alias_character(channel, value.get('character'))
             previous=self.previous_usernames.get(channel)
             if previous:value['previous_usernames']=list(previous)
             return self.sections(dict(player=value, roster=self.roster(channel, entry, now), view=dict(character_id=character, current=False)), found, held, now)

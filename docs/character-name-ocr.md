@@ -1,5 +1,10 @@
 # Offline character-name OCR
 
+For manually confirmed names with identical I/l pixels, see
+[reviewed name disambiguation](reviewed-character-names.md). It is off by default
+and uses the streamer's reviewed canonical names plus fresh job evidence; raw OCR
+and matching for other streamers stay unchanged.
+
 ## Bottom-edge name crops (2026-12-04)
 
 The automatic status-name crop now trims bottom overflow up to the larger of

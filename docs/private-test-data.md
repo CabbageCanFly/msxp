@@ -161,6 +161,16 @@ gameplay. That is the one way to publish real frames.
 
 ## Adding new private test data
 
+The reviewed I/l collision set (2026-12-13) contains three visually checked native
+1080p frames and an extension manifest in
+`samples/live-regression/reviewed-name-collision/`. They show the same ambiguous
+name glyph with a Magician job at level 15; the private manifest keeps expected raw
+OCR and operator-supplied canonical spelling separate. The public regression checks
+both through the normal reader and reviewed-name resolver. The files are backed up
+in private fixture commit `b50c97c8` (published separately by the owner). Regenerate
+only from equivalent reviewed footage; the canonical spelling cannot be recovered
+from the identical glyph alone.
+
 This code repository is public; the real-footage fixtures live in the separate, private
 `msxp-test-data` repository. The steps below apply if you have access to it. Without access, skip
 them: the matching tests skip and the public suite stays green. A fork can keep its own private data

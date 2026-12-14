@@ -17,6 +17,7 @@ from ..ocr.name_glyphs import validated as glyph_name, MIN_SCORE as GLYPH_MIN_SC
 from ..ocr.parsing import parse_level
 from ..evidence.diagnostic_log import observation
 from ..storage.store import utc
+from . import reviewed_names
 
 MAX_AUTOMATIC_CHARACTERS = 16
 NAMED_LEVEL_UP_SECONDS = 600  # Fresh identity on both votes allows a longer wait for an idle, newly leveled character.
@@ -78,7 +79,7 @@ def fingerprint(record):
     return hashlib.sha256(encoded(record).encode()).hexdigest()
 
 
-def name_evidence(record, *, cached=False):
+def name_evidence(record, *, cached=False, rules=()):
     value = record.get('character_name', {}).get('evidence', {})
     name, score = value.get('name'), value.get('score')
     raw = value.get('raw') or {}
@@ -104,6 +105,10 @@ def name_evidence(record, *, cached=False):
     digest = value.get('pixel_sha256')
     if not isinstance(digest, str) or len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest):
         return None
+    resolved = reviewed_names.resolve(value, rules)
+    if resolved:
+        if resolved['status'] != 'resolved':return None
+        name = resolved['name']
     return dict(name=name, score=score, pixel_sha256=digest, received_at=value['received_at'], box=value.get('box'))
 
 
@@ -113,7 +118,7 @@ def independent(before, after, *, max_seconds=CONFIRM_GAP_SECONDS):
                          datetime.fromisoformat(before['received_at'])).total_seconds() <= max_seconds)
 
 
-def level_evidence(record, *, floor=None, character_name=None):
+def level_evidence(record, *, floor=None, character_name=None, rules=()):
     if not record.get('current') or record.get('localization', {}).get('count') != 1:
         return None
     row = observation(record)
@@ -130,7 +135,7 @@ def level_evidence(record, *, floor=None, character_name=None):
     agreed=(projected['experimental_level']['status']=='agreement' and
             (row.get('neural_level') or {}).get('score',0)>=NEURAL_SEED_SCORE)
     informative=bool(full and int(full['exp'])>0 and float(full['percentage'])>0)
-    name=name_evidence(record)
+    name=name_evidence(record, rules=rules)
     named_levelup=bool(floor is not None and level==floor+1 and full
         and float(full['percentage'])*100 < WRAP_TO_BP
         and name and same_character_name(name['name'],character_name)
@@ -199,10 +204,10 @@ def release_held(store, character, low, high, at, proof):
     return released
 
 
-def reset_vote(record, normalized, claims, label, floor):
+def reset_vote(record, normalized, claims, label, floor, *, rules=()):
     """This frame's vote for a recreated character, or None: the right name, every level reader on one level at most
     half the old one, and (when read) an EXP pair that fits that level."""
-    name = name_evidence(record)
+    name = name_evidence(record, rules=rules)
     if (not claims or len(set(claims)) != 1 or claims[0] * 2 > floor or not name or not same_character_name(name['name'], label)
             or not normalized['received_at'] or not normalized['frame_sha256'] or record.get('automatic_identity_risk')):
         return None
@@ -223,7 +228,7 @@ def reset_chain(chain, vote):
     return votes + [vote]
 
 
-def guard_level(store, character, record, *, support=None):
+def guard_level(store, character, record, *, support=None, rules=()):
     """Persistent monotone floor with bounded independent level confirmation."""
     if 'level_hold' in record and record.get('current') is False:
         return record
@@ -275,7 +280,7 @@ def guard_level(store, character, record, *, support=None):
                                                 basis='manual_admin', event_id=highest['event_id'])
     normalized = observation(record)
     neural=normalized.get('neural_level') or {}
-    name=name_evidence(record)
+    name=name_evidence(record, rules=rules)
     # '138.54%1' / '[38.54%1' are the same percentage-only HUD with a bracket read as '1'; votes never use its digits.
     bracketed=(normalized['status']=='malformed_or_unavailable'
         and re.fullmatch(r'[\[1][0-9]{1,2}\.[0-9]{2}%[\]1I)]',normalized['raw_text'] or '') is not None)
@@ -296,7 +301,7 @@ def guard_level(store, character, record, *, support=None):
     seen=record.get('character_name',{}).get('evidence',{})
     keeps_votes=bool(safe_frame and pending and pending.get('basis')=='named_neural_percentage'
         and neural.get('level')==pending['level'] and record.get('localization',{}).get('count')==1
-        and seen.get('status')=='candidate' and same_character_name(seen.get('name'),owner['label'])
+        and seen.get('status')=='candidate' and same_character_name((name_evidence(record, cached=True, rules=rules) or {}).get('name'),owner['label'])
         and all(v==pending['level'] for v in reads_above(record,floor)))
     # A reader below the floor that this frame's own strict EXP pair contradicts misread the digits
     # (Tesseract read Lv. 19 as 13 twice); it is no regression, and the frame is judged without it.
@@ -305,7 +310,7 @@ def guard_level(store, character, record, *, support=None):
                if floor and v is not None and v < floor and strict and consistency(strict, v)['status'] == 'invalid']
     judged = {**record, **dict.fromkeys(misread)}  # Evaluation only; the stored record keeps both readings.
     if misread:normalized = observation(judged)
-    qualified = level_evidence(judged,floor=floor,character_name=owner['label'])
+    qualified = level_evidence(judged,floor=floor,character_name=owner['label'],rules=rules)
     if qualified and qualified['basis'] in ('named_normal_level_up','agreement'):qualified['session_id']=session_id
     def cast(prev):
         """Add this frame's vote to prev's chain; returns (floor, proof, pending, reason)."""
@@ -334,7 +339,7 @@ def guard_level(store, character, record, *, support=None):
                          (qualified or {}).get('level')) if v is not None]
     reset = None
     if floor and any(v < floor for v in claims) and store.resets_allowed(character):
-        vote = reset_vote(record, normalized, claims, owner['label'], floor)
+        vote = reset_vote(record, normalized, claims, owner['label'], floor, rules=rules)
         if vote is None:  # Not a clean vote: held, and any chain waits for the next one.
             reason = 'level_regression'
         else:
@@ -383,10 +388,10 @@ def guard_level(store, character, record, *, support=None):
             and not record.get('automatic_identity_risk')
             and all(v==pending['level'] for v in claims)
             and normalized['visual_level'] is None
-            and (named_pending or (same_character_name((name_evidence(record) or {}).get('name'),owner['label'])
+            and (named_pending or (same_character_name((name_evidence(record, rules=rules) or {}).get('name'),owner['label'])
                 and (normalized.get('neural_level') or {}).get('score',0)>=NEURAL_SEED_SCORE
                 and (normalized.get('neural_level') or {}).get('preprocessing')=='neutral4'))
-            and (not name_evidence(record) or same_character_name(name_evidence(record)['name'],owner['label']))
+            and (not name_evidence(record, rules=rules) or same_character_name(name_evidence(record, rules=rules)['name'],owner['label']))
             and consistency(full_reading(normalized),pending['level'])['status']!='invalid'):
         reason='level_confirmation_pending'  # An unreadable vote neither confirms nor refreshes the original evidence.
     elif neural_percentage:
@@ -468,6 +473,26 @@ class AutonomousCharacters:
             adopted = state(self.store, streamer['id'])
             from ..storage.streamer_roster import discovery_state, save_identity, entry
             roster = entry(self.store, login)
+            rules = roster['reviewed_names'] if roster else []
+            record = deepcopy(record)
+            record.pop('reviewed_identity', None)  # Only the writer's current reviewed policy may supply this proof.
+            resolution = reviewed_names.resolve(record.get('character_name', {}).get('evidence', {}), rules, selected=selected)
+            if resolution and resolution['status']=='resolved' and not name_evidence(record, cached=True, rules=rules):
+                resolution.update(status='unresolved', name=None)  # Never release holds using stale, duplicate or competing-HUD proof.
+            run_revision = json.loads(run['configuration_json']).get('roster_revision')
+            if resolution and run_revision is not None and run_revision != roster['revision']:
+                resolution.update(status='unresolved', name=None)  # Drain an old capture without using a newly edited policy.
+            if resolution:
+                record['reviewed_identity'] = dict(resolution, rules=rules, revision=roster['revision'])
+                name = record.setdefault('character_name', {})
+                reasons = name.get('hold_reasons', [])
+                if resolution['status'] != 'resolved':
+                    reasons = [*reasons, 'reviewed_name_unresolved']
+                elif not same_character_name(resolution['name'], selected):
+                    reasons = [*reasons, 'name_mismatch']
+                else:
+                    reasons = [reason for reason in reasons if reason != 'name_mismatch']
+                name.update(hold_reasons=list(dict.fromkeys(reasons)), reading_hold_recommended=bool(reasons))
             discovery = None if adopted else discovery_state(self.store,streamer['id'])
             adopted = adopted or discovery
             identity_scope = 'roster_identity_scope' if discovery else 'existing_adoption_id'
@@ -479,7 +504,12 @@ class AutonomousCharacters:
             # Initial adoption cannot use pre-adoption/manual frames as identity votes.
             if adopted and not adopted['verified'] and (previous or {}).get(identity_scope) != identity_tag:
                 previous = None
-            current_name, prior_name = name_evidence(record), name_evidence(previous or {})
+            current_name, prior_name = name_evidence(record, rules=rules), name_evidence(previous or {}, rules=rules)
+            if resolution:
+                proof = (previous or {}).get('reviewed_identity') or {}
+                if proof.get('revision') != roster['revision'] or proof.get('rules') != rules or proof.get('status') != 'resolved':
+                    prior_name = None  # A newly enabled/edited rule needs two new frames.
+                if resolution['status'] != 'resolved':current_name = None
             switch = bool(current_name and not same_character_name(current_name['name'], selected) and prior_name
                           and same_character_name(prior_name['name'], current_name['name']) and independent(prior_name, current_name))
             summary = None
@@ -493,7 +523,7 @@ class AutonomousCharacters:
                 found = self.db.execute('SELECT id,label FROM characters WHERE streamer_id=? AND label=? COLLATE NOCASE ORDER BY id LIMIT 1', (streamer['id'], target_label)).fetchone()
                 if found:target_label = found['label']
                 count = self.db.execute('SELECT COUNT(*) FROM characters WHERE streamer_id=?', (streamer['id'],)).fetchone()[0]
-                if not found and roster and not roster['discover_characters']:
+                if not found and (resolution or roster and not roster['discover_characters']):
                     switch = False  # Unknown names stay held; saved characters still switch normally.
                 elif not found and count >= MAX_AUTOMATIC_CHARACTERS:
                     switch = False  # Keep the existing mismatch hold; this exceptional case needs an operator.
@@ -522,12 +552,13 @@ class AutonomousCharacters:
                     name.update(reading_hold_recommended=False, hold_reasons=[], identity_conflict=None,
                                 tracking_action='automatic_character_switch')
             # A known mismatch remains a risk through unreadable frames and process restarts.
-            observed = result.get('character_name', {}).get('evidence', {}).get('name')
+            observed = (resolution['name'] if resolution else result.get('character_name', {}).get('evidence', {}).get('name'))
             risk = adopted['risk'] if adopted else (previous or {}).get('automatic_identity_risk')
             if switch or current_name and same_character_name(current_name['name'], selected):
                 risk = None
             elif observed and not same_character_name(observed, selected):
                 risk = observed
+            if resolution and resolution['status'] != 'resolved':risk = 'reviewed_name_unresolved'
             result['automatic_identity_risk'] = risk
             if risk and result.get('current'):
                 name = result['character_name']
@@ -547,8 +578,8 @@ class AutonomousCharacters:
                 name['hold_reasons']=list(dict.fromkeys(name.get('hold_reasons',[])+['character_discovery_pending']))
             result = identity_held(result)
             # Level proof may use the first B frame, but its EXP is never moved out of A's held run.
-            support = level_evidence(previous) if (switch or confirmed_adoption) and previous else None
-            result = guard_level(self.store, target, result, support=support)
+            support = level_evidence(previous, rules=rules) if (switch or confirmed_adoption) and previous else None
+            result = guard_level(self.store, target, result, support=support, rules=rules)
             # A recreated character (opted-in reset) starts a new session, as a switch would, so cards and Pace start over.
             reset = None if switch else (result.get('level_policy') or {}).get('character_reset')
             rotated = bool(reset)
@@ -569,7 +600,7 @@ class AutonomousCharacters:
                                                (target_run, result['index'])).fetchone()[0])
             # A job read counts only for the named character. The job line sits right above the name on the same panel,
             # so a cached HUD's name read qualifies here; votes for a different character still need a full frame.
-            named = current_name or name_evidence(record, cached=True)
+            named = current_name or name_evidence(record, cached=True, rules=rules)
             if not switch and named and same_character_name(named['name'], selected):
                 try:
                     confirm_job(self.store, target, result)
