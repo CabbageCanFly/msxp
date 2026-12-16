@@ -1540,6 +1540,12 @@ if(view==='board') {
     if(typeof saved.onlineFirst==='boolean')onlineFirst=saved.onlineFirst;
     if(Number.isInteger(saved.pageLimit) && saved.pageLimit>PAGE)pageLimit=Math.min(saved.pageLimit,PAGE*40);
     if(Array.isArray(saved.jobFilter))jobFilter=[...new Set(saved.jobFilter.filter(p=>p && JOB_FILTERS.has(p)))];
+    // Coming back draws the rows the list last showed (ages moved on) instead of an empty list until the first poll.
+    const held=(()=>{try {return JSON.parse(sessionStorage.getItem('player-list-rows'));} catch {return null;}})(),away=Date.now()-held?.at;
+    if(held?.mode===boardMode && held.data && away>=0 && away<600000){
+      data=held.data;receivedAt=performance.now()-away;
+      queueMicrotask(()=>{renderBoard();delete document.body.dataset.loading;});  // Once the rest of this script has run.
+    }
   }
   buildJobFilter();showJobFilter();
   el('job-panel').addEventListener('change',event=>{  // Ticking adds a pick, unticking removes it; the menu stays open.
@@ -1562,6 +1568,7 @@ if(view==='board') {
     const board={mode:boardMode,sort,characterSort,presence,windowMinutes,search:el('character-filter').value,jobFilter,pageLimit,onlineFirst};
     try {history.replaceState({...history.state,board},'');} catch {}
     try {sessionStorage.setItem('player-list',JSON.stringify(board));} catch {}
+    try {if(data && !failed)sessionStorage.setItem('player-list-rows',JSON.stringify({mode:shownMode,data,at:Date.now()-(performance.now()-receivedAt)}));} catch {}
   });
   document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>selectBoard(button.dataset.mode)));
   el('character-filter').addEventListener('input',renderBoard);
