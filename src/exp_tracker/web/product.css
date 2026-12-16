@@ -356,6 +356,11 @@ html:not([data-api]) :is(.local-link, .local-tab) { display:none; }
 .reading-info .about-tab:hover:not(:disabled) { border-color:var(--line); background:linear-gradient(#3a475f,#303b50); color:#fff; }
 .masthead .about-icon { display:none; place-items:center; margin-left:auto; width:40px; height:40px; min-height:0; padding:0; border-color:#56637d66; border-radius:var(--radius); background:#232c3e90; color:var(--text-soft); }
 @media(max-width:650px) { .about-tab { display:none; } .masthead .about-icon { display:grid; } }
+/* Installed app only (share-link.js adds it): the About chip's twin, just before it. */
+.masthead .share-icon { display:grid; place-items:center; margin-left:auto; width:40px; height:40px; min-height:0; padding:0; border-color:#56637d66; border-radius:var(--radius); background:#232c3e90; color:var(--text-soft); }
+.masthead .share-icon[data-copied=true] { color:#ffd68c; }
+.masthead .share-icon ~ .about-icon { margin-left:0; }
+.share-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 /* Bookmark tabs on the first panel's top edge, as the live pages' About. The scenery toggle is a small,
    plain icon tab beside it (a switch, not a second menu): gold picture when on, dim when off. Phones hide
    both for the masthead chip. */
