@@ -17,7 +17,7 @@ def test_only_whole_numeric_levels_no_repair(levels,text):
     assert levels.numeric_level(text) is None
 
 
-@pytest.mark.parametrize('text,value',[('51',51),('63',63),('40',40),(' 9 ',9),('200',200)])
+@pytest.mark.parametrize('text,value',[('51',51),('63',63),('40',40),(' 9 ',9),('100',100)])
 def test_numeric_levels_are_candidates_not_proof(levels,text,value):
     assert levels.numeric_level(text)==value
     assert levels.score(text,value)=='correct_numeric'

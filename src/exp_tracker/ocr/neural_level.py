@@ -3,6 +3,7 @@
 import re
 
 from PIL import Image, ImageChops, ImageOps
+from .parsing import MAX_LEVEL
 
 VARIANTS = ('rgb2', 'rgb4', 'neutral4')
 
@@ -23,4 +24,4 @@ def numeric_level(text):
     if not isinstance(text, str) or not re.fullmatch(r'[1-9][0-9]{0,2}', text.strip()):
         return None
     level = int(text.strip())
-    return level if 1 <= level <= 200 else None
+    return level if 1 <= level <= MAX_LEVEL else None

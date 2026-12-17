@@ -27,8 +27,11 @@ EXP/hour and endpoint gains through the existing shared requirement lookup.
 They remain provisional; estimates never become OCR integers or trusted observations.
 No live database rewrite or schema change is needed. Running processes must load the
 updated code/data; process-local requirement caches do not refresh automatically.
-Levels 100?200 remain recognizable, but conversions needing their unpublished
-requirements still abstain. No formula is extrapolated beyond the published table.
+Level 100 is the highest reachable level. Since 2026-12-17 every reader and level check stops at
+`MAX_LEVEL = 100` (`ocr/parsing.py`): a higher badge, such as a private server streamed under the
+MapleStory category, reads as unavailable and can neither create nor show a character. Earlier,
+levels up to 200 were recognized and one such stream got a Lv. 189 character. If a game update raises
+the cap, change that one constant and add the new requirements. No formula is extrapolated beyond the published table.
 The source agreement is not independent in-game verification. Earlier results below
 refer to the older snapshot unless stated otherwise.
 

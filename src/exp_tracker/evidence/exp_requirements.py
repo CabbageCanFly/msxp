@@ -5,6 +5,8 @@ from importlib.resources import files
 import hashlib
 import json
 
+from ..ocr.parsing import MAX_LEVEL
+
 
 @cache
 def community_table():
@@ -23,7 +25,7 @@ def requirement(level):
     data, sha = community_table()
     result = dict(level=level, version=data['version'], sha256=sha, to_next=None,
                   published_alternatives={}, trusted=False, authoritative=False)
-    if type(level) is not int or not 1 <= level <= 200:
+    if type(level) is not int or not 1 <= level <= MAX_LEVEL:
         return {**result, 'status': 'invalid_or_unavailable_level'}
     if str(level) in data['to_next']:
         return {**result, 'status': 'community_provisional', 'to_next': data['to_next'][str(level)]}

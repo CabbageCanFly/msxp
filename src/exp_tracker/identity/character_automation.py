@@ -170,7 +170,7 @@ def skip_corroborated(record, level, floor):
 
 def reads_above(record, floor):
     reads = [parse_level(a.get('text') or '') for a in record.get('visual_attempts') or [] if isinstance(a, dict)]
-    return [v for v in reads if v is not None and floor < v <= 200]
+    return [v for v in reads if v is not None and floor < v]  # parse_level already caps at MAX_LEVEL.
 
 
 RELEASE_REASONS = ('level_confirmation_pending', 'unresolved_level_change', 'reset_confirmation_pending')

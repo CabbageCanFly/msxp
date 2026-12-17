@@ -99,7 +99,8 @@ def test_ambiguous_and_hypothesis_split_pairs_never_yield_a_level():
 def test_zero_and_pairs_that_could_need_unsupported_requirements_abstain(exp, pct):
     result = exp_derived(dict(exp=str(exp), percentage=pct))
     assert result['status'] == 'outside_supported_coverage' and result['unique_level'] is None
-    assert requirement(99)['status'] == 'community_provisional' and requirement(150)['status'] == 'missing_requirement'
+    assert requirement(99)['status'] == 'community_provisional' and requirement(100)['status'] == 'missing_requirement'
+    assert requirement(150)['status'] == 'invalid_or_unavailable_level'  # Past MAX_LEVEL.
     assert levels([pair(i, exp, pct) for i in range(1, 5)]) == [None]*4
 
 

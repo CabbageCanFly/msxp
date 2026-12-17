@@ -72,11 +72,10 @@ def test_level_up_uses_requirement_and_current_level_uses_its_observed_endpoints
     assert window(multiple,90)['gain']['approximate']==requirement(70)['to_next']+400
 
 
-def test_missing_transition_table_is_explicit_but_current_numeric_level_still_works():
-    rows=[point(1,0,100,'0.01',level=100),point(2,30,200,'0.01',level=101),point(3,60,300,'0.01',level=101)]
-    w=window(rows,60)
-    assert w['gain']['approximate']==100  # Unknown transition excluded; valid level-101 interval remains.
-    assert window(rows,60,level=101,current=True)['gain']['approximate']==100
+def test_level_100_numeric_gain_works_and_readings_past_the_cap_do_not():
+    rows=[point(1,0,100,'0.01',level=100),point(2,30,200,'0.01',level=100),point(3,60,300,'0.01',level=101)]
+    assert window(rows,60)['gain']['approximate']==100  # Level 100 has no next requirement; 101 is past MAX_LEVEL.
+    assert window(rows,60,level=100,current=True)['gain']['approximate']==100
 
 
 def test_exp_loss_does_not_reduce_earned_gain_in_longer_windows():

@@ -25,7 +25,7 @@ can only confirm a level from the badge, waited for five neural votes. Measured 
    dropped. The ink is scaled to 12 px tall, centred in a 12x12 grid and normalised. Scaling
    each digit to its own height makes 720p, 1080p and resized game windows look alike.
 3. A linear softmax over the 144 values gives each digit's probability. Every tile's top
-   digit must reach 0.9; the level must be 1-200 without a leading zero.
+   digit must reach 0.9; the level must be 1-100 (`MAX_LEVEL`) without a leading zero.
 
 Reading a badge takes about 0.4 ms in pure Python (Pillow only).
 

@@ -248,7 +248,7 @@ def test_no_progress_fabricated_with_unknown_transition_requirements(tracking):
         save(d,'run',index,seconds,100,level=level,full=True,
              neural_level=dict(level=level,text=str(level),status='numeric_candidate',score=.99))
     result=d.rolling_history('alpha',now=at(60))
-    assert result['tracked_exp']==before and len(result['chart_intervals'])==1
+    assert result['tracked_exp']==before and 101 not in [i['level'] for i in result['chart_intervals']]
 
 
 def test_current_level_filter_uses_manual_level_immediately_without_capture(tracking):

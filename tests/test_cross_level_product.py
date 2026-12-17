@@ -108,13 +108,11 @@ def test_mixed_numeric_percentage_window_uses_one_endpoint_pair():
     assert old['gain'] is None and old['last_observed_pace']['retained_history']
 
 
-def test_missing_transition_requirement_does_not_hide_current_numeric_gain():
+def test_readings_above_the_level_cap_add_no_gain():
     rows=levels()[:2]+[point(3,40,100,'0.01',level=101),point(4,60,200,'0.02',level=101)]
     snap=snapshot(rows,60);now=NOW+timedelta(seconds=60)
-    w=recent_windows(snap,dict(value=101),now=now)['5']
-    assert w['gain']['approximate']==288  # Known intervals remain valid around an unknown transition.
-    current=recent_windows(snap,dict(value=101),now=now,current_level_only=True)['5']
-    assert current['gain']['approximate']==100 and current['eta'] is None
+    w=recent_windows(snap,None,now=now)['5']
+    assert w['gain']['approximate']==188  # Known intervals remain; level 101 is past MAX_LEVEL and never counted.
 
 
 def test_larger_window_includes_disconnected_new_level_and_gap_time():

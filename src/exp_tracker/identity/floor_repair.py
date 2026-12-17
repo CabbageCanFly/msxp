@@ -9,6 +9,7 @@ import tempfile
 
 from ..history.diagnostics import Diagnostics
 from ..ocr.models import same_character_name
+from ..ocr.parsing import MAX_LEVEL
 from ..evidence.invalidations import Invalidations, MAX_SELECTION, validate_reason
 from ..storage.schema import VERSION, MIGRATION_10
 from ..legacy import CAPTURE_APPLICATION, OWNERSHIP_SUFFIX
@@ -51,8 +52,8 @@ def validate(store, plan):
         if store.db.execute(sql, (cid,)).fetchone():
             raise ValueError('expired or frozen character history cannot be repaired safely by this tool; no changes made')
     level, exp, bp = plan['level'], plan['exp'], plan['percentage_bp']
-    if type(level) is not int or not 1 <= level <= 200 or type(exp) is not int or not 0 <= exp < 2**63:
-        raise ValueError('level must be 1..200 and EXP a nonnegative SQLite integer')
+    if type(level) is not int or not 1 <= level <= MAX_LEVEL or type(exp) is not int or not 0 <= exp < 2**63:
+        raise ValueError(f'level must be 1..{MAX_LEVEL} and EXP a nonnegative SQLite integer')
     if bp is not None and (type(bp) is not int or not 0 <= bp <= 9999):
         raise ValueError('percentage must be 0.00..99.99')
     from ..evidence.manual import corrected_reading

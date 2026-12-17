@@ -75,12 +75,17 @@ def test_grammar_cannot_detect_known_wrong_numbers_or_choose_ambiguous_pixels():
 
 @pytest.mark.parametrize('level,value,status', [(49,655200,'community_provisional'),
     (50,709716,'community_provisional'), (64,1497832,'community_provisional'),
-    (90,11938059,'community_provisional'), (99,9482161548,'community_provisional'), (100,None,'missing_requirement'), (200,None,'missing_requirement')])
+    (90,11938059,'community_provisional'), (99,9482161548,'community_provisional'), (100,None,'missing_requirement')])
 def test_recognition_range_is_independent_of_table(level, value, status):
     lookup = requirement(level)
     assert lookup['status'] == status and lookup['to_next'] == value
     assert not lookup['authoritative'] and not lookup['trusted']
     assert not reading_errors(Reading(level, 100, 25.0))
+
+
+def test_levels_past_the_cap_are_out_of_range():
+    assert requirement(101)['status'] == 'invalid_or_unavailable_level'
+    assert reading_errors(Reading(189, 100, 25.0)) == ['level_out_of_range']
 
 
 def test_table_resolves_published_conflicts_and_preserves_history():
@@ -108,7 +113,8 @@ def test_new_shadow_default_is_portable_public_data_not_a_recognition_cap(monkey
     result = shadow.level_evidence([485273, 32.40], 64, levels)
     assert result['hypotheses']['nearest_half_up']['levels'] == [64]
     assert result['relation'] == 'agreement_not_verification' and result['trusted'] is False
-    assert shadow.level_evidence([100, 1.0], 200, levels)['relation'] == 'unsupported_visual_level'
-    # This archived relation concerns table availability; visual level 200 remains valid.
+    assert shadow.level_evidence([100, 1.0], 100, levels)['relation'] == 'unsupported_visual_level'
+    # This archived relation concerns table availability; visual level 100 (no next requirement) remains valid.
     from exp_tracker.evidence.diagnostic_log import observation
-    assert observation(dict(visual_level=200))['visual_level'] == 200
+    assert observation(dict(visual_level=100))['visual_level'] == 100
+    assert observation(dict(visual_level=101))['visual_level'] is None  # Past MAX_LEVEL.

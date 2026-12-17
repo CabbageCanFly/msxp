@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 import math
 import re
 
+from .parsing import MAX_LEVEL
+
 PLACEHOLDER_CHARACTER = 'PendingOCR'  # Reserved internal identity until name verification.
 SPLIT_W = re.compile('[WwVv][Vv]')
 
@@ -53,7 +55,7 @@ class Reading:
 
 def reading_errors(reading: Reading) -> list[str]:
     errors = []
-    if type(reading.level) is not int or not 1 <= reading.level <= 200:
+    if type(reading.level) is not int or not 1 <= reading.level <= MAX_LEVEL:
         errors.append("level_out_of_range")
     if type(reading.current_exp) is not int or not 0 <= reading.current_exp <= 2**63 - 1:
         errors.append("exp_out_of_range")

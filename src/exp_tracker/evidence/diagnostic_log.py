@@ -12,6 +12,7 @@ import stat
 
 from ..ocr.diagnostic_types import parse_percentage_only, partial_percentage
 from ..ocr.diagnostic_geometry import suspect_crop, overlapping_hud_gap
+from ..ocr.parsing import MAX_LEVEL
 
 MAX_BYTES = 512 * 1024
 MAX_LINE = 64 * 1024
@@ -56,7 +57,7 @@ def raw_text(value):
 def hypothesis(value):
     value = value if isinstance(value, dict) else {}
     levels = value.get('levels')
-    if not isinstance(levels, list) or len(levels) > 200 or any(type(n) is not int or not 1 <= n <= 200 for n in levels):
+    if not isinstance(levels, list) or len(levels) > 200 or any(type(n) is not int or not 1 <= n <= MAX_LEVEL for n in levels):
         return dict(status='unavailable', levels=[])
     status = value.get('status')
     return dict(status=status if status in {'unique', 'ambiguous', 'incompatible', 'unavailable', 'invalid_input'} else 'unknown',
@@ -69,7 +70,7 @@ def neural_level_view(value,visual):
     value=value if isinstance(value,dict) else {}
     text=value.get('text')
     level=value.get('level')
-    valid=(type(level) is int and 1<=level<=200 and isinstance(text,str)
+    valid=(type(level) is int and 1<=level<=MAX_LEVEL and isinstance(text,str)
            and re.fullmatch(r'[1-9][0-9]{0,2}',text.strip()) and int(text.strip())==level)
     status=value.get('status')
     allowed={'numeric_candidate','no_output','ambiguous_output','nonnumeric','invalid_numeric',
@@ -135,8 +136,8 @@ def observation(row):
                 partial_percentage_evidence=partial,
                 raw_text=raw_text(text), raw_text_redacted=text is not None and raw_text(text) is None,
                 exp_ocr_score=score, exp_ocr_eligible=score_eligible,
-                visual_level=visual if type(visual) is int and 1 <= visual <= 200 else None,
-                neural_level=neural_level_view(row.get('neural_level'),visual if type(visual) is int and 1<=visual<=200 else None),
+                visual_level=visual if type(visual) is int and 1 <= visual <= MAX_LEVEL else None,
+                neural_level=neural_level_view(row.get('neural_level'),visual if type(visual) is int and 1<=visual<=MAX_LEVEL else None),
                 visual_status=row.get('visual_status') if row.get('visual_status') in ('available', 'unavailable', 'failed', 'not_run') else 'unknown',
                 neural_status=row.get('neural_status') if row.get('neural_status') in ('single_line', 'no_single_line', 'failed', 'not_run') else 'unknown',
                 visual_attempts=[raw_text(a.get('text')) for a in attempts[:10] if isinstance(a, dict)],

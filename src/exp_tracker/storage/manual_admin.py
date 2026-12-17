@@ -10,6 +10,7 @@ import tempfile
 import uuid
 
 from .store import Store, utc
+from ..ocr.parsing import MAX_LEVEL
 
 
 def percentage(value):
@@ -123,8 +124,8 @@ def main(argv=None):
             return 0
         if args.command in ('set','correct','amend'):
             if args.exp is None and args.percentage is None:raise ValueError('supply --exp and/or --percentage as well as --level')
-            if args.level is not None and not 1<=args.level<=200 or args.exp is not None and not 0<=args.exp<2**63:
-                raise ValueError('level must be 1..200; EXP must be a nonnegative SQLite integer')
+            if args.level is not None and not 1<=args.level<=MAX_LEVEL or args.exp is not None and not 0<=args.exp<2**63:
+                raise ValueError(f'level must be 1..{MAX_LEVEL}; EXP must be a nonnegative SQLite integer')
         read_only=args.command in ('inspect','history')
         context=Store(args.db,read_only=True) if read_only else writable_store(args.db,args.dry_run)
         with context as store:

@@ -10,6 +10,7 @@ import math
 from .exp_consistency import MODES, assess, infer_indexed, requirement_index
 from .exp_requirements import community_table, requirement
 from ..ocr.exp_grammar import interpret_exp
+from ..ocr.parsing import MAX_LEVEL
 
 POLICY = 'experimental_level_v8'
 EXP_DERIVED_POLICY = 'exp_derived_level_v4'
@@ -287,12 +288,12 @@ def level_context(state, when):
 
 def _visual(row):
     value=row.get('visual_level')
-    return value if row.get('visual_status')=='available' and type(value) is int and 1<=value<=200 else None
+    return value if row.get('visual_status')=='available' and type(value) is int and 1<=value<=MAX_LEVEL else None
 
 
 def _neural(row):
     value=row.get('neural_level') or {}; level=value.get('level'); score=value.get('score')
-    valid=(value.get('status')=='numeric_candidate' and type(level) is int and 1<=level<=200
+    valid=(value.get('status')=='numeric_candidate' and type(level) is int and 1<=level<=MAX_LEVEL
         and isinstance(value.get('text'),str) and value['text'].strip()==str(level)
         and value.get('source_complete') is not False and value.get('preprocessing') in (None,'neutral4')
         and type(score) in (int,float) and math.isfinite(score) and 0<score<=1)

@@ -2,11 +2,15 @@
 
 import re
 
+# MapleStory Classic's client defines EXP only through level 99, so 100 is the highest reachable level;
+# a higher badge is another game (e.g. a private server) or a misread (docs/exp-validity-level-policy.md).
+MAX_LEVEL = 100
+
 
 def parse_level(text: str) -> int | None:
     text = re.sub(r"\s+", "", text.upper())
     match = re.fullmatch(r"(?:LV[.:]?)?(\d{1,3})", text)
-    return int(match[1]) if match else None
+    return int(match[1]) if match and 1 <= int(match[1]) <= MAX_LEVEL else None
 
 
 def parse_exp(text: str) -> tuple[int, float] | None:

@@ -18,7 +18,7 @@ matching distances, not confidence probabilities.
 
 The default requires two agreeing thresholds; any matched disagreement or
 ambiguous threshold vetoes the digit. Every digit must pass, with no leading zero,
-and the complete level must be 1–200. Unknown geometry, damaged/clipped tiles,
+and the complete level must be 1–100 (`MAX_LEVEL`). Unknown geometry, damaged/clipped tiles,
 extra orange fragments and incomplete digit families are rejected. A different
 native size requires another complete ten-digit family; a synthetic two-size
 test exercises this bank. There is no Tesseract fallback or temporal smoothing.

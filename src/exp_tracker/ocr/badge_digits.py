@@ -12,6 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 from .diagnostic_geometry import level_tile_box
+from .parsing import MAX_LEVEL
 
 MODEL = Path(__file__).parents[1] / 'data' / 'badge-digits.json'
 GATE = .9  # Every tile's top digit probability; errors began near .6 in cross-stream checks.
@@ -102,6 +103,6 @@ def read_badge(crop, *, gate=GATE):
         if p[digit] < gate:
             return None, dict(reason='unsure', confidence=confidence)
         text += str(digit)
-    if text[0] == '0' or not 1 <= int(text) <= 200:
+    if text[0] == '0' or not 1 <= int(text) <= MAX_LEVEL:
         return None, dict(reason='range', text=text)
     return int(text), dict(reason='read', text=text, confidence=confidence)

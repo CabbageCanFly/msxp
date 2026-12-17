@@ -7,7 +7,8 @@ from exp_tracker.ocr.parsing import parse_exp, parse_level
 
 
 @pytest.mark.parametrize("text,expected", [
-    ("LV. 42", 42), ("1", 1), ("LV:200", 200), (" 83 ", 83),
+    ("LV. 42", 42), ("1", 1), ("LV:100", 100), (" 83 ", 83),
+    ("LV:189", None), ("101", None), ("0", None),  # Classic tops out at 100 (MAX_LEVEL).
     ("S6", None), ("LV 3?", None), ("", None), ("42 12", None),
 ])
 def test_level_parser(text, expected):
