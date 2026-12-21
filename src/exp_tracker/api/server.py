@@ -149,8 +149,12 @@ class Handler(BaseHTTPRequestHandler):
                     if not self.server.site_origin:self.reply(404,{'error':'not_found'});return
                     publisher=self.server.publisher
                     if not publisher.background:publisher.settle()
-                    with publisher.lock:logins=sorted(publisher.directory_logins)
-                    self.reply(200,sitemap(self.server.site_origin,logins),'application/xml',cache='public, max-age=3600')
+                    with publisher.lock:
+                        logins=sorted(publisher.directory_logins)
+                        # Channels still warming up have no published roster yet: listed without <lastmod>.
+                        seen={login:max((r['last_seen_at'] for r in entry.get('roster',()) if r.get('last_seen_at')),default=None)
+                              for login in logins if (entry:=publisher.entries.get(login))}
+                    self.reply(200,sitemap(self.server.site_origin,logins,seen),'application/xml',cache='public, max-age=3600')
                 elif path=='/api/players':
                     # Requests only present published state; inline servers settle it first.
                     publisher=self.server.publisher
@@ -300,10 +304,14 @@ class Handler(BaseHTTPRequestHandler):
     do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = reject_write
 
 
-def sitemap(site, logins):
+def sitemap(site, logins, seen=None):
+    """seen: login -> latest character last_seen_at; it becomes <lastmod>, so search engines recrawl active players first."""
     # The static pages repeat the Pages sitemap, which Google reports it "could not read" on pages.dev.
-    paths = ['/', '/local', '/exp-table', *(f'/stream/{quote(login)}' for login in logins)]
-    urls = ''.join(f'  <url><loc>{site}{path}</loc></url>\n' for path in paths)
+    urls = ''.join(f'  <url><loc>{site}{path}</loc></url>\n' for path in ('/', '/local', '/exp-table'))
+    for login in logins:
+        at = (seen or {}).get(login)
+        lastmod = f'<lastmod>{datetime.fromisoformat(at).astimezone(timezone.utc).date()}</lastmod>' if at else ''
+        urls += f'  <url><loc>{site}/stream/{quote(login)}</loc>{lastmod}</url>\n'
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'.encode()
 
 

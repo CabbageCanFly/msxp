@@ -36,7 +36,7 @@ Unchanged from the same-origin product. Base URL `https://API_HOSTNAME`.
 | `GET /api/players/{ch}?history=H&tracked=T` | As above, omitting `history` / `tracked_history` while the page holds exactly those revisions ([conditional history](vps-readiness.md#conditional-character-history)) |
 | `GET /api/players/{ch}/history` | The tracked packet plus `served_at` |
 | `GET /api/players/{ch}/daily-history?character=ID&days=365` | Compact daily progress; [contract and limits](24h-retention.md#daily-character-snapshots) |
-| `GET /sitemap.xml` | XML sitemap of the frontend's `/`, `/local` and `/exp-table` (Google would not read the Pages sitemap) plus `<first --cors-origin>/stream/{ch}` for every directory channel, cached 1 h; `404 not_found` without `--cors-origin`. The Pages `robots.txt` names it, so search engines find new streamers without a frontend rebuild |
+| `GET /sitemap.xml` | XML sitemap of the frontend's `/`, `/local` and `/exp-table` (Google would not read the Pages sitemap) plus `<first --cors-origin>/stream/{ch}` for every directory channel (`<lastmod>` = the UTC day it was last seen), cached 1 h; `404 not_found` without `--cors-origin`. The Pages `robots.txt` names it, so search engines find new streamers without a frontend rebuild |
 
 Errors are JSON with an `error` field:
 

@@ -399,6 +399,12 @@ def test_shadow_http_follows_completed_appends_without_touching_log(database, tm
         assert len(result['observations']) == 2 and result['source_status'] == 'offline_or_unavailable'
 
 
+def test_sitemap_lastmod_is_the_utc_day_a_player_was_last_seen():
+    body = server.sitemap("https://s.example", ["a", "b"], {"a": "2026-12-20T23:30:00-05:00"}).decode()
+    assert "<loc>https://s.example/stream/a</loc><lastmod>2026-12-21</lastmod>" in body
+    assert "<loc>https://s.example/stream/b</loc></url>" in body  # Not yet published: no date.
+
+
 def test_sitemap_lists_the_directory_player_pages_on_the_configured_frontend(database):
     pages = "https://msxp.pages.dev"
     with server.create_server(database, port=0, public_only=True, cors_origins=[pages]) as httpd:
