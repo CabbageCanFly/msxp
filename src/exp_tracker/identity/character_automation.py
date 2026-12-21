@@ -89,6 +89,8 @@ def name_evidence(record, *, cached=False, rules=()):
     refined = glyph_name(raw_name,value.get('glyph_refinement'))
     # Corroborated in capture, where it may only spell the current name; the full score bar still applies.
     repaired = split_w(raw_name) if value.get('repair') == 'split_w' and raw_name and not refined else None
+    # Capture found no tail under the read's "y" (name_ocr.untailed_y): the raw text with each y spelled v.
+    if value.get('repair') == 'untailed_y' and raw_name and not refined:repaired = raw_name.replace('y', 'v')
     provenance = value.get('provenance') or {}
     if (not record.get('current') or record.get('localization', {}).get('count') != 1 or value.get('status') != 'candidate'
             or value.get('received_at') != record.get('received_at')

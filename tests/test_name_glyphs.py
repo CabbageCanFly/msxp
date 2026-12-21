@@ -114,3 +114,14 @@ def test_split_w_repair_votes_only_for_the_spelling_it_collapses_to(raw,name,sco
     assert bool(name_evidence(value)) is eligible
     evidence.pop('repair')
     assert name_evidence(value) is None
+
+
+@pytest.mark.parametrize('raw,name,score,eligible',[('CharyN','CharvN',.95,True),('CharyN','CharvN',.85,False),
+    ('CharyN','CharwN',.95,False),('CharYN','CharvN',.95,False)])
+def test_untailed_y_repair_votes_only_for_the_v_spelling(raw,name,score,eligible):
+    """Live: repaired reads must clear a mismatch risk left by the misread, or the hold never lifts."""
+    value = record(1,raw,score=score);evidence = value['character_name']['evidence']
+    evidence.update(name=name,repair='untailed_y')
+    assert bool(name_evidence(value)) is eligible
+    evidence.pop('repair')
+    assert name_evidence(value) is None
