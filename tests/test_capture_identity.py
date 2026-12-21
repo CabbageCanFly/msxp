@@ -797,3 +797,36 @@ def test_a_misread_saved_name_gives_way_to_the_spelling_read_more_often():
     values = [inspect(state, index, 'CharTee') for index in range(3)]
     assert all(v['evidence']['name'] == 'CharTee' and 'near_miss_read' not in v['evidence'] for v in values)
     assert values[-1]['suggestion']['pending_switch']['name'] == 'CharTee'
+
+
+def status_name(height=26, tail=False, baseline=17):
+    """A dark crop with letter strokes ending at baseline; tail adds 3 rows under one stroke, like a "y"."""
+    crop = Image.new('RGB', (186, height), (40, 50, 60))
+    for x in range(6, 60, 6):
+        for y in range(5, baseline + 1):crop.putpixel((x, y), (230, 230, 230)); crop.putpixel((x + 1, y), (230, 230, 230))
+    for y in range(baseline + 1, baseline + 4 if tail else baseline + 1):crop.putpixel((30, y), (230, 230, 230))
+    return crop
+
+
+@pytest.mark.parametrize('crop,text,spelled', [
+    (status_name(), 'CharyN', 'CharvN'),  # Live: no tail under the "y" in "CharvN".
+    (status_name(tail=True), 'CharyN', None),  # A real y keeps its spelling.
+    (status_name(height=17, baseline=11), 'CharyN', None),  # Small text: a 1-row tail is not reliable evidence.
+    (status_name(baseline=23), 'CharyN', None),  # The crop ends where a tail would be.
+    (status_name(), 'CharvN', None),
+    (status_name(), 'CharYN', None),  # Capital Y has no tail either.
+])
+def test_a_y_without_its_tail_is_a_v(crop, text, spelled):
+    from exp_tracker.ocr.name_ocr import untailed_y
+    assert untailed_y(crop, text) == spelled
+
+
+def test_untailed_y_read_confirms_the_v_spelling_without_a_retry(monkeypatch):
+    identity = importlib.import_module('exp_tracker.identity.capture_identity')
+    monkeypatch.setattr(identity, 'name_region', lambda *_: dict(box=[10, 10, 196, 36]))
+    image = Image.new('RGB', (1920, 1080), (40, 50, 60)); image.paste(status_name(), (10, 10))
+    state = IdentityCapture('channel', confirmed='Chav'); state.job = state.job_seen = 'Cleric'; calls = []
+    value = state.inspect(dict(current=True, candidate=None, visual_level=None), make_frame(0), image, candidate(),
+                          lambda crop: calls.append(crop) or response('Chay'), {}, max_age=15, clock=lambda: 101)
+    assert len(calls) == 1 and value['evidence']['name'] == 'Chav' and value['hold_reasons'] == []
+    assert value['evidence']['repair'] == 'untailed_y' and value['evidence']['first_read']['text'] == 'Chay'

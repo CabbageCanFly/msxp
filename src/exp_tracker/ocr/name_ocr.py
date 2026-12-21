@@ -51,6 +51,23 @@ def second_look(crop):
     return padded
 
 
+def untailed_y(crop, text):
+    """The status font's lowercase y has a tail below the baseline; v has none. OCR reads a "v" as "y" depending
+    on the crop's margins ("CharvN" as "CharyN", live 2026-12-21), so a name whose "y" has no tail is spelled with "v".
+    Only native-size crops (a real tail spans 3 rows) with all three tail rows inside the crop; else None."""
+    if not isinstance(text, str) or 'y' not in text or crop.height < 24:
+        return None
+    grey = clean_name_crop(crop, binary=True).convert('L')
+    width = grey.width - 3  # The right panel edge is not text.
+    ink = [sum(grey.getpixel((x, y)) > 140 for x in range(width)) for y in range(grey.height)]
+    if not max(ink):
+        return None
+    baseline = max(y for y, count in enumerate(ink) if count >= .4 * max(ink))
+    if baseline + 3 >= grey.height or any(ink[baseline + 1:baseline + 4]):
+        return None
+    return text.replace('y', 'v')
+
+
 def clean_name_crop(crop, *, binary=None):
     """Remove job remnants and separate blurred small glyphs at the original scale.
     binary=None thresholds only small crops; True or False forces the choice."""

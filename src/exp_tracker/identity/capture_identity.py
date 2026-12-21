@@ -14,7 +14,7 @@ from exp_tracker.identity.jobs import match, min_level, next_level, tier
 from exp_tracker.ocr.models import Reading, one_letter_off, same_character_name, split_w
 from exp_tracker.ocr.name_glyphs import refine, validated
 from exp_tracker.identity.validation import Observation, validate_transition
-from exp_tracker.ocr.name_ocr import clean_name_crop, job_region, name_region, name_text, second_look
+from exp_tracker.ocr.name_ocr import clean_name_crop, job_region, name_region, name_text, second_look, untailed_y
 from exp_tracker.identity.reviewed_names import group, resolve
 
 
@@ -283,6 +283,9 @@ class IdentityCapture:
                             response, read = second, second_read
                     except (OSError, RuntimeError, ValueError, KeyError):
                         pass  # Optional context must not discard the original name evidence.
+                if read and (spelled := untailed_y(crop, read[1])):
+                    evidence.update(first_read=dict(text=response.get('text'), score=read[0]), repair='untailed_y')
+                    read = (read[0], spelled)
                 glyphs = refine(crop,read[1]) if read else None
                 observed = validated(read[1],glyphs) if glyphs else read and read[1]
                 reference = self.suggestions.reference

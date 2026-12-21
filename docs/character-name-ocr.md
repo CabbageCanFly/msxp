@@ -1063,6 +1063,25 @@ reads vote again and the channel switches back. A real alt one letter off still 
 while its level differs from the tracked character's (measured on unit cases only). An alt at
 the same level is missed until its reads outnumber the main's since the last restart.
 
+#### A "y" without its tail is a "v"
+
+The OCR model confuses this font's `v` with `y` depending only on the crop's left margin
+(live Streamer_L, 2026-12-21: `CharvN` read as `CharyN` in about half the reads, up to score
+0.965; margins of 2-12 px flipped it with no pattern). The misread then outnumbered the real
+spelling, so the last near-miss rule above stopped treating it as one, and every `y` frame
+was held: about 34 of 60 attempts lost good EXP readings.
+
+The status font's lowercase `y` always has a 3-row tail below the baseline; `v` has none.
+`untailed_y()` therefore spells a read's `y` as `v` (`repair: untailed_y`, raw OCR kept in
+`first_read`) when the crop is native size (height 24 px or more), has all three tail rows
+inside it, and holds no ink in them. Smaller text (1440p downscales, small game windows) has
+a 1-row tail that compression blurs, and a HUD at the frame bottom can cut a tail off: both
+keep the OCR spelling. Measured 2026-12-21: the live frame reads `CharvN` at all 21 crop
+offsets tried (x -4..+2, y -2..+1); on 81 local sample frames with a readable name, all 12
+native-size reads with a real `y`, `g` or `q` (9 streamers) were judged tailed, so the rule
+changed nothing outside the live case. Untested: a real `y` whose tail rows alone are covered
+by an overlay would read as `v`.
+
 ### Job (class) from the status panel
 
 The job is printed on the line directly above the name. `job_region()` uses the name
