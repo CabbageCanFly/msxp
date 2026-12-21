@@ -113,3 +113,18 @@ def test_saved_stream_recognition_and_rejection(readers,case):
             assert evidence['job']['job']==expected['job'] and evidence['job']['score']>=.9
         if 'resolved_name' in expected:
             assert name_evidence(result,rules=expected['reviewed_names'])['name']==expected['resolved_name']
+        if 'name_offsets' in expected:
+            # HUD anchor rounding moves the name crop a pixel or two, which alone can change the OCR spelling.
+            import exp_tracker.identity.capture_identity as capture_identity
+            from exp_tracker.runtime.capture import neural_line
+            left,top,right,bottom=evidence['box'];image=Image.open(path).convert('RGB');found=set()
+            for dx,dy in expected['name_offsets']:
+                state=IdentityCapture('streamer_a');state.job=state.job_seen=expected.get('job')
+                box=[left+dx,top+dy,right,min(image.height,bottom+dy)]
+                with pytest.MonkeyPatch.context() as patch:
+                    patch.setattr(capture_identity,'name_region',lambda *_:dict(box=box))
+                    shifted=state.inspect(dict(current=True,candidate=None,visual_level=None),Session().frame(),image,[{}],
+                        lambda crop:neural_line(crop,OCR,30,resident=resident,metrics={}),requirements,max_age=600)['evidence']
+                assert shifted['name']==expected['name'],(dx,dy,shifted.get('first_read'))
+                found.add(shifted.get('repair'))
+            if 'offset_repair' in expected:assert expected['offset_repair'] in found

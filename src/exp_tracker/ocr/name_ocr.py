@@ -60,6 +60,8 @@ def untailed_y(crop, text):
     grey = clean_name_crop(crop, binary=True).convert('L')
     width = grey.width - 3  # The right panel edge is not text.
     ink = [sum(grey.getpixel((x, y)) > 140 for x in range(width)) for y in range(grey.height)]
+    # A crop a pixel lower takes in the panel's bottom border: a lit row across the crop, never a letter.
+    ink = [0 if count >= .9 * width else count for count in ink]
     if not max(ink):
         return None
     baseline = max(y for y, count in enumerate(ink) if count >= .4 * max(ink))

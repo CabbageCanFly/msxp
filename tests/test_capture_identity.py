@@ -799,9 +799,10 @@ def test_a_misread_saved_name_gives_way_to_the_spelling_read_more_often():
     assert values[-1]['suggestion']['pending_switch']['name'] == 'CharTee'
 
 
-def status_name(height=26, tail=False, baseline=17):
+def status_name(height=26, tail=False, baseline=17, border=False):
     """A dark crop with letter strokes ending at baseline; tail adds 3 rows under one stroke, like a "y"."""
     crop = Image.new('RGB', (186, height), (40, 50, 60))
+    if border:crop.paste((230, 230, 230), (0, height - 1, 186, height))
     for x in range(6, 60, 6):
         for y in range(5, baseline + 1):crop.putpixel((x, y), (230, 230, 230)); crop.putpixel((x + 1, y), (230, 230, 230))
     for y in range(baseline + 1, baseline + 4 if tail else baseline + 1):crop.putpixel((30, y), (230, 230, 230))
@@ -813,6 +814,7 @@ def status_name(height=26, tail=False, baseline=17):
     (status_name(tail=True), 'CharyN', None),  # A real y keeps its spelling.
     (status_name(height=17, baseline=11), 'CharyN', None),  # Small text: a 1-row tail is not reliable evidence.
     (status_name(baseline=23), 'CharyN', None),  # The crop ends where a tail would be.
+    (status_name(border=True), 'CharyN', 'CharvN'),  # Live: a crop a pixel low includes the panel's bottom border.
     (status_name(), 'CharvN', None),
     (status_name(), 'CharYN', None),  # Capital Y has no tail either.
 ])
