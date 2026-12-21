@@ -301,7 +301,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def sitemap(site, logins):
-    urls = ''.join(f'  <url><loc>{site}/stream/{quote(login)}</loc></url>\n' for login in logins)
+    # The static pages repeat the Pages sitemap, which Google reports it "could not read" on pages.dev.
+    paths = ['/', '/local', '/exp-table', *(f'/stream/{quote(login)}' for login in logins)]
+    urls = ''.join(f'  <url><loc>{site}{path}</loc></url>\n' for path in paths)
     return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'.encode()
 
 

@@ -405,7 +405,7 @@ def test_sitemap_lists_the_directory_player_pages_on_the_configured_frontend(dat
         listed = sorted(p["channel"] for p in json.loads(request((httpd, None), "/api/players")[2])["players"])
         code, headers, body = request((httpd, None), "/sitemap.xml")
         assert code == 200 and headers["Content-Type"] == "application/xml; charset=utf-8" and listed
-        assert re.findall(r"<loc>([^<]+)</loc>", body.decode()) == [f"{pages}/stream/{c}" for c in listed]
+        assert re.findall(r"<loc>([^<]+)</loc>", body.decode()) == [f"{pages}/", f"{pages}/local", f"{pages}/exp-table"] + [f"{pages}/stream/{c}" for c in listed]
         assert request((httpd, None), "/sitemap.xml", "POST")[0] == 405
     with server.create_server(database, port=0, public_only=True) as httpd:  # No frontend origin: nothing to list.
         assert request((httpd, None), "/sitemap.xml")[0] == 404
