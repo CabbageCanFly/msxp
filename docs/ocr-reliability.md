@@ -90,7 +90,7 @@ rather than infer digits.
 
 ## Private evaluation protocol
 
-`private/ocr-evaluation/manifest.json` contains manually inspected level/EXP/percent
+`private/test-data/ocr-evaluation/manifest.json` contains manually inspected level/EXP/percent
 for the 18 wider-crop live captures. Color crops and enlargements were reviewed,
 including every level crop. Two initial development labels were corrected by
 larger visual inspection before freezing the matcher.
@@ -112,10 +112,10 @@ Reproduce after `pip install -e '.[dev,capture]'` and installing Tesseract:
 
 ```powershell
 # Private annotations/profile exist on this workstation, not in public Git.
-.\.venv\Scripts\python tools/train_glyph_profile.py private/ocr-evaluation/training.json private/ocr-evaluation/glyph-profile.json
-.\.venv\Scripts\python tools/evaluate_ocr.py private/ocr-evaluation/manifest.json --engine baseline --repeat 3 --output artifacts/ocr-baseline.json
-.\.venv\Scripts\python tools/evaluate_ocr.py private/ocr-evaluation/manifest.json --engine hybrid --profile private/ocr-evaluation/glyph-profile.json --repeat 3 --output artifacts/ocr-hybrid.json
-.\.venv\Scripts\python tools/evaluate_ocr.py private/ocr-evaluation/manifest.json --engine pixel-exp --profile private/ocr-evaluation/glyph-profile.json --repeat 20 --output artifacts/ocr-pixel-exp.json
+.\.venv\Scripts\python tools/train_glyph_profile.py private/test-data/ocr-evaluation/training.json private/test-data/ocr-evaluation/glyph-profile.json
+.\.venv\Scripts\python tools/evaluate_ocr.py private/test-data/ocr-evaluation/manifest.json --engine baseline --repeat 3 --output artifacts/ocr-baseline.json
+.\.venv\Scripts\python tools/evaluate_ocr.py private/test-data/ocr-evaluation/manifest.json --engine hybrid --profile private/test-data/ocr-evaluation/glyph-profile.json --repeat 3 --output artifacts/ocr-hybrid.json
+.\.venv\Scripts\python tools/evaluate_ocr.py private/test-data/ocr-evaluation/manifest.json --engine pixel-exp --profile private/test-data/ocr-evaluation/glyph-profile.json --repeat 20 --output artifacts/ocr-pixel-exp.json
 .\.venv\Scripts\python -m pytest -q --basetemp=artifacts/pytest-tmp
 ```
 
@@ -189,7 +189,7 @@ native rendition/profile and save only opt-in field crops:
 
 ```powershell
 # Run while the selected channel is live.
-.\.venv\Scripts\python -m exp_tracker.capture --channel streamer_a --mode periodic --interval 15 --count 61 --config configs/streamer-live.json --glyph-profile private/ocr-evaluation/glyph-profile.json --debug-dir artifacts/live-hybrid-15 > artifacts/live-hybrid-15.jsonl
+.\.venv\Scripts\python -m exp_tracker.capture --channel streamer_a --mode periodic --interval 15 --count 61 --config configs/streamer-live.json --glyph-profile private/test-data/ocr-evaluation/glyph-profile.json --debug-dir artifacts/live-hybrid-15 > artifacts/live-hybrid-15.jsonl
 ```
 
 This is about 15 minutes. No trial was started during this offline milestone.

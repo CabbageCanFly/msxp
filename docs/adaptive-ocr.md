@@ -180,8 +180,8 @@ existing optional capture dependencies (`psutil`) and FFmpeg. No streamer setup,
 Twitch connection or OBS configuration is involved.
 
 ```powershell
-.\.venv\Scripts\python tools/adaptive_hud.py samples/maplestory-classic-stream1.png --bank private/adaptive-ocr/bank.json
-.\.venv\Scripts\python tools/evaluate_adaptive_hud.py private/adaptive-ocr/benchmark-manifest.json --bank private/adaptive-ocr/bank.json --output private/adaptive-ocr/benchmark-repeat.json
+.\.venv\Scripts\python tools/adaptive_hud.py samples/maplestory-classic-stream1.png --bank private/test-data/adaptive-ocr/bank.json
+.\.venv\Scripts\python tools/evaluate_adaptive_hud.py private/test-data/adaptive-ocr/benchmark-manifest.json --bank private/test-data/adaptive-ocr/bank.json --output private/test-data/adaptive-ocr/benchmark-repeat.json
 .\.venv\Scripts\python -m pytest -q --basetemp=artifacts/pytest-adaptive-full -rs
 ```
 
@@ -192,7 +192,7 @@ operator-maintained bank could serve supported geometries without streamer
 calibration. A public checkout currently has no cleared real bank; unknown fonts
 must remain unreadable. Do not train trusted glyphs automatically from OCR guesses.
 
-Private evidence under `private/adaptive-ocr/`: `freeze*.json`, `benchmark*.json`,
+Private evidence under `private/test-data/adaptive-ocr/`: `freeze*.json`, `benchmark*.json`,
 `oracle-exp-diagnostic.json`, `glyph-failure-diagnostic.json`, `robustness.json`,
 `benchmark-automatic-fields.png`, development annotation sheets and synthetic
 `challenge-*.png`. Everything game-derived stays ignored.

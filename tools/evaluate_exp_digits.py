@@ -20,6 +20,7 @@ from PIL import Image
 from exp_tracker.ocr.glyphs import GlyphProfile, match_exp
 from exp_tracker.ocr.parsing import parse_exp
 from exp_digits import load_bank, recognize
+from rebuild_fixture_crops import video_path
 
 
 def score(result, expected, levels):
@@ -82,7 +83,7 @@ def main(argv=None):
             row = automatic[item['id']]
             assert all(row['expected'][k] == item[k] for k in ('level', 'current_exp', 'percentage', 'seconds'))
             if row['candidates'] == 1:
-                frame = frame_at(args.manifest.parent / data['video'], item['seconds'])
+                frame = frame_at(video_path(args.manifest, data), item['seconds'])
                 image = frame.crop(Region(**row['result']['regions']['exp']).pixels(*frame.size))
                 del frame
         else:

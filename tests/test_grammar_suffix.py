@@ -116,8 +116,8 @@ def test_bad_decimal_structure_is_not_rescued(exp, suffix_profile):
 def test_private_percent_recoveries_do_not_rescue_bad_numbers(exp, milliseconds, percentage, status):
     root = Path(__file__).parents[1]
     require_live_crops()  # The digit bank loads them.
-    bank = root/'private/exp-digits/bank.json'
-    crop = root/f'private/levelup-evaluation/evaluation-crops/recording-crops/{milliseconds:04d}/exp-crop.png'
+    bank = root/'private/test-data/exp-digits/bank.json'
+    crop = root/f'private/test-data/levelup-evaluation/evaluation-crops/recording-crops/{milliseconds:04d}/exp-crop.png'
     if not bank.exists() or not crop.exists():
         pytest.skip('Private calibration and recording crops are intentionally excluded')
     with Image.open(crop) as image:

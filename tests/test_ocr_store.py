@@ -27,7 +27,7 @@ pytestmark = [pytest.mark.samples, pytest.mark.ocr]
 def saved():
     require_live_crops()
     records = ROOT / f"artifacts/{TRIAL}.jsonl"
-    profile = ROOT / "private/ocr-evaluation/glyph-profile-green-experimental.json"
+    profile = ROOT / "private/test-data/ocr-evaluation/glyph-profile-green-experimental.json"
     if not records.exists() or not profile.exists():
         pytest.skip("Private captures/profile are intentionally absent in a public checkout")
     return read_records(records), ROOT / f"artifacts/{TRIAL}", profile

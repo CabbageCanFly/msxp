@@ -94,7 +94,7 @@ By EXP digit count, default complete results are **21/36** (one digit), **10/29*
 CharA's six-digit values work in its supported smaller raster. Width alone is
 therefore not the cause: rendering variation, punctuation and ambiguity interact.
 
-Concrete examples, pictured in `private/exp-digits/results-examples.png`:
+Concrete examples, pictured in `private/test-data/exp-digits/results-examples.png`:
 
 - 19.75 s and 30 s: newly correct **4 / 11.76%**.
 - 280 s: **84 / 91.30%** was accepted before; now rejected because the first
@@ -140,19 +140,19 @@ Existing dependencies suffice; the evaluator uses existing optional `psutil`.
 The private bank and evaluation files are intentionally absent from public Git.
 
 ```powershell
-.\.venv\Scripts\python tools/exp_digits.py artifacts/green-test-20261015-215403/0016/exp-crop.png --bank private/exp-digits/bank.json
-.\.venv\Scripts\python tools/evaluate_exp_digits.py private/levelup-evaluation/manifest.json --engine valleys --bank private/exp-digits/bank.json --levels private/exp-digits/levels-fixed.json --output private/exp-digits/recording-repeat.json
-.\.venv\Scripts\python tools/evaluate_exp_digits.py private/levelup-evaluation/manifest.json --engine baseline --profile private/adaptive-ocr/native-profile.json --levels private/exp-digits/levels-fixed.json --output private/exp-digits/baseline-repeat.json
-.\.venv\Scripts\python tools/evaluate_exp_digits.py private/exp-digits/streamer_a-manifest.json --engine valleys --bank private/exp-digits/bank.json --levels private/exp-digits/levels-streamer_a.json --output private/exp-digits/streamer_a-repeat.json
+.\.venv\Scripts\python tools/exp_digits.py artifacts/green-test-20261015-215403/0016/exp-crop.png --bank private/test-data/exp-digits/bank.json
+.\.venv\Scripts\python tools/evaluate_exp_digits.py private/test-data/levelup-evaluation/manifest.json --engine valleys --bank private/test-data/exp-digits/bank.json --levels private/test-data/exp-digits/levels-fixed.json --output private/test-data/exp-digits/recording-repeat.json
+.\.venv\Scripts\python tools/evaluate_exp_digits.py private/test-data/levelup-evaluation/manifest.json --engine baseline --profile private/test-data/adaptive-ocr/native-profile.json --levels private/test-data/exp-digits/levels-fixed.json --output private/test-data/exp-digits/baseline-repeat.json
+.\.venv\Scripts\python tools/evaluate_exp_digits.py private/test-data/exp-digits/streamer_a-manifest.json --engine valleys --bank private/test-data/exp-digits/bank.json --levels private/test-data/exp-digits/levels-streamer_a.json --output private/test-data/exp-digits/streamer_a-repeat.json
 # Use --engine columns for the first segmentation method.
 # For automatic recording regions, replace --levels with levels-adaptive.json
-# and add --adaptive-results private/adaptive-ocr/benchmark-final.json (requires FFmpeg).
+# and add --adaptive-results private/test-data/adaptive-ocr/benchmark-final.json (requires FFmpeg).
 .\.venv\Scripts\python -m pytest -q --basetemp=artifacts/pytest-exp-digits-full -rs
 ```
 
 Evaluator exit 1 flags any incorrect metric, including an incorrect level paired
 with correct EXP. Detailed outputs, calibration boxes, failures and hashes are
-under `private/exp-digits/`. The bank JSON has `version: 1` and `families`, each
+under `private/test-data/exp-digits/`. The bank JSON has `version: 1` and `families`, each
 containing an existing v2 bracket `profile` path and `characters` with `image`,
 `char`, native pixel `box` and `split: "development"`. Inspect these boxes manually;
 do not train from OCR predictions. Public tests generate their own invented font.
@@ -232,9 +232,9 @@ CharA averages 25.16 ms, peak 30.40 MiB. Acquisition, localization, level OCR,
 image loading and bank setup are excluded. No Linux/live performance was tested.
 
 ```powershell
-.\.venv\Scripts\python tools/exp_digits.py private/levelup-evaluation/evaluation-crops/recording-crops/142500/exp-crop.png --bank private/exp-digits/bank.json --grammar-suffix --localized
-.\.venv\Scripts\python tools/evaluate_exp_digits.py private/levelup-evaluation/manifest.json --engine grammar --bank private/exp-digits/bank.json --levels private/exp-digits/levels-fixed.json --output private/grammar-suffix/repeat-recording.json
-.\.venv\Scripts\python tools/evaluate_exp_digits.py private/exp-digits/streamer_a-manifest.json --engine grammar --bank private/exp-digits/bank.json --levels private/exp-digits/levels-streamer_a.json --output private/grammar-suffix/repeat-streamer_a.json
+.\.venv\Scripts\python tools/exp_digits.py private/test-data/levelup-evaluation/evaluation-crops/recording-crops/142500/exp-crop.png --bank private/test-data/exp-digits/bank.json --grammar-suffix --localized
+.\.venv\Scripts\python tools/evaluate_exp_digits.py private/test-data/levelup-evaluation/manifest.json --engine grammar --bank private/test-data/exp-digits/bank.json --levels private/test-data/exp-digits/levels-fixed.json --output private/grammar-suffix/repeat-recording.json
+.\.venv\Scripts\python tools/evaluate_exp_digits.py private/test-data/exp-digits/streamer_a-manifest.json --engine grammar --bank private/test-data/exp-digits/bank.json --levels private/test-data/exp-digits/levels-streamer_a.json --output private/grammar-suffix/repeat-streamer_a.json
 # Compare using --engine valleys; use the same inputs and a separate output file.
 ```
 

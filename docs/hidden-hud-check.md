@@ -57,7 +57,7 @@ Each capture record gets `hud_presence`: `verdict`, per-label `scores`, `absent_
 
 ## Offline evaluation (2026-11-29)
 
-275 saved 1080p frames from 56 folders (`private/obscured-hud/`, `private/cross-stream/`), each
+275 saved 1080p frames from 56 folders (`private/obscured-hud/`, `private/test-data/cross-stream/`), each
 labelled by `adaptive_hud.locate()`. Every frame with one HUD seeded a snapshot that was checked
 against the other frames of its folder, 12 random frames from other folders, and its own frame
 with the label boxes moved 180 and 360 px up into the game scene. Script and cache:

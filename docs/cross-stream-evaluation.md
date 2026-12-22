@@ -93,7 +93,7 @@ verified examples alone cannot restore decimal points or reassemble fragmented
 characters that binary segmentation did not retain.
 
 Private evidence: `stream3/segmentation-examples.png`, `hud-01.png` through
-`hud-05.png`, and `results.json` under `private/cross-stream/`.
+`hud-05.png`, and `results.json` under `private/test-data/cross-stream/`.
 
 ## Stream 2: correct target, fragile field alignment
 
@@ -126,7 +126,7 @@ correct main HUD**. Only five remain. The saved crops demonstrate the alignment 
   the untouched baseline and labels.
 
 Evidence: `stream2/manual-vs-automatic.png`, `level10-corrected-padding.json/png`,
-`context.png`, contact sheets and `results.json` under `private/cross-stream/`.
+`context.png`, contact sheets and `results.json` under `private/test-data/cross-stream/`.
 
 The secondary feed changes content, sometimes showing another MapleStory HUD and
 sometimes other windows. These are not 45 tests containing two identical Classic
@@ -167,11 +167,11 @@ or call the provisional new agreements independently verified accuracy.
 From the project root, reuse the already prepared private frames/annotations:
 
 ```powershell
-.\.venv\Scripts\python tools/evaluate_cross_stream.py evaluate private/cross-stream/stream3/manifest.json --output private/cross-stream/stream3/repeat.json
-.\.venv\Scripts\python tools/evaluate_cross_stream.py evaluate private/cross-stream/stream2/manifest.json --output private/cross-stream/stream2/repeat.json
-Start-Process .\private\cross-stream\stream3\hud-01.png
-Start-Process .\private\cross-stream\stream2\hud-01.png
-.\.venv\Scripts\python -m pytest -q --basetemp private/cross-stream/pytest-full
+.\.venv\Scripts\python tools/evaluate_cross_stream.py evaluate private/test-data/cross-stream/stream3/manifest.json --output private/test-data/cross-stream/stream3/repeat.json
+.\.venv\Scripts\python tools/evaluate_cross_stream.py evaluate private/test-data/cross-stream/stream2/manifest.json --output private/test-data/cross-stream/stream2/repeat.json
+Start-Process .\private\test-data\cross-stream\stream3\hud-01.png
+Start-Process .\private\test-data\cross-stream\stream2\hud-01.png
+.\.venv\Scripts\python -m pytest -q --basetemp private/test-data/cross-stream/pytest-full
 ```
 
 `prepare --help` documents timestamp extraction/contact sheets; it refuses to

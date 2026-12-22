@@ -29,7 +29,8 @@ def test_restoration_verifies_original_bytes_and_is_repeatable(tmp_path, compres
     data, _, content = fixture(tmp_path, compressed=compressed)
     target = tmp_path / 'project'
     assert restore(data, target) == dict(verified=1, restored=1, installed=1)
-    assert (target / 'private/test-fixtures/runs/a.jsonl').read_bytes() == content
+    assert (target / 'private/test-data/test-fixtures/runs/a.jsonl').read_bytes() == content
+    assert not (target / 'private/test-fixtures').exists()  # Manifest targets keep the folder's original place.
     assert restore(data, target, check=True) == dict(verified=1, restored=0, installed=1)
     assert restore(data, target)['restored'] == 0
 
@@ -37,7 +38,7 @@ def test_restoration_verifies_original_bytes_and_is_repeatable(tmp_path, compres
 def test_corrupt_sources_and_conflicting_destinations_do_not_get_overwritten(tmp_path):
     data, manifest, _ = fixture(tmp_path)
     target = tmp_path / 'project';target.mkdir()
-    path = target / manifest['files'][0]['target'];path.parent.mkdir(parents=True);path.write_bytes(b'my local changes')
+    path = target / recovery.installed_path(manifest['files'][0]['target']);path.parent.mkdir(parents=True);path.write_bytes(b'my local changes')
     with pytest.raises(ValueError, match='overwrite different file'):restore(data, target)
     assert path.read_bytes() == b'my local changes'
     (data / 'a.jsonl').write_bytes(b'bad')
@@ -104,9 +105,9 @@ def test_download_fetches_only_required_blobs_and_leaves_no_clone(tmp_path, monk
     target = tmp_path / 'project'
     assert recovery.download(target, repository=source.as_uri()) == dict(verified=2, restored=2, installed=2)
     assert fetches == [b'\n'.join(sorted([required, plain])) + b'\n'] and research not in fetches[0]
-    path = target / 'private/test-fixtures/run.jsonl'
+    path = target / 'private/test-data/test-fixtures/run.jsonl'
     assert path.read_bytes() == content and not (target / 'research.bin').exists()
-    assert (target / 'private/test-fixtures/plain.json').read_bytes() == b'{\r\n "n":1\n}\r\n'
+    assert (target / 'private/test-data/test-fixtures/plain.json').read_bytes() == b'{\r\n "n":1\n}\r\n'
     assert not list(scratch.iterdir())
     assert recovery.download(target, repository=source.as_uri(), check=True)['restored'] == 0
     assert len(fetches) == 1

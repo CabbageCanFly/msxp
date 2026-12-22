@@ -57,3 +57,13 @@ def test_lossless_frames_rebuild_identical_crops_without_the_recording(manifest,
     (frames / f'{video.stem}-0s.webp').unlink()
     with pytest.raises(ValueError, match='source frame or recording not found'):
         rebuild.rebuild(manifest, check=True, say=lambda _: None)
+
+
+def test_a_moved_manifest_finds_its_recording_in_samples(tmp_path, monkeypatch):
+    monkeypatch.setattr(rebuild, 'ROOT', tmp_path)
+    (tmp_path / 'samples').mkdir();(tmp_path / 'private/crops').mkdir(parents=True)
+    data = dict(video='../../samples/a.mp4')
+    stored = rebuild.video_path(tmp_path / 'private/crops/manifest.json', data)
+    assert stored == tmp_path / 'private/crops/../../samples/a.mp4'
+    (tmp_path / 'private/test-data/crops').mkdir(parents=True)
+    assert rebuild.video_path(tmp_path / 'private/test-data/crops/manifest.json', data) == tmp_path / 'samples/a.mp4'

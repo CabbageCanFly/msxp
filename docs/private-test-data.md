@@ -41,6 +41,22 @@ recovery checks passed. All 414 historical crops rebuilt pixel-identically. The 
 OCR run had the same pre-existing failure before and after: the frame at 144 seconds in recording 1
 rejects a labelled `0 [0.00%]` pair. Neither its expected value nor the test was weakened for cleanup.
 
+## Where things live
+
+| Folder | What it is |
+| --- | --- |
+| `private/test-data/` | Crop sets, digit banks, OCR experiments and saved logs the tests read |
+| `private/training/` | Hand-checked badge digit crops for retraining the level reader |
+| `private/design-sources/` | Sources for the app icon and the website background |
+| `private/obscured-hud/` | Stream screenshots; `tools/collect_hud_frames.py` writes here |
+| `private/activity-review/` | The maintainer's visitor report |
+| `private/rapidocr/`, `private/name-glyphs.json` | Used by the running tracker, at the same paths on the server |
+| `samples/` | Full frames, screenshots, live regressions, browser captures and pickup recordings |
+
+The data repository's manifest still lists the `private/test-data/` folders directly under `private/`;
+`tools/restore_test_data.py` puts them in the right place. A checkout from before 2026-12-21 should move its
+folders the same way, or `msxp test-data` downloads them again.
+
 ## Two kinds of tests
 
 The compact live regression set adds 24 cases from the 2026-10-25 investigations:
@@ -102,15 +118,15 @@ All original capture pixels are retained losslessly; generated RGBA/PGM files ca
 | **Golden frames: the 206 labelled frames, lossless (292 MB)** | `samples/frames/*.webp` | `python tools/extract_test_frames.py` (needs the recordings); **back these up** |
 | Three optional source recordings (9.13 GB) | `samples/sample-stream.mp4`, `-stream2.mp4`, `-stream3.mp4` | Only needed to extract new moments not in the saved full-frame cache; existing tests/crop sets do not need them |
 | Labelled frames: timestamps and HUD values | committed in [`tests/data/recorded_frames.json`](../tests/data/recorded_frames.json), and the private manifests below | The labels are in Git |
-| Level-up crop set (234 crops, recording 1) | `private/levelup-evaluation/` | `python tools/rebuild_fixture_crops.py private/levelup-evaluation/manifest.json` |
-| Cross-stream crop sets (2 × 90 crops, recordings 2 and 3) | `private/cross-stream/stream2/`, `stream3/` | the same tool with each `manifest.json` |
+| Level-up crop set (234 crops, recording 1) | `private/test-data/levelup-evaluation/` | `python tools/rebuild_fixture_crops.py private/test-data/levelup-evaluation/manifest.json` |
+| Cross-stream crop sets (2 × 90 crops, recordings 2 and 3) | `private/test-data/cross-stream/stream2/`, `stream3/` | the same tool with each `manifest.json` |
 | Two-feed screenshots (percentage-only HUD, second gameplay feed): 1–21 at level 71, 23–29 at level 72 after a feed swap (70 MB) | `samples/two-feed/` | Nothing; copy `two-feed/` back from the private test-data repository |
-| Saved capture logs for replay tests | `private/test-fixtures/runs/` | A frozen copy of tracker logs. Tests read an anonymized copy built from it using the private `names.json` |
+| Saved capture logs for replay tests | `private/test-data/test-fixtures/runs/` | A frozen copy of tracker logs. Tests read an anonymized copy built from it using the private `names.json` |
 | Compact live regressions (28.5 MB) | `samples/live-regression/` | Restore with `msxp test-data`; the private manifest holds the labels and provenance |
 | Faint status-name stroke, 3 frames at 720p (1.5 MB) | `samples/live-regression/faint-name-stroke/` | Restore with `msxp test-data`; an extension manifest there adds the cases without changing the base one |
 | 1440p read at 1080p, 3 frames (5.0 MB) | `samples/live-regression/downscaled-1440p/` | Restore with `msxp test-data`; an extension manifest there adds the cases. Recreate from a paired recording with the capture FFmpeg filter |
 | Bottom-edge HUD, 3 frames and manifest (3,553,758 bytes) | `samples/live-regression/bottom-edge-hud/` | Private fixture commit `a3b5c4a9`; restore with `msxp test-data` |
-| Badge digit crops, 1,903 hand-checked plus the held-out set (4.1 MB zipped) | `private/badge-digits/`, `private/badge-digits-holdout/` | Not restored by `msxp test-data`; unzip `research/badge-digits/` from the private repository in the project folder |
+| Badge digit crops, 1,903 hand-checked plus the held-out set (4.1 MB zipped) | `private/training/badge-digits/`, `private/training/badge-digits-holdout/` | Not restored by `msxp test-data`; unzip `research/badge-digits/` from the private repository in the project folder, then move both folders from `private/` into `private/training/` |
 | Pickup counting checkpoints (223 KB) | `samples/local-pickups/chrome-stack/` | Restore with `msxp test-data`; used by the unmerged `feat/pickup-debug-recording` branch |
 | Two labelled pickup recordings, lossless video (508 MB) | `samples/local-pickups/perion-b/`, `henesys-c/` | Not backed up; replay with that branch's `tools/pickup_recording.py` and each folder's `labels.json` |
 | Tiny and stretched status bars, 4 frames at 720p (2.7 MB) | `samples/live-regression/tiny-hud/` | Private fixture commit `4e1cddb8`; restore with `msxp test-data`. Recreate with `tools/collect_hud_frames.py` from a stream with under 90 px between the HP and MP labels |
@@ -218,7 +234,7 @@ one closest to any new threshold, and the worst one. Add them only after visuall
    `names.json`:
 
    ```sh
-   python -c "import json,re,subprocess;n=[v for k,v in json.load(open('private/test-fixtures/names.json')).items() if not k.startswith('_')];d=subprocess.run(['git','diff','--cached'],capture_output=True,text=True,encoding='utf-8').stdout;print([x for x in n if re.search(re.escape(x),d,re.I)] or 'no real names')"
+   python -c "import json,re,subprocess;n=[v for k,v in json.load(open('private/test-data/test-fixtures/names.json')).items() if not k.startswith('_')];d=subprocess.run(['git','diff','--cached'],capture_output=True,text=True,encoding='utf-8').stdout;print([x for x in n if re.search(re.escape(x),d,re.I)] or 'no real names')"
    git diff --cached | grep -i "<any new name>"
    ```
 
@@ -226,7 +242,7 @@ one closest to any new threshold, and the worst one. Add them only after visuall
 
 An artifacts cleanup deleted `artifacts/live-benchmark/` and `artifacts/green-test-20261015-215403/`,
 crops of an Oct 15 live capture. They were the calibration and regression data of the **glyph-profile
-OCR experiment** (`private/ocr-evaluation/*glyph-profile*`, half of `private/exp-digits/bank.json`). The
+OCR experiment** (`private/test-data/ocr-evaluation/*glyph-profile*`, half of `private/test-data/exp-digits/bank.json`). The
 live tracker does not use that path. Those 68 tests now skip, saying which folders are missing.
 Restoring them needs a new live capture at that HUD scale: the remaining recordings use
 other scales, which those profiles reject by design.

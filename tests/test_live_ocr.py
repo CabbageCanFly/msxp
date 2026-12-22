@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from evaluate_ocr import load_crops
 
-MANIFEST = ROOT / "private/ocr-evaluation/manifest.json"
-PROFILE = ROOT / "private/ocr-evaluation/glyph-profile.json"
+MANIFEST = ROOT / "private/test-data/ocr-evaluation/manifest.json"
+PROFILE = ROOT / "private/test-data/ocr-evaluation/glyph-profile.json"
 pytestmark = pytest.mark.samples
 
 
@@ -79,7 +79,7 @@ def test_saved_green_trial_preserves_recorded_outcomes(index):
     require_live_crops()
     trial = "green-test-20261015-215403"
     records_path = ROOT / f"artifacts/{trial}.jsonl"
-    profile_path = ROOT / "private/ocr-evaluation/glyph-profile-green-experimental.json"
+    profile_path = ROOT / "private/test-data/ocr-evaluation/glyph-profile-green-experimental.json"
     if not records_path.exists() or not profile_path.exists():
         pytest.skip("Private green trial/profile are intentionally excluded from Git")
     payload = records_path.read_bytes()
@@ -105,8 +105,8 @@ def test_saved_green_trial_preserves_recorded_outcomes(index):
 def test_green_calibration_reproduces_experimental_glyphs(tmp_path):
     from tools.train_glyph_profile import train
     require_live_crops()
-    annotation = ROOT / "private/ocr-evaluation/training-green.json"
-    experiment = ROOT / "private/ocr-evaluation/glyph-profile-green-experimental.json"
+    annotation = ROOT / "private/test-data/ocr-evaluation/training-green.json"
+    experiment = ROOT / "private/test-data/ocr-evaluation/glyph-profile-green-experimental.json"
     if not annotation.exists() or not experiment.exists():
         pytest.skip("Private green training material/profile are intentionally excluded from Git")
     generated = train(annotation, tmp_path / "generated.json")

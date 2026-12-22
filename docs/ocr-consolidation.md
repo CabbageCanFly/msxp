@@ -98,7 +98,7 @@ Version 2 must explicitly select green-excess; numeric masks stay unchanged.
 Choose/calibrate ROIs for the actual layout; the channel-specific example config
 is not universal. A differently scaled font needs its own calibration.
 
-On this workstation, `private/ocr-evaluation/training-green.json` reconstructs
+On this workstation, `private/test-data/ocr-evaluation/training-green.json` reconstructs
 the working experimental model from annotated source crops: numeric/white
 punctuation cells from the original three development examples and bracket
 cells from `live-validation-20261015-203121`, samples 0–2. All glyph masks and
@@ -106,7 +106,7 @@ settings match `glyph-profile-green-experimental.json`; template ordering and
 provenance differ. Repeated generation of the new file is byte-identical:
 
 ```powershell
-.\.venv\Scripts\python tools/train_glyph_profile.py private/ocr-evaluation/training-green.json private/ocr-evaluation/glyph-profile-green-generated.json
+.\.venv\Scripts\python tools/train_glyph_profile.py private/test-data/ocr-evaluation/training-green.json private/test-data/ocr-evaluation/glyph-profile-green-generated.json
 ```
 
 The existing experimental profile was not overwritten. Its SHA-256 remains

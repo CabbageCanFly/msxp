@@ -21,7 +21,7 @@ Labels were visually transcribed from nearest-neighbour enlarged HUD crops
 have one visual reviewer (Codex), not a second human annotation pass. There are
 116 visually readable HUDs and one entirely black/missing HUD. No values were
 inferred for the missing frame. Contact sheets, full annotations and scripts
-remain under ignored `private/levelup-evaluation/`.
+remain under ignored `private/test-data/levelup-evaluation/`.
 
 A separate visual name-panel check is consistent across all ten levels and on
 both sides of the black frame (`visual-identity-check.png`). That is manual
@@ -36,9 +36,9 @@ glyphs before recognition; enlargement is only for manual inspection.
 
 Frozen inputs:
 
-- Manifest: `private/levelup-evaluation/manifest.json`, SHA-256
+- Manifest: `private/test-data/levelup-evaluation/manifest.json`, SHA-256
   `5ad4f858f4bcd8e5b3846704f88bda091c93a78e9b8bf16a0e710fa697dc842c`.
-- Existing v2 profile: `private/ocr-evaluation/glyph-profile-green-experimental.json`,
+- Existing v2 profile: `private/test-data/ocr-evaluation/glyph-profile-green-experimental.json`,
   SHA-256 `a3fc6d2d196e4c37137febb4607442c53642d592e0b3aad0701eb8defaf48d29`.
 - Existing default pixel scale `1.0`, confidence floor `0.4` and all matcher
   tolerances unchanged. No glyph training or threshold search was performed.
@@ -114,9 +114,9 @@ separate missing-image case, not a font failure.
 
 All paths below are private and ignored, including the diagnostic scripts:
 
-- `private/levelup-evaluation/boundary-subsecond-1.png` through `-9.png`:
+- `private/test-data/levelup-evaluation/boundary-subsecond-1.png` through `-9.png`:
   visually checked frames immediately adjacent to each transition.
-- `private/levelup-evaluation/profile-compatibility.png` and
+- `private/test-data/levelup-evaluation/profile-compatibility.png` and
   `geometry-diagnostic.json`: previous working raster versus this recording.
 - `evaluation-crops/recording-crops/0000/`: correct raw numeric candidate at
   0 seconds, rejected on confidence and without pixel evidence.
@@ -136,8 +136,8 @@ Run from the repository root, with the existing local profile and extracted
 private fixtures in place:
 
 ```powershell
-.\.venv\Scripts\python private/levelup-evaluation/evaluate.py
-.\.venv\Scripts\python private/levelup-evaluation/summarize.py
+.\.venv\Scripts\python private/test-data/levelup-evaluation/evaluate.py
+.\.venv\Scripts\python private/test-data/levelup-evaluation/summarize.py
 ```
 
 These scripts are local research artifacts, not dependencies of a public checkout.

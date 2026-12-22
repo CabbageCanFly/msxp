@@ -81,7 +81,7 @@ def test_shipped_model_is_valid():
 
 @pytest.mark.parametrize('folder', ['badge-digits', 'badge-digits-holdout'])  # Training set; never-trained VODs.
 def test_shipped_model_reads_checked_badges_without_wrong_levels(folder):
-    folder = ROOT / 'private' / folder
+    folder = ROOT / 'private/training' / folder
     if not (folder / 'labels.json').exists():
         pytest.skip('private badge crops are not restored')
     labels = json.loads((folder / 'labels.json').read_text())['labels']

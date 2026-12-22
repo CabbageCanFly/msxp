@@ -15,6 +15,14 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = 'https://github.com/CabbageCanFly/msxp-test-data.git'
+# These folders moved into private/test-data/ on 2026-12-21; the data repository's manifest keeps their original targets.
+MOVED = {'adaptive-ocr', 'cross-stream', 'exp-digits', 'level-digits', 'levelup-evaluation', 'numeric-classifier',
+         'ocr-evaluation', 'test-fixtures'}
+
+
+def installed_path(relative):
+    root, _, rest = relative.partition('/')
+    return f'private/test-data/{rest}' if root == 'private' and rest.split('/')[0] in MOVED else relative
 
 
 def inside(root, relative):
@@ -48,7 +56,7 @@ def missing_files(entries, target, *, check=False):
         if relative is None:continue
         if not relative or PurePosixPath(relative).parts[0] not in ('samples', 'private', 'artifacts'):
             raise ValueError(f'Not a private fixture destination: {relative}')
-        destination = inside(target, relative)
+        destination = inside(target, installed_path(relative))
         if destination in destinations:raise ValueError(f'Duplicate fixture destination: {relative}')
         destinations.add(destination)
         value = expected(item)
@@ -69,7 +77,7 @@ def restore(data, target=ROOT, *, check=False):
             raise ValueError(f'Fixture checksum mismatch: {source}')
     copies, installed = missing_files(entries, target, check=check)
     for item in copies:
-        source, destination = inside(data, item['path']), inside(target, item['target'])
+        source, destination = inside(data, item['path']), inside(target, installed_path(item['target']))
         destination.parent.mkdir(parents=True, exist_ok=True)
         with (gzip.open(source, 'rb') if item.get('gzip', False) else source.open('rb')) as incoming, destination.open('xb') as outgoing:
             shutil.copyfileobj(incoming, outgoing)

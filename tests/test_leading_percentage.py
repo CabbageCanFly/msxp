@@ -172,7 +172,7 @@ def test_bracket_recovery_does_not_bypass_decrease_or_large_jump_quarantine(raw)
 
 def test_saved_interrupted_run_preserves_raw_evidence_and_causal_results():
     from exp_tracker.evidence.diagnostic_log import observation
-    path=recorded('private/test-fixtures/runs/20261020T214039Z-1781b4bb/streamer_a/01f9f3a2328e42128e182408ffae84ff/capture.jsonl')
+    path=recorded('private/test-data/test-fixtures/runs/20261020T214039Z-1781b4bb/streamer_a/01f9f3a2328e42128e182408ffae84ff/capture.jsonl')
     if not path.exists():pytest.skip('Private saved source unavailable')
     digest=hashlib.sha256(path.read_bytes()).hexdigest()
     records=[json.loads(line) for line in path.read_text().splitlines()];config=records[0]
@@ -201,7 +201,7 @@ def test_saved_interrupted_run_preserves_raw_evidence_and_causal_results():
 
 
 def test_saved_run_public_availability_and_causal_prefixes(tmp_path):
-    path=recorded('private/test-fixtures/runs/20261019T000710Z-bda4f628/streamer_a/capture.jsonl')
+    path=recorded('private/test-data/test-fixtures/runs/20261019T000710Z-bda4f628/streamer_a/capture.jsonl')
     if not path.exists():pytest.skip('Private saved source unavailable')
     digest=hashlib.sha256(path.read_bytes()).hexdigest()
     with Store(tmp_path/'review.sqlite3') as store:

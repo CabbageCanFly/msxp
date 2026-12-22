@@ -256,11 +256,11 @@ $rapid = "$repo\private\rapidocr\.venv\Scripts\python.exe"
 & $python tools/character_name_ocr.py --video "$repo\samples\sample-stream2.mp4" --times 3129.51,6259.02 --engine rapidocr --rapid-python $rapid --output private/character-name/video.json
 
 # Images: pass frames from ONE stream/character sequence, in capture order.
-& $python tools/character_name_ocr.py "$repo\private\cross-stream\stream3\frames\0000.png" "$repo\private\cross-stream\stream3\frames\0022.png" --engine rapidocr --rapid-python $rapid --output private/character-name/images.json
+& $python tools/character_name_ocr.py "$repo\private\test-data\cross-stream\stream3\frames\0000.png" "$repo\private\test-data\cross-stream\stream3\frames\0022.png" --engine rapidocr --rapid-python $rapid --output private/character-name/images.json
 
 # Smallest fallback when localization fails: operator marks the own-name line.
 # This measured example proposes streamer_f; coordinates are SOURCE IMAGE pixels.
-& $python tools/character_name_ocr.py "$repo\private\levelup-evaluation\overview-0000.png" "$repo\private\levelup-evaluation\overview-1200.png" --region 480,991,651,1015 --owner-field --engine rapidocr --rapid-python $rapid --output private/character-name/manual.json
+& $python tools/character_name_ocr.py "$repo\private\test-data\levelup-evaluation\overview-0000.png" "$repo\private\test-data\levelup-evaluation\overview-1200.png" --region 480,991,651,1015 --owner-field --engine rapidocr --rapid-python $rapid --output private/character-name/manual.json
 ```
 
 For another installation, use its development Python (Pillow/pytesseract), installed
@@ -315,10 +315,10 @@ The existing recording manifests supplied timestamps, not character-name answers
 Positive set: **15 real full frames, five distinct character names**:
 
 - Original screenshots `maplestory-classic-stream{1,2,4,5,6}.png` (five frames).
-- Existing `private/cross-stream/{stream2,stream3}/frames/{0000,0022,0044}.png`
+- Existing `private/test-data/cross-stream/{stream2,stream3}/frames/{0000,0022,0044}.png`
   (six frames): Stream 2 at 0, 3129.510, 6259.020 s; Stream 3 at 0, 1799.515,
   3599.030 s, covering both its larger and windowed layouts.
-- Existing `private/levelup-evaluation/overview-{0000,0600,1200,1740}.png`
+- Existing `private/test-data/levelup-evaluation/overview-{0000,0600,1200,1740}.png`
   (four frames from `sample-stream.mp4`).
 
 Four negative frames: original recording at **454 s** (game area black, streamer

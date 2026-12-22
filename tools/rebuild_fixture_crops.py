@@ -1,7 +1,7 @@
 """Rebuild private fixture crops from saved lossless frames, or their source recording.
 
-    python tools/rebuild_fixture_crops.py private/levelup-evaluation/manifest.json           # create missing crops
-    python tools/rebuild_fixture_crops.py private/levelup-evaluation/manifest.json --check   # compare, write nothing
+    python tools/rebuild_fixture_crops.py private/test-data/levelup-evaluation/manifest.json           # create missing crops
+    python tools/rebuild_fixture_crops.py private/test-data/levelup-evaluation/manifest.json --check   # compare, write nothing
 
 A manifest names its recording (`video`, relative to the manifest), the frozen field `boxes` (or
 `field_boxes`), its `crop_root` and `examples` with `id` ("run/index") and `seconds`; an example may override them.
@@ -17,6 +17,15 @@ import subprocess
 import sys
 
 from PIL import Image
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def video_path(manifest, data):
+    """Stored relative to the manifest's original folder; after a move, the recording's place in samples/."""
+    video = manifest.parent / data['video']
+    return video if video.parent.is_dir() else ROOT / 'samples' / video.name
 
 
 def frame_at(video, seconds):
@@ -41,7 +50,7 @@ def crop_dir(manifest, data, example):
 def rebuild(manifest, *, check=False, say=print):
     manifest = Path(manifest)
     data = json.loads(manifest.read_text(encoding='utf-8'))
-    video = manifest.parent / data['video']
+    video = video_path(manifest, data)
     counts = dict(created=0, identical=0, different=0, missing=0)
     for example in data['examples']:
         target, image = crop_dir(manifest, data, example), None

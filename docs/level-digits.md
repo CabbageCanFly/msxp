@@ -126,12 +126,12 @@ All commands below use ignored private output locations.
 
 ```powershell
 # Existing private manual annotations; regenerates an equivalent separate profile:
-.\.venv\Scripts\python tools/train_level_digits.py private/level-digits/training.json private/level-digits/profile-repeat.json
+.\.venv\Scripts\python tools/train_level_digits.py private/test-data/level-digits/training.json private/test-data/level-digits/profile-repeat.json
 # Input is a cropped candidate level field, not a full screenshot:
-.\.venv\Scripts\python tools/level_digits.py private/levelup-evaluation/evaluation-crops/recording-crops/599000/level-crop.png --profile private/level-digits/profile.json
-.\.venv\Scripts\python tools/evaluate_level_digits.py private/levelup-evaluation/manifest.json --engine consensus --profile private/level-digits/profile.json --output private/level-digits/consensus-repeat.json
+.\.venv\Scripts\python tools/level_digits.py private/test-data/levelup-evaluation/evaluation-crops/recording-crops/599000/level-crop.png --profile private/test-data/level-digits/profile.json
+.\.venv\Scripts\python tools/evaluate_level_digits.py private/test-data/levelup-evaluation/manifest.json --engine consensus --profile private/test-data/level-digits/profile.json --output private/test-data/level-digits/consensus-repeat.json
 # Same command with --engine tesseract or single compares the other variants.
-# Optionally add --adaptive-results private/adaptive-ocr/benchmark-final.json
+# Optionally add --adaptive-results private/test-data/adaptive-ocr/benchmark-final.json
 .\.venv\Scripts\python -m pytest -q tests/test_level_digits.py --basetemp=artifacts/pytest-level-digits-targeted -rs
 .\.venv\Scripts\python -m pytest -q --basetemp=artifacts/pytest-level-digits-full -rs
 ```
@@ -144,7 +144,7 @@ pixel `box: [left, top, right, bottom]`, manually verified integer `level`,
 level 10 can provide zero. Keep both annotations and generated profile ignored.
 The CLI does not discover a complete HUD; it consumes the candidate level ROI.
 
-Private evidence is in `private/level-digits/`: `freeze.json`, `training.json`,
+Private evidence is in `private/test-data/level-digits/`: `freeze.json`, `training.json`,
 `profile.json`, `{tesseract,single,consensus}-fixed.json`, `consensus-adaptive.json`,
 `diagnostics.json`, and `known-cases.png`. Original benchmark labels and trusted
 EXP profiles retain their original hashes. No game imagery/profile is added to Git.

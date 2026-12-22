@@ -149,9 +149,9 @@ def evaluate(args):
     data = json.loads(args.manifest.read_text(encoding='utf-8'))
     if any(row['note'] == 'not yet labeled' for row in data['examples']):
         raise ValueError('visually annotate before recognition, explicitly marking unknown fields')
-    bank_path = Path('private/exp-digits/bank.json')
-    model_path = Path('private/numeric-classifier/model.json')
-    level_path = Path('private/level-digits/profile.json')
+    bank_path = Path('private/test-data/exp-digits/bank.json')
+    model_path = Path('private/test-data/numeric-classifier/model.json')
+    level_path = Path('private/test-data/level-digits/profile.json')
     files = [args.manifest, bank_path, model_path, level_path, Path(__file__)]
     if bank_path.with_suffix('.paths.json').exists():
         files.append(bank_path.with_suffix('.paths.json'))

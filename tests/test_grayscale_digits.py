@@ -124,8 +124,8 @@ def test_hybrid_preserves_complete_pixel_candidate_without_classifier_calls(gray
 def test_private_hybrid_recoveries_and_unreadable_rejection(gray, exp, milliseconds, number, percent, status):
     root=Path(__file__).parents[1]
     require_live_crops()  # The digit bank loads them.
-    bank=root/'private/exp-digits/bank.json';model=root/'private/numeric-classifier/model.json'
-    crop=root/f'private/levelup-evaluation/evaluation-crops/recording-crops/{milliseconds:04d}/exp-crop.png'
+    bank=root/'private/test-data/exp-digits/bank.json';model=root/'private/test-data/numeric-classifier/model.json'
+    crop=root/f'private/test-data/levelup-evaluation/evaluation-crops/recording-crops/{milliseconds:04d}/exp-crop.png'
     if not all(p.exists() for p in (bank,model,crop)):
         pytest.skip('Private manual calibration, model and crops are intentionally excluded')
     with Image.open(crop) as image:

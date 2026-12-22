@@ -145,7 +145,7 @@ or tracking HUDs. The Santa backdrop layer (`back_snowyDarkrock.img/ani/3`) is o
 so neither of its two frozen copies remains in the still. `happyville.webp` preserves
 that render's RGBA pixels losslessly and is 1,039,400 bytes. CSS uses a 55% navy tint
 (the selected B preview).
-Private `private/winter-preview/` holds the render script and map data.
+Private `private/design-sources/winter-preview/` holds the render script and map data.
 
 `happyville-lights.svg` has the same 3,210 × 1,021 coordinate space, with soft warm
 gradients over the firepit and four windows, plus faint highlights at four original

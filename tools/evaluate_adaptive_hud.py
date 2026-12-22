@@ -18,6 +18,7 @@ import subprocess
 from PIL import Image, ImageChops
 
 from evaluate_profile_hud import inspect, load_bank
+from rebuild_fixture_crops import video_path
 from exp_tracker.ocr.models import Region
 from exp_tracker.ocr.parsing import parse_exp, parse_level
 
@@ -89,7 +90,7 @@ def main(argv=None):
     args=parser.parse_args(argv)
     os.environ.setdefault('OMP_THREAD_LIMIT','1')
     data=json.loads(args.manifest.read_text(encoding='utf-8'))
-    video=args.manifest.parent/data['video']
+    video=video_path(args.manifest, data)
     bank=load_bank(args.bank)
     inputs=[Path(__file__).with_name('hud_locator.py'),args.manifest,args.bank]
     inputs.extend(args.bank.parent/row['path'] for row in json.loads(args.bank.read_text())['profiles'])

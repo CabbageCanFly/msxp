@@ -19,6 +19,7 @@ from PIL import Image
 
 from evaluate_ocr import load_crops
 from level_digits import load_profile, read_level
+from rebuild_fixture_crops import video_path
 
 
 def classify(level, expected):
@@ -60,7 +61,7 @@ def main(argv=None):
             assert all(row['expected'][k]==item[k] for k in ('seconds','level','complete'))
             crop=None
             if row['candidates']==1 and 'level' in row['result']['regions']:
-                frame=frame_at(args.manifest.parent/data['video'],item['seconds'])
+                frame=frame_at(video_path(args.manifest, data),item['seconds'])
                 crop=frame.crop(Region(**row['result']['regions']['level']).pixels(*frame.size))
                 del frame
             prepared.append((item,crop))

@@ -37,7 +37,7 @@ def test_calibrated_sample(number):
 @pytest.mark.parametrize("number", [1, 2])
 def test_original_samples_with_live_font_profile(number):
     from exp_tracker.ocr.glyphs import GlyphProfile
-    path = ROOT / "private/ocr-evaluation/glyph-profile.json"
+    path = ROOT / "private/test-data/ocr-evaluation/glyph-profile.json"
     if not path.exists():
         pytest.skip("Private live-font calibration is intentionally excluded from Git")
     result = recognize(sample(number), regions=configuration(number), glyph_profile=GlyphProfile.load(path))

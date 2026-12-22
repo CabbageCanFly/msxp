@@ -260,8 +260,8 @@ def test_recent_window_replays_old_rotation_quarantine_before_retaining_one_hour
 
 @pytest.mark.parametrize('channel',['streamer_a','streamer_b'])
 def test_saved_live_failure_checkpoints_are_causal_read_only_regressions(tmp_path,channel):
-    source=recorded('private/test-fixtures/runs/20261018T185429Z-fdb644c0/streamer_a/096543bcaabb45f18f07f30eebc4111e/capture.jsonl'
-        if channel=='streamer_a' else 'private/test-fixtures/runs/20261018T195958Z-eee70469/streamer_b/capture.jsonl')
+    source=recorded('private/test-data/test-fixtures/runs/20261018T185429Z-fdb644c0/streamer_a/096543bcaabb45f18f07f30eebc4111e/capture.jsonl'
+        if channel=='streamer_a' else 'private/test-data/test-fixtures/runs/20261018T195958Z-eee70469/streamer_b/capture.jsonl')
     if not source.exists():pytest.skip('Private live-capture fixture unavailable')
     db=tmp_path/'saved.sqlite3'
     with Store(db) as s:

@@ -99,15 +99,15 @@ only incomplete first-pass frames invoke it. These are workstation measurements,
 not Linux VPS or live throughput claims.
 
 ```powershell
-.\.venv\Scripts\python tools/grayscale_digits.py private/exp-digits/bank.json private/numeric-classifier/model-repeat.json
-.\.venv\Scripts\python tools/evaluate_exp_digits.py private/levelup-evaluation/manifest.json --engine grayscale --bank private/exp-digits/bank.json --model private/numeric-classifier/model.json --levels private/exp-digits/levels-fixed.json --output private/numeric-classifier/repeat-recording.json
-.\.venv\Scripts\python tools/evaluate_exp_digits.py private/exp-digits/streamer_a-manifest.json --engine grayscale --bank private/exp-digits/bank.json --model private/numeric-classifier/model.json --levels private/exp-digits/levels-streamer_a.json --output private/numeric-classifier/repeat-streamer_a.json
+.\.venv\Scripts\python tools/grayscale_digits.py private/test-data/exp-digits/bank.json private/test-data/numeric-classifier/model-repeat.json
+.\.venv\Scripts\python tools/evaluate_exp_digits.py private/test-data/levelup-evaluation/manifest.json --engine grayscale --bank private/test-data/exp-digits/bank.json --model private/test-data/numeric-classifier/model.json --levels private/test-data/exp-digits/levels-fixed.json --output private/test-data/numeric-classifier/repeat-recording.json
+.\.venv\Scripts\python tools/evaluate_exp_digits.py private/test-data/exp-digits/streamer_a-manifest.json --engine grayscale --bank private/test-data/exp-digits/bank.json --model private/test-data/numeric-classifier/model.json --levels private/test-data/exp-digits/levels-streamer_a.json --output private/test-data/numeric-classifier/repeat-streamer_a.json
 # Compare with --engine valleys or grammar; use separate output files.
-# Automatic regions: levels-adaptive.json plus --adaptive-results private/adaptive-ocr/benchmark-final.json.
+# Automatic regions: levels-adaptive.json plus --adaptive-results private/test-data/adaptive-ocr/benchmark-final.json.
 .\.venv\Scripts\python -m pytest -q --basetemp=artifacts/pytest-gray-final -rs
 ```
 
-Private evidence is under `private/numeric-classifier/`, including reviewed failure
+Private evidence is under `private/test-data/numeric-classifier/`, including reviewed failure
 cases, `model.json`, source-holdout calibration results, freeze/input hashes,
 fixed/automatic/CharA results and the retained pre-grouping-correction run.
 Calibration reproduces byte-for-byte. New installations need their own permitted

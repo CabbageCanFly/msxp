@@ -213,9 +213,9 @@ For a fresh **separate** experiment environment, using the existing development 
 The saved private plan fixes indices/scales/modes. Existing installs can run:
 
 ```powershell
-.\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/cross-stream/stream2/manifest.json --plan private/rapidocr/expanded-plan.json --all --output private/rapidocr/repeat-stream2.json
-.\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/cross-stream/stream3/manifest.json --plan private/rapidocr/expanded-plan.json --all --output private/rapidocr/repeat-stream3.json
-.\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/levelup-evaluation/manifest.json --plan private/rapidocr/expanded-plan.json --all --output private/rapidocr/repeat-original.json
+.\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/test-data/cross-stream/stream2/manifest.json --plan private/rapidocr/expanded-plan.json --all --output private/rapidocr/repeat-stream2.json
+.\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/test-data/cross-stream/stream3/manifest.json --plan private/rapidocr/expanded-plan.json --all --output private/rapidocr/repeat-stream3.json
+.\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/test-data/levelup-evaluation/manifest.json --plan private/rapidocr/expanded-plan.json --all --output private/rapidocr/repeat-original.json
 # Optional slow detector reproduction: omit --all, use detector-plan.json.
 .\.venv\Scripts\python private/rapidocr/make_review.py
 Start-Process .\private\rapidocr\review.png
@@ -353,8 +353,8 @@ The isolated environment, models and private inputs already exist locally:
 
 ```powershell
 # plan.json fixes scales [1,2], modes ["line_recognize"]; --all selects the same 45 frames.
-.\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/cross-stream/stream2/manifest.json --plan private/rapidocr-auto/plan.json --all --automatic-results private/cross-stream/stream2/results.json --output private/rapidocr-auto/stream2.json
-.\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/cross-stream/stream3/manifest.json --plan private/rapidocr-auto/plan.json --all --automatic-results private/cross-stream/stream3/results.json --output private/rapidocr-auto/stream3.json
+.\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/test-data/cross-stream/stream2/manifest.json --plan private/rapidocr-auto/plan.json --all --automatic-results private/test-data/cross-stream/stream2/results.json --output private/rapidocr-auto/stream2.json
+.\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/test-data/cross-stream/stream3/manifest.json --plan private/rapidocr-auto/plan.json --all --automatic-results private/test-data/cross-stream/stream3/results.json --output private/rapidocr-auto/stream3.json
 .\.venv\Scripts\python private/rapidocr-auto/audit.py
 .\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py private/rapidocr-auto/negative-manifest.json --plan private/rapidocr-auto/plan.json --all --output private/rapidocr-auto/negative-results.json
 .\.venv\Scripts\python private/rapidocr-auto/make_review.py
@@ -378,7 +378,7 @@ The final harness was rerun: both streams' raw texts and scoring were identical
 at both scales. **23 benchmark tests pass. Full suite: 529 passed, 9 failed,
 zero skips** with loopback access and the current `src` on `PYTHONPATH`. All nine
 failures occur while loading unchanged private banks that still reference
-`private/adaptive-ocr/native-profile.json` at the checkout's absolute path from before the
+`private/test-data/adaptive-ocr/native-profile.json` at the checkout's absolute path from before the
 workspace moved to another folder. The frozen calibration
 artifacts were preserved rather than rewritten. Without loopback permission one
 HTTP test skips; without the current `PYTHONPATH` the moved editable installation
@@ -401,7 +401,7 @@ pass, zero failures and zero skips** (80.48 s), without `PYTHONPATH`. Loopback
 permission was granted for the HTTP test; restricted runners may skip it.
 
 All nine failures were reproduced in `exp_digits.load_bank`, opening the first
-profile referenced by the unchanged `private/exp-digits/bank.json`:
+profile referenced by the unchanged `private/test-data/exp-digits/bank.json`:
 
 | Test group | Cases |
 |---|---|
@@ -414,7 +414,7 @@ two profiles and fourteen character source images. Every file exists under the
 current root and matches its historical cross-stream SHA-256. Rewriting the bank
 would break the grayscale model's `bank_sha256`, so neither artifact was changed.
 
-The separate, ignored `private/exp-digits/bank.paths.json` instead maps each old
+The separate, ignored `private/test-data/exp-digits/bank.paths.json` instead maps each old
 reference to a **bank-directory-relative path and recorded SHA-256**. For example,
 the old native-profile reference maps to `../adaptive-ocr/native-profile.json`.
 The shared `bank_source` resolver verifies source bytes, with no fallback after
@@ -569,7 +569,7 @@ not a controlled speed guarantee or a VPS measurement.
 # All old outputs preserved; reruns below go into a separate directory.
 foreach ($stream in 'stream2','stream3') {
     foreach ($padding in 0,2,4) {
-        .\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py "private/cross-stream/$stream/manifest.json" --plan private/rapidocr-context/plan.json --all --automatic-results "private/cross-stream/$stream/results.json" --padding $padding --output "private/rapidocr-context/repeat/$stream-pad$padding.json"
+        .\private\rapidocr\.venv\Scripts\python tools/benchmark_rapidocr.py "private/test-data/cross-stream/$stream/manifest.json" --plan private/rapidocr-context/plan.json --all --automatic-results "private/test-data/cross-stream/$stream/results.json" --padding $padding --output "private/rapidocr-context/repeat/$stream-pad$padding.json"
     }
 }
 # Inspect/analyze the saved initial run, including negative results:

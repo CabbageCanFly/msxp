@@ -31,15 +31,15 @@ Reading a badge takes about 0.4 ms in pure Python (Pillow only).
 
 ## Data
 
-`private/badge-digits/` holds 1,903 badge crops, each checked by eye, from 178 sources:
+`private/training/badge-digits/` holds 1,903 badge crops, each checked by eye, from 178 sources:
 frames from 90 roster streamers' public VODs at 720p (production captures the best rendition, usually 1080p, so VOD badges are the harder, smaller case), plus the
 private recordings, live captures and investigation frames. 28 are labelled "x" (blends
 during a level change, or too small to read by eye). Tesseract's and the model's reads were
 only proposals. Retrain with:
 
 ```
-python tools/train_badge_digits.py private/badge-digits --output src/exp_tracker/data/badge-digits.json
-python tools/train_badge_digits.py private/badge-digits --folds 10   # cross-stream check
+python tools/train_badge_digits.py private/training/badge-digits --output src/exp_tracker/data/badge-digits.json
+python tools/train_badge_digits.py private/training/badge-digits --folds 10   # cross-stream check
 ```
 
 ## Measured accuracy

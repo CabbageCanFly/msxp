@@ -70,7 +70,7 @@ ID returned by `character`.
 .\.venv\Scripts\python -m exp_tracker.tracking --db artifacts/ocr-integration.sqlite3 --channel streamer_a character "Saved trial character"
 .\.venv\Scripts\python -m exp_tracker.tracking --db artifacts/ocr-integration.sqlite3 --channel streamer_a select 1
 .\.venv\Scripts\python -m exp_tracker.tracking --db artifacts/ocr-integration.sqlite3 --channel streamer_a start --at 2026-10-16T01:54:04Z
-.\.venv\Scripts\python tools/replay_capture_crops.py artifacts/green-test-20261015-215403.jsonl artifacts/green-test-20261015-215403 --glyph-profile private/ocr-evaluation/glyph-profile-green-experimental.json --database artifacts/ocr-integration.sqlite3 --tracking-channel streamer_a
+.\.venv\Scripts\python tools/replay_capture_crops.py artifacts/green-test-20261015-215403.jsonl artifacts/green-test-20261015-215403 --glyph-profile private/test-data/ocr-evaluation/glyph-profile-green-experimental.json --database artifacts/ocr-integration.sqlite3 --tracking-channel streamer_a
 .\.venv\Scripts\python -m exp_tracker.tracking --db artifacts/ocr-integration.sqlite3 --channel streamer_a state
 ```
 

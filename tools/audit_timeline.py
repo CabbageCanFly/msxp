@@ -160,7 +160,7 @@ def transitions(records, metric, examples):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--root', type=Path, default=Path('private'))
+    parser.add_argument('--root', type=Path, default=Path('private/test-data'))
     parser.add_argument('--output', type=Path, default=Path('private/timeline-audit/report.json'))
     args = parser.parse_args(argv)
     manifest_path = args.root / 'levelup-evaluation/manifest.json'

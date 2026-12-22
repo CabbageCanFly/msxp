@@ -24,14 +24,14 @@ scores against the frozen labels and unchanged level outputs, requiring matching
 manifest/level-input hashes. It does not require historical source hashes to match
 today's recognizer source.
 
-Inputs are `private/levelup-evaluation/manifest.json`,
-`private/exp-digits/levels-{fixed,adaptive}.json`, and:
+Inputs are `private/test-data/levelup-evaluation/manifest.json`,
+`private/test-data/exp-digits/levels-{fixed,adaptive}.json`, and:
 
 | Mode | Fixed crops | Automatic HUD regions |
 |---|---|---|
-| Strict valleys | `private/exp-digits/recording-valleys-final.json` | `private/exp-digits/recording-adaptive.json` |
+| Strict valleys | `private/test-data/exp-digits/recording-valleys-final.json` | `private/test-data/exp-digits/recording-adaptive.json` |
 | Grammar suffix | `private/grammar-suffix/recording.json` | `private/grammar-suffix/recording-adaptive.json` |
-| Grayscale hybrid | `private/numeric-classifier/recording.json` | `private/numeric-classifier/recording-adaptive.json` |
+| Grayscale hybrid | `private/test-data/numeric-classifier/recording.json` | `private/test-data/numeric-classifier/recording-adaptive.json` |
 
 The corrected final classifier outputs are used, not the older
 `*-before-source-fix.json` files. Manifest SHA-256 remains
@@ -218,8 +218,8 @@ new threshold experiments:
    The final old-level endpoint remains distant; 1770's good new-level pair
    cannot establish the missing cross-level gain.
 
-Details are in `private/numeric-classifier/recording{,-adaptive}.json`; corresponding
-crops are under `private/levelup-evaluation/evaluation-crops/recording-crops/` in
+Details are in `private/test-data/numeric-classifier/recording{,-adaptive}.json`; corresponding
+crops are under `private/test-data/levelup-evaluation/evaluation-crops/recording-crops/` in
 millisecond-named directories, e.g. `0780000/exp-crop.png` and
 `1769750/exp-crop.png`. No private imagery was copied to tracked directories.
 

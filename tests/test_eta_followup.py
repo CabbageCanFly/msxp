@@ -275,8 +275,8 @@ def test_historical_eta_replay_prunes_only_after_supported_intervals(tracking,mo
 
 @pytest.mark.parametrize('channel',['streamer_a','streamer_e'])
 def test_saved_followup_checkpoints(tmp_path,channel):
-    path=recorded('private/test-fixtures/runs/20261018T195958Z-eee70469/streamer_a/93dddb3313a5445e86d7d12dd3fb9917/capture.jsonl'
-        if channel=='streamer_a' else 'private/test-fixtures/runs/20261018T211439Z-794bf39d/streamer_e/capture.jsonl')
+    path=recorded('private/test-data/test-fixtures/runs/20261018T195958Z-eee70469/streamer_a/93dddb3313a5445e86d7d12dd3fb9917/capture.jsonl'
+        if channel=='streamer_a' else 'private/test-data/test-fixtures/runs/20261018T211439Z-794bf39d/streamer_e/capture.jsonl')
     if not path.exists():pytest.skip('Private source unavailable')
     with Store(tmp_path/'saved.sqlite3') as store:
         store.add_channel(channel);cid=store.add_character(channel,'Saved review');store.select_character(channel,cid);store.start_session(channel)

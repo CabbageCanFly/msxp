@@ -167,8 +167,8 @@ def test_inspection_cli_uses_only_explicit_profile(levels,profile,tmp_path,capsy
 @pytest.mark.parametrize('seconds,expected',[(384.25,6),(599,8),(1061.75,9),(1064,9),(1065,9)])
 def test_known_incorrect_level_cases_are_correct_or_rejected(levels,seconds,expected):
     root=Path(__file__).parents[1]
-    path=root/'private/level-digits/profile.json'
-    crop=root/f'private/levelup-evaluation/evaluation-crops/recording-crops/{round(seconds*1000):04d}/level-crop.png'
+    path=root/'private/test-data/level-digits/profile.json'
+    crop=root/f'private/test-data/levelup-evaluation/evaluation-crops/recording-crops/{round(seconds*1000):04d}/level-crop.png'
     if not path.exists() or not crop.exists():pytest.skip('Private level calibration/crop is intentionally excluded')
     with Image.open(crop) as image:result=levels.read_level(image,levels.load_profile(path))
     assert result['level'] in (None,expected)
