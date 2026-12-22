@@ -9,7 +9,7 @@ import sqlite3
 import time
 
 from ..identity.character_automation import PLACEHOLDER_CHARACTER
-from . import streamer_aliases, streamer_roster
+from . import streamer_accounts, streamer_aliases, streamer_roster
 from .store import Store, utc
 
 
@@ -185,12 +185,13 @@ def rename_preview(store, old, new):
         'SELECT label FROM characters WHERE streamer_id=? AND label!=? ORDER BY id',(row['id'],PLACEHOLDER_CHARACTER))])
 
 
-def rename_commit(store, plan):
+def rename_commit(store, plan, *, hold=None):
     """Only a drained lane; one transaction with an append-only receipt."""
     with store._transaction():
         if rename_preview(store,plan['old'],plan['new'])['streamer_id']!=plan['streamer_id']:
             raise ValueError('rename preview changed; review again')
-        if not _paused(store,plan['old']):raise ValueError('the streamer lane must be paused and confirmed drained by the running tracker')
+        drained = _paused(store,plan['old']) if hold is None else _held_and_drained(store, plan, hold)
+        if not drained:raise ValueError('the streamer lane must be paused and confirmed drained by the running tracker')
         for statement in streamer_aliases.DDL:store.db.execute(statement)
         sid=plan['streamer_id']
         store.db.execute('DELETE FROM streamer_renames WHERE login=?',(plan['new'],))  # Renamed back to an earlier login.
@@ -201,12 +202,71 @@ def rename_commit(store, plan):
     return dict(saved=True,**plan)
 
 
+def _held_and_drained(store, plan, hold):
+    now = datetime.now(timezone.utc)
+    sid = plan['streamer_id']
+    return store.db.execute('''SELECT 1 FROM streamer_rename_hold h
+        JOIN streamer_runtime r USING(streamer_id) JOIN streamer_capture c USING(streamer_id)
+        WHERE h.streamer_id=? AND h.started_at=? AND h.expires_at>?
+        AND c.revision=h.revision AND r.revision=h.revision AND r.state='paused' AND r.run_id IS NULL
+        AND r.heartbeat_at>=h.started_at AND r.heartbeat_at>=?''',
+        (sid, hold, utc(now), utc(now-timedelta(seconds=15)))).fetchone() is not None
+
+
+def rename_verified(database, plan, account_id, users, backup, *, timeout=180, cancelled=lambda: False):
+    """An expiring drain request keeps desired tracking settings intact across interruption."""
+    sid = plan['streamer_id']
+    with Store(database, read_only=True) as store, store._transaction():
+        if rename_preview(store, plan['old'], plan['new'])['streamer_id'] != sid or streamer_accounts.bindings(store).get(sid) != account_id:
+            raise ValueError('profile or Twitch account changed since detection')
+        config = streamer_roster.entry(store, plan['old'])
+    with Store(database, allow_migration=False) as store:
+        with store._transaction():
+            if streamer_roster.entry(store, plan['old']) != config:
+                raise ValueError('roster settings changed since detection')
+            store.db.execute('''CREATE TABLE IF NOT EXISTS streamer_rename_hold (
+                streamer_id INTEGER PRIMARY KEY REFERENCES streamers(id), started_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL, revision INTEGER NOT NULL)''')
+            started = datetime.now(timezone.utc)
+            hold = utc(started)
+            if streamer_accounts.held(store, hold):raise ValueError('another Twitch rename is already draining')
+            store.db.execute('DELETE FROM streamer_rename_hold WHERE expires_at<=?', (hold,))
+            store.db.execute('INSERT INTO streamer_rename_hold VALUES(?,?,?,?)',
+                             (sid, hold, utc(started+timedelta(seconds=timeout+60)), config['revision']))
+        try:
+            deadline = time.monotonic()+timeout
+            while not _held_and_drained(store, plan, hold):
+                if cancelled() or time.monotonic() >= deadline:
+                    raise ValueError('tracker did not confirm lane drain; rename not applied')
+                time.sleep(.25)
+            if cancelled() or users.lookup('id', [account_id]).get(account_id, {}).get('login') != plan['new']:
+                raise ValueError('Twitch did not confirm the new login; rename not applied')
+            _backup(Path(database).resolve(), Path(backup).resolve())
+            with store._transaction():
+                if cancelled():raise ValueError('rename interrupted before commit')
+                if streamer_accounts.bindings(store).get(sid) != account_id:
+                    raise ValueError('Twitch account binding changed since detection')
+                result = rename_commit(store, dict(plan,twitch_id=account_id), hold=hold)
+                store.db.execute('DELETE FROM streamer_rename_hold WHERE streamer_id=? AND started_at=?', (sid, hold))
+            return dict(result, backup=str(backup))
+        except BaseException:
+            store.db.execute('DELETE FROM streamer_rename_hold WHERE streamer_id=? AND started_at=?', (sid, hold))
+            raise
+
+
 def rename(database,old,new,backup,*,timeout=180):
     """Backup, drain this lane, rename, then restore its tracking setting under the new login."""
     database=Path(database).resolve();backup=Path(backup).resolve()
     with Store(database,read_only=True) as store,store._transaction():
         plan=rename_preview(store,old,new)
         enabled=streamer_roster.entry(store,old)['tracking_enabled']
+        account = streamer_accounts.bindings(store).get(plan['streamer_id'])
+    if account:
+        from ..twitch.twitch_users import TwitchUsers
+        users = TwitchUsers()
+        if users.lookup('id', [account]).get(account, {}).get('login') != new:
+            raise ValueError('new login does not match the saved Twitch account ID')
+        return rename_verified(database, plan, account, users, backup, timeout=timeout)
     _backup(database,backup)
     saved=False;reason='Twitch username rename lane drain'
     try:

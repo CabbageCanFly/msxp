@@ -128,7 +128,8 @@ percentage is shown instead.
 | `msxp streamer 1440p LOGIN` | Capture 1440p when the channel offers it, read at 1080p (`--off` to stop; needs the playback token) |
 | `msxp streamer rename OLD --into NEW` | Preview a username change; [guide](docs/streamer-username-changes.md) |
 | `msxp streamer merge OLD --into NEW` | Combine two tracked profiles; [merge guide](docs/streamer-username-changes.md) |
-| `msxp tracker` | Captures the streams and serves the leaderboard |
+| `msxp twitch-renames` | Report account-ID-confirmed Twitch username changes and review existing profiles for ID backfill |
+| `msxp tracker` | Captures the streams and serves the leaderboard (`--twitch-renames report` or `apply` enables periodic rename checks) |
 | `msxp api` | Only the website, from an existing database, without capturing |
 | `msxp dashboard` | Operator view: every capture's details per streamer, read-only (`msxp tracker` includes it at `/dev/streams`) |
 | `msxp health` | Missed captures in the last hour, and why |

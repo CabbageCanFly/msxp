@@ -1,6 +1,54 @@
 # Twitch username changes
 
-## Rename (the usual case)
+## Automatic detection
+
+New Twitch profiles added through the admin page or `msxp streamer add` look up
+and save their Twitch account ID as part of the shared roster save. This uses the
+existing Twitch app credentials. If Twitch is unavailable or the login doesn't
+resolve, the profile is saved without a binding and listed for review. If the ID
+already belongs to another profile, the add is refused. Adding roster settings to
+a historical profile also leaves the ID for review.
+
+For an existing roster, preview current matches before approving them. A current
+login match can identify a different account if Twitch recycled the name. For a
+historical login, verify the ID against an old clip or a reliable archive first.
+
+```powershell
+.\msxp twitch-renames
+.\msxp twitch-renames --bind-current
+.\msxp twitch-renames --bind Streamer_A 123456789
+.\msxp twitch-renames --apply
+```
+
+The first command is read-only. `--bind-current` approves all currently resolving,
+unclaimed exact matches as a batch. `--bind` binds a verified ID to the current
+MSXP profile login even if Twitch calls the account something else. `--apply`
+checks only saved IDs and applies confirmed, uncontested changes once. Use
+`msxp server twitch-renames ...` to run any of these on the tracker host.
+
+Start `msxp tracker --twitch-renames report` for a check at startup and every 15
+minutes, or use `--twitch-renames apply` to enable automatic updates. This flag
+also works on the database-roster coordinator in split capture-only mode. Bound
+channels use ID-based live status in the capture coordinator, which can wake the
+checker early when a stream starts under a different login. Capture on bound
+channels waits for fresh, matching Twitch status. An outage beyond the status
+cache's two-minute freshness window can therefore pause capture on those channels.
+Unbound channels keep login-based polling and stay out of automatic renames.
+
+The checker uses batches of at most 100 IDs, so a roster of 157 takes two requests
+per full sweep. It yields when the remaining bucket is low or Twitch signals a
+rate limit. Other Helix jobs using the same app credentials share that budget.
+Missing accounts, occupied logins and aliases belonging to another profile are
+left for review. Automatic changes use a fresh ID lookup after drain, make a
+checked backup alongside the database under `backups/`, and keep the same profile
+and history. The temporary capture pause expires if the operation is interrupted.
+The coordinator needs the updated code to acknowledge that pause.
+
+The 157-channel Helix batch was measured in a read-only check. The automatic
+apply, failure, and recovery paths are tested with synthetic rosters and mocked
+Twitch responses. A production automatic rename has not been exercised.
+
+## Manual rename
 
 When a streamer changes their Twitch username, rename the existing profile in place.
 Nothing needs to be tracked under the new username first.
@@ -16,6 +64,9 @@ running tracker confirms that any in-flight capture has been saved. The login is
 changed in one transaction and tracking resumes under the new username. If the tracker
 is not running or cannot drain within three minutes, the rename is refused and the
 tracking setting is restored.
+
+For a profile with a saved Twitch ID, applying manually also checks that Twitch
+reports the destination login for that ID and uses the expiring capture pause.
 
 The streamer row keeps its ID, so every character, session, reading, job and daily
 point stays exactly as it was. The old username is recorded in `streamer_renames` and

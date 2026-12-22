@@ -76,8 +76,9 @@ export function streamerUI({api, onSaved=()=>{}}) {
   $('streamer-confirm').addEventListener('click',async()=>{
     if(busy||!preview)return;busy=true;
     try{
-      await api('/api/save',{preview_id:preview});cancel();form.hidden=true;
-      message('Saved. The running coordinator will apply the settings after any in-flight capture finishes.');
+      const result=await api('/api/save',{preview_id:preview});cancel();form.hidden=true;
+      message('Saved. The running coordinator will apply the settings after any in-flight capture finishes.'+
+        (result.twitch_account_bound===false?' Twitch account ID is pending verification.':''));
       await refresh();await onSaved();
     }catch(error){cancel();message(error.message,true);}finally{busy=false;}
   });

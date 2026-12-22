@@ -183,7 +183,7 @@ def options(row, database, output):
     return capture.parser().parse_args(argv)
 
 
-def category_gate(lanes, availability=None, *, seconds=60, any_category=False, channels=()):
+def category_gate(lanes, availability=None, *, seconds=60, any_category=False, channels=(), database=None, rename_wake=None, stop=None):
     """Prime batched status before capture, then refresh in the background; uncertainty allows capture.
 
     channels primes a roster whose lanes are created after the gate (database roster); without it
@@ -191,18 +191,37 @@ def category_gate(lanes, availability=None, *, seconds=60, any_category=False, c
     """
     from exp_tracker.twitch.twitch_auth import AppTokens
     from exp_tracker.twitch.twitch_probe import StreamAvailability, capture_paused
-    availability=availability or StreamAvailability(enabled=True,auth=AppTokens(maintain=True))
+    auth = AppTokens(maintain=True) if availability is None else None
+    availability=availability or StreamAvailability(enabled=True,auth=auth)
     statuses={};ready=threading.Event()
     def refresh():
-        while True:
-            try:statuses.update(availability.snapshot(sorted({l['channel'] for l in list(lanes) if l['source'].kind=='twitch'} or set(channels))))
-            except (OSError,ValueError):pass
+        while stop is None or not stop.is_set():
+            try:
+                logins = sorted({l['channel'] for l in list(lanes) if l['source'].kind=='twitch'} or set(channels))
+                options = {}
+                if database is not None:
+                    from exp_tracker.storage.streamer_accounts import logins as bound_logins
+                    with Store(database,read_only=True) as store:options['account_ids'] = bound_logins(store)
+                fresh = availability.snapshot(logins, **options)
+                if rename_wake is not None and any(row.get('current_login') and
+                    row['current_login'] != statuses.get(login, {}).get('current_login') for login, row in fresh.items()):
+                    rename_wake.set()
+                statuses.update(fresh)
+            except (OSError,ValueError,sqlite3.Error):pass
             finally:ready.set()
-            time.sleep(seconds)
+            if stop is None:time.sleep(seconds)
+            else:stop.wait(seconds)
+        if auth is not None:auth.close()
     threading.Thread(target=refresh,name='twitch-category',daemon=True).start()
     ready.wait(5)  # One startup budget for the whole roster; a slow checker continues in the background.
-    return lambda lane:lane['source'].kind=='twitch' and capture_paused(statuses.get(lane['channel']),
-        now=datetime.now(timezone.utc),any_category=any_category)
+
+    def paused(lane):
+        if lane['source'].kind!='twitch':return False
+        status=statuses.get(lane['channel'])
+        if lane.get('twitch_account_bound') and not (status or {}).get('account_bound'):return True
+        return capture_paused(status, now=datetime.now(timezone.utc), any_category=any_category)
+
+    return paused
 
 
 
@@ -224,6 +243,7 @@ def main(argv=None):
     cli.add_argument('--public-only',action='store_true',help='Serve only the public homepage, character pages and OBS overlay; developer routes return 404')
     cli.add_argument('--cors-origin',action='append',default=[],metavar='ORIGIN',help='Exact frontend origin allowed to read the API, e.g. https://msxp.pages.dev; repeatable')
     cli.add_argument('--twitch-status',action='store_true',help='Opt in to cached official live status; requires local Twitch API environment credentials')
+    cli.add_argument('--twitch-renames', choices=('report','apply'), help='Check saved Twitch IDs every 15 minutes; report matches or apply confirmed renames')
     cli.add_argument('--any-category',action='store_true',help='Keep capturing Twitch streams live in any category; by default continuous capture pauses outside MapleStory')
     cli.add_argument('--max-attempts',type=int,help='Continuous-mode stop condition, per channel (not per run)')
     cli.add_argument('--stop-after-seconds',type=float,help='Stop scheduling new work after real monotonic elapsed time')
@@ -244,9 +264,13 @@ def main(argv=None):
     cli.add_argument('--character-names',action='store_true',help='JSON local video: opt in to own-name evidence/holds; implies --resident-neural')
     cli.add_argument('--automatic-characters',action='store_true',help='JSON local video, NEW disposable DB only: automatically switch after two strong independent full-frame name readings')
     args = cli.parse_args(argv)
-    httpd = thread = streamlink = None
+    httpd = thread = streamlink = rename_worker = None
+    stop_renames = threading.Event()
+    wake_renames = threading.Event()
     try:
         db_mode=args.db_roster is not None
+        if args.twitch_renames and not db_mode:
+            raise ValueError('--twitch-renames requires a database roster')
         if args.capture_only:
             if not db_mode or not args.continuous or not args.runtime_state:
                 raise ValueError('--capture-only requires --db-roster, --continuous and --runtime-state')
@@ -413,7 +437,9 @@ def main(argv=None):
                         # Current official status avoids offline/unrelated playback; uncertainty never blocks capture.
                         if args.continuous and (db_mode or any(row['source']=='twitch' for row in streams)):
                             scheduler_options['gate']=category_gate(lanes,any_category=args.any_category,
-                                channels=[row['channel'] for row in streams if row.get('source')=='twitch'])
+                                channels=[row['channel'] for row in streams if row.get('source')=='twitch'],
+                                database=database if db_mode else None,rename_wake=wake_renames if args.twitch_renames else None,
+                                stop=stop_renames)
                             print('Twitch captures pause while offline'+(' or outside the MapleStory category.' if not args.any_category else '.'),flush=True)
                             print(f'After {MISSING_HUD_GRACE_SECONDS}s without a Classic HUD, live streams recheck every {MISSING_HUD_RECHECK_SECONDS}s; a detected HUD restores normal checks.',flush=True)
                         def lane_options(lane):
@@ -453,6 +479,9 @@ def main(argv=None):
                             reconciler=Reconciler(store,lanes,lambda row:make_lane(dict(row,source='twitch',count=60)),
                                 start_dynamic,close_dynamic,httpd.coordinator_status,httpd.active_run_ids)
                             scheduler_options['reconcile']=reconciler
+                            if args.twitch_renames:
+                                from exp_tracker.storage.twitch_renames import watch
+                                rename_worker = watch(database, args.twitch_renames, stop_renames, wake_renames)
                         def perform(lane,n,seek):
                             return capture.capture_attempt(lane['args'],lane['source'],lane['requirements'],n,seek=seek,**lane['options'])
                         interrupted = schedule(lanes,perform,writer.emit,workers=args.workers,stagger=args.stagger_capture,
@@ -478,6 +507,9 @@ def main(argv=None):
                             if lane['elapsed_count']: print(f"{lane['channel']}: requested {lane['args'].interval:.3f}s / actual mean start-to-start {lane['elapsed_total']/lane['elapsed_count']:.3f}s; mean work {lane['duration_total']/lane['attempts']:.3f}s",flush=True)
                             if lane['skipped']: print(f"{lane['channel']}: requested {lane['args'].interval}s cadence NOT sustained; inspect actual_interval_seconds and stage durations",flush=True)
                     finally:
+                        stop_renames.set()
+                        wake_renames.set()
+                        if rename_worker:rename_worker.join(timeout=8)
                         httpd.active_run_ids.clear()
                         httpd.coordinator_status.clear()
                         writer.close()

@@ -36,13 +36,22 @@ def thumbnail_url(template: str, width: int, height: int) -> str:
     return url
 
 
-def helix(endpoint: str, params: dict, client_id: str, token: str, *, timeout=15) -> dict:
+def helix(endpoint: str, params: dict, client_id: str, token: str, *, timeout=15, on_headers=None) -> dict:
     request = Request("https://api.twitch.tv/helix/" + endpoint + "?" + urlencode(params,doseq=True),
                       headers={"Client-Id": client_id, "Authorization": "Bearer " + token})
     with urlopen(request, timeout=timeout) as response:
+        if on_headers is not None:on_headers(response.headers)
         payload=response.read(262145)
         if len(payload)>262144:raise ValueError('Helix response exceeds byte limit')
         return json.loads(payload)
+
+
+def rate_reset(headers):
+    now = time.time()
+    try:
+        return max(now + 1, int(headers.get('Ratelimit-Reset')))
+    except (AttributeError, TypeError, ValueError):
+        return now + 60
 
 
 def outside_maplestory(status):
@@ -54,10 +63,12 @@ def outside_maplestory(status):
 def capture_paused(status, *, now, any_category=False):
     """Only a current official status can save a playback check; uncertainty allows capture."""
     if not status:return False
+    if status.get('current_login'):return True
     try:
         if not datetime.fromisoformat(status['checked_at']) <= now < datetime.fromisoformat(status['valid_until']):
-            return False
-    except (KeyError,TypeError,ValueError):return False
+            return bool(status.get('account_bound'))
+    except (KeyError,TypeError,ValueError):return bool(status.get('account_bound'))
+    if status.get('account_bound') and status['status']=='unknown':return True
     return status.get('status')=='offline' or not any_category and outside_maplestory(status)
 
 
@@ -68,22 +79,27 @@ class StreamAvailability:
         self.auth=auth or AppTokens(clock=clock)
         self.lock=threading.Lock();self.next_check=0;self.results={}
 
-    def snapshot(self,channels,*,now=None):
+    def snapshot(self,channels,*,now=None,account_ids=None):
         channels=tuple(sorted(set(channels)))
         if any(not re.fullmatch(r'[a-z0-9_]{1,25}',c) for c in channels):
             raise ValueError('Valid configured Twitch logins required')
         now=now or datetime.now(timezone.utc)
+        account_ids = account_ids or {}
+        by_id = {account_ids[c]: c for c in channels if c in account_ids}
+        by_login = {c: c for c in channels if c not in account_ids}
         with self.lock:
             if self.clock()>=self.next_check:
-                reason=None;live=set();completed=set();delay=60;games={};starts={}
+                reason=None;live=set();completed=set();delay=60;games={};starts={};renamed={}
                 if not self.enabled:reason='not_enabled'
                 elif channels:
                     try:
                         client,token=self.auth.get()
                         reauthenticated=False
-                        for offset in range(0,len(channels),STREAM_STATUS_BATCH):
-                            batch=channels[offset:offset+STREAM_STATUS_BATCH]
-                            params=dict(user_login=list(batch),first=100);seen=set()
+                        lookups = (('user_id', list(by_id.items())), ('user_login', list(by_login.items())))
+                        batches = ((key, dict(items[i:i+STREAM_STATUS_BATCH])) for key,items in lookups
+                                   for i in range(0,len(items),STREAM_STATUS_BATCH))
+                        for key,batch in batches:
+                            params={key:list(batch),'first':100};seen=set()
                             for _ in range(MAX_STREAM_PAGES):
                                 try:response=self.fetch('streams',params.copy(),client,token,timeout=3)
                                 except HTTPError as error:
@@ -96,20 +112,24 @@ class StreamAvailability:
                                     raise ValueError('Invalid stream status response')
                                 page=set()
                                 for row in data:
-                                    if row.get('user_login') not in batch or row.get('type')!='live':
+                                    login = row.get('user_login')
+                                    if (row.get(key) not in batch or row.get('type')!='live' or
+                                            not isinstance(login,str) or not re.fullmatch(r'[a-z0-9_]{1,25}',login)):
                                         raise ValueError('Unexpected stream status response')
-                                    page.add(row['user_login'])
+                                    channel = batch[row[key]]
+                                    if login != channel:renamed[channel]=login
+                                    page.add(channel)
                                     # The same response names the category; it only gates MapleStory capture.
                                     game=row.get('game_name')
-                                    games[row['user_login']]=game if isinstance(game,str) and len(game)<=200 else None
+                                    games[channel]=game if isinstance(game,str) and len(game)<=200 else None
                                     started=row.get('started_at')
                                     try:
                                         started=datetime.fromisoformat(started) if isinstance(started,str) and len(started)<=64 else None
-                                        starts[row['user_login']]=(started.astimezone(timezone.utc).isoformat()
+                                        starts[channel]=(started.astimezone(timezone.utc).isoformat()
                                             if started and started.tzinfo and started<=now else None)
-                                    except (ValueError,OverflowError):starts[row['user_login']]=None
+                                    except (ValueError,OverflowError):starts[channel]=None
                                 live.update(page)
-                                if all(c in live for c in batch):break
+                                if all(c in live for c in batch.values()):break
                                 cursor=response.get('pagination',{}).get('cursor','')
                                 if not isinstance(cursor,str) or len(cursor)>2048:
                                     raise ValueError('Invalid pagination cursor')
@@ -119,7 +139,7 @@ class StreamAvailability:
                                 seen.add(cursor);params['after']=cursor
                             else:reason='pagination_limit'
                             if reason:break
-                            completed.update(batch)
+                            completed.update(batch.values())
                     except AuthError as error:
                         reason=error.reason;delay=max(60,error.retry_after)
                     except HTTPError as error:
@@ -138,13 +158,22 @@ class StreamAvailability:
                         else self.results.get(c,{}).get('status')) if reason and c not in live and c not in completed else None) for c in channels}
                 for channel,status in results.items():
                     previous=self.results.get(channel,{})
-                    if status['status']=='unknown' and previous.get('status') in ('live','offline'):
+                    if (status['status']=='unknown' and previous.get('status') in ('live','offline')
+                            and bool(previous.get('account_bound')) == (channel in account_ids)):
                         results[channel]={**previous,'reason':status['reason'],'last_known_status':previous['status']}
+                    if channel in renamed:
+                        results[channel]['current_login']=renamed[channel]
+                    elif status['status']!='live' and previous.get('current_login') and channel in account_ids:
+                        results[channel]['current_login']=previous['current_login']
+                    if channel in account_ids:results[channel]['account_bound']=True
+                    else:results[channel].pop('account_bound',None)
                 self.results=results
                 self.next_check=self.clock()+delay
-            result={c:dict(self.results.get(c,dict(status='unknown',reason='awaiting_batch',checked_at=None,
-                valid_until=None,source='twitch_helix_get_streams'))) for c in channels}
-            for status in result.values():
+            pending=dict(status='unknown',reason='awaiting_batch',checked_at=None,valid_until=None,source='twitch_helix_get_streams')
+            result={c:dict(self.results.get(c,pending)) for c in channels}
+            for channel,status in result.items():
+                if channel in account_ids and not status.get('account_bound'):
+                    status.clear();status.update(pending,account_bound=True)
                 if status['status'] in ('live','offline') and now>datetime.fromisoformat(status['valid_until']):
                     status.update(last_known_status=status['status'],reason=status.get('reason') or 'stale_check')
             return result

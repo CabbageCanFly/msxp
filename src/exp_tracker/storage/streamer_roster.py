@@ -10,18 +10,21 @@ import uuid
 
 from ..identity.automatic_adoption import APP, ownership, marker, states, state as adopted_state
 from ..identity.floor_repair import database_digest, digest
-from . import streamer_aliases
+from . import streamer_accounts, streamer_aliases
 from .schema import MIGRATION_11
 from .store import Store, utc
 from ..runtime.video import Source
 from .writer_lock import writer_lease
 from ..ocr.models import PLACEHOLDER_CHARACTER
+from ..twitch.twitch_auth import AuthError
+from ..twitch.twitch_users import TwitchUsers
 
 # The legacy authorized column remains for database compatibility, not as a capture control.
 FLAGS = ('tracking_enabled','public_visible','automatic_characters')
 DEFAULTS = dict(interval=20, quality='best', timeout=20, max_age=15, ocr_timeout=10,
                 experimental_neural_level=False, save_crops=False, discover_characters=True, capture_1440p=False,
                 reviewed_names=[])
+_twitch_users = TwitchUsers()
 
 
 def ready(store):
@@ -159,6 +162,14 @@ def preview(store, raw):
 
 def commit(store, plan):
     if digest({k:v for k,v in plan.items() if k!='fingerprint'})!=plan['fingerprint']:raise ValueError('modified roster preview')
+    login = plan['channel']
+    first_add = plan['before'] is None and plan['after']['origin'] == 'discovered'
+    account = None
+    if first_add and not store.db.execute('SELECT 1 FROM streamer_roster_events WHERE event_id=?', (plan['event_id'],)).fetchone():
+        try:
+            account = _twitch_users.lookup('login', [login]).get(login)
+        except AuthError:
+            pass  # Local installations can add a channel before configuring Twitch credentials.
     with store._transaction():
         done=store.db.execute('SELECT * FROM streamer_roster_events WHERE event_id=?',(plan['event_id'],)).fetchone()
         if done:
@@ -169,7 +180,11 @@ def commit(store, plan):
             if selectable_character(store,plan['channel'],plan['selection']['id'])!=plan['selection']:
                 raise ValueError('character changed since preview; review again')
         value=plan['after']; validate_policy(store,value)
+        if first_add and store.db.execute('SELECT 1 FROM streamers WHERE login=?', (login,)).fetchone():
+            raise ValueError('streamer was added since preview; review again')
         sid=store.add_channel(plan['channel'])
+        if account:
+            streamer_accounts.bind(store, sid, login, account['id'])
         for row in value['reviewed_names']:
             cid=store.add_character(plan['channel'],row['name'])
             if store.character_job(cid) is None:
@@ -197,7 +212,9 @@ def commit(store, plan):
         after=entry(store,plan['channel'])
         store.db.execute('INSERT INTO streamer_roster_events VALUES(?,?,?,?,?,?,?)',(plan['event_id'],sid,plan['fingerprint'],
             json.dumps(plan['before']),json.dumps(after),plan['reason'],utc()))
-        return dict(saved=True,duplicate=False,configuration=after)
+        result = dict(saved=True,duplicate=False,configuration=after)
+        if first_add:result['twitch_account_bound'] = account is not None
+        return result
 
 
 def visible(store):

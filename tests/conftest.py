@@ -23,3 +23,9 @@ def checkout_pythonpath(monkeypatch):
     """Subprocesses must exercise this checkout, including when a worktree borrows its venv."""
     source=str(Path(__file__).resolve().parents[1]/'src')
     monkeypatch.setenv('PYTHONPATH',source+os.pathsep+os.environ.get('PYTHONPATH',''))
+
+
+@pytest.fixture(autouse=True)
+def offline_roster_adds(monkeypatch):
+    from exp_tracker.storage.streamer_roster import _twitch_users
+    monkeypatch.setattr(_twitch_users, 'lookup', lambda *_: {})

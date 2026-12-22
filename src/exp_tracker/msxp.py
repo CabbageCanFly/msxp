@@ -72,7 +72,9 @@ msxp: MapleStory Classic EXP tracker
                  msxp streamer 1440p LOGIN    capture 1440p when offered (--off to stop)
                  msxp streamer rename OLD --into NEW  preview a Twitch username change (see --help)
                  msxp streamer merge OLD --into NEW   combine two tracked profiles (see --help)
+                 msxp twitch-renames  report Twitch login changes and unbound profiles (see --help)
                  msxp tracker     capture the streams + your local website (normal decoding for faster first pictures)
+                 msxp tracker --twitch-renames report|apply  check saved IDs every 15 minutes
   More           msxp api         website only, for an existing database
                  msxp dashboard   operator view: every capture's details per streamer (read-only)
                  msxp health      missed captures in the last hour, and why
@@ -363,6 +365,7 @@ def streamer(args, s):
         print(f'No tracker database at {db}. Check msxp where or supply --db PATH.');return 1
     if args.action=='rename':
         from .storage import streamer_merge
+        from .twitch.twitch_auth import AuthError
         import json
         try:
             if not args.into:raise ValueError('rename requires --into NEW_USERNAME')
@@ -375,7 +378,7 @@ def streamer(args, s):
                 if args.backup:raise ValueError('--backup is used only with --apply')
                 with Store(db,read_only=True) as store,store._transaction():result=streamer_merge.rename_preview(store,old,new)
             print(json.dumps(result,indent=2));return 0
-        except (ValueError,OSError,sqlite3.Error) as error:
+        except (AuthError,ValueError,OSError,sqlite3.Error) as error:
             print(f'Rename not completed: {error}');return 1
     if args.action=='merge':
         from .storage import streamer_merge
@@ -420,6 +423,29 @@ def streamer(args, s):
           f'1440p={row["capture_1440p"]}.\n'
           'The running coordinator applies settings after any in-flight capture finishes.')
     return 0
+
+
+def twitch_renames(args, settings):
+    import sqlite3
+    from .storage import twitch_renames as renames
+    from .twitch.twitch_auth import AuthError
+    from .twitch.twitch_users import TwitchUsers
+
+    database = path(args.db or settings['MSXP_DATABASE']).resolve()
+    if not database.is_file():
+        print(f'No tracker database at {database}. Check msxp where or supply --db PATH.');return 1
+    users = TwitchUsers()
+    try:
+        if args.bind or args.bind_current:
+            pairs = [(login.lower(), account) for login, account in args.bind] if args.bind else None
+            result = renames.bind(database, users, pairs)
+        else:
+            backup_dir = database.parent / 'backups' if args.apply else None
+            result = renames.check(database, users, backup_dir=backup_dir, include_candidates=not args.apply)
+        print(json.dumps(result, indent=2))
+        return int(any(row['status'] == 'review' for row in result.get('changes', ()))) if args.apply else 0
+    except (AuthError, OSError, ValueError, sqlite3.Error) as error:
+        print(f'Twitch rename check failed: {error}');return 1
 
 
 ALERT_UNITS = ('msxp-alert.service', 'msxp-alert.timer')
@@ -530,6 +556,7 @@ def main(argv=None):
                        ('doctor', 'check your setup'), ('demo', 'website with fictional players'),
                        ('setup', 'create your tracker database'), ('admin', 'add and manage streamers'),
                        ('streamer', 'add, disable, hide or set 1440p for a streamer without a browser'),
+                       ('twitch-renames', 'review and apply Twitch account ID-based login changes'),
                        ('tracker', 'capture streams + local website'), ('api', 'website only'),
                        ('dashboard', 'operator view of every capture'),
                        ('health', 'missed captures and why'), ('cleanup', 'keep only the last 24 h'),
@@ -570,7 +597,12 @@ def main(argv=None):
         if name == 'server':
             sub.add_argument('--no-browser', action='store_true')
             sub.add_argument('remote', nargs=argparse.REMAINDER, help='the msxp command to run there (default: doctor)')
-        if name in ('setup', 'admin', 'streamer', 'tracker', 'api', 'dashboard', 'health', 'cleanup', 'sql', 'alert'):sub.add_argument('--db', help='database (default: MSXP_DATABASE)')
+        if name == 'twitch-renames':
+            mode = sub.add_mutually_exclusive_group()
+            mode.add_argument('--bind', nargs=2, action='append', metavar=('LOGIN', 'TWITCH_ID'), help='bind a reviewed account to a current MSXP profile; repeatable')
+            mode.add_argument('--bind-current', action='store_true', help='approve all unclaimed exact login matches from the report')
+            mode.add_argument('--apply', action='store_true', help='apply confirmed changes with a private SQLite backup and capture drain')
+        if name in ('setup', 'admin', 'streamer', 'twitch-renames', 'tracker', 'api', 'dashboard', 'health', 'cleanup', 'sql', 'alert'):sub.add_argument('--db', help='database (default: MSXP_DATABASE)')
         if name in ('demo', 'admin', 'tracker', 'api', 'dashboard'):
             sub.add_argument('--port', type=int);sub.add_argument('--no-browser', action='store_true')
         if name == 'tracker':sub.add_argument('--workers', type=int, help='streams captured at once (default: MSXP_WORKERS)')
@@ -595,6 +627,7 @@ def main(argv=None):
     if name == 'logs':return logs(args)
     if name == 'sql':return sql(args, s)
     if name == 'streamer':return streamer(args, s)
+    if name == 'twitch-renames':return twitch_renames(args, s)
     if name == 'alert' and args.action not in ('check', 'test'):return alert(args, s)
     if name == 'server':
         if not s['MSXP_SERVER']:
