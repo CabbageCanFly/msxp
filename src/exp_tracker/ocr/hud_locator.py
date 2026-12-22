@@ -165,9 +165,9 @@ def merge_layouts(candidates,size):
 
 
 def tiny_layouts(image,tokens):
-    """A HUD too small for OCR to read its HP/MP/EXP labels (6 px tall): the larger LV label, the orange
+    """A HUD too small for OCR to read all its HP/MP/EXP labels (6 px tall): the LV or HP label, the orange
     level badge and the left ends of the red HP and blue MP bars place the same geometry instead."""
-    pixels=image.convert('RGB').load();width,height=image.size;found=[]
+    pixels=image.convert('RGB').load();width,height=image.size;found=[];badges=set()
     def start(left,right,y,colour):
         """First x of four matching pixels in a row; compression can recolour a single one."""
         run=0
@@ -175,26 +175,41 @@ def tiny_layouts(image,tokens):
             run=run+1 if colour(*pixels[x,y]) else 0
             if run==4:return x-3
         return None
-    for lv in tokens:
-        if label(lv)!='LV' or not 6<=lv['height']<=TINY_STEP*.15:continue
-        y=round(lv['y']+lv['height'])
+    for token in sorted(tokens,key=lambda t:label(t)!='HP'):
+        name=label(token)
+        if name not in ('LV','HP') or not 6<=token['height']<=TINY_STEP*.15:continue
+        x=round(token['x'])
+        # Either label places a row through the bars and where the red one starts.
+        y,left,right=((round(token['y']+token['height']),x+90,x+round(2.1*TINY_STEP)) if name=='LV' else
+                      (round(token['y']+.21*TINY_STEP),x-3,x+10))
         if y>=height:continue
-        x=round(lv['x'])
-        red=start(x+90,x+round(2.1*TINY_STEP),y,lambda r,g,b:r>=110 and r>2.5*max(g,b))
+        red=start(left,right,y,lambda r,g,b:r>=110 and r>2.5*max(g,b))
         if red is None:continue
         blue=start(red+40,red+TINY_STEP,y,lambda r,g,b:b>=110 and b>1.2*g and b>1.8*r)
         if blue is None:continue
         step=blue-red
-        if abs(red-lv['x']-1.87*step)>.06*step:continue
-        size=dict(y=lv['y']-.054*step,height=.082*step,confidence=0.)
-        anchors=[dict(size,text=name,x=red+n*step,width=w*step) for n,(name,w) in enumerate((('HP',.14),('MP',.16),('EXP',.2)))]
+        if name=='LV':
+            lv,origin,top=token,red,token['y']-.054*step
+            if abs(red-lv['x']-1.87*step)>.06*step:continue
+        else:
+            origin,top=token['x'],token['y']
+            lv=dict(text='LV',x=origin-1.88*step,y=top+.08*step,width=.18*step,height=.16*step,confidence=0.)
+        size=dict(y=top,height=.082*step,confidence=0.)
+        anchors=[dict(size,text=text,x=origin+n*step,width=w*step) for n,(text,w) in enumerate((('HP',.14),('MP',.16),('EXP',.2)))]
         for candidate in layouts([lv,*anchors],image.size):
             region=candidate['regions']['level']
             if region is None:continue
-            crop=image.crop(region.pixels(*image.size));tile=level_tile_box(crop)
-            if (tile and 0<tile[0]<tile[2]<crop.width and 0<tile[1]<tile[3]<crop.height
-                    and .10*step<=tile[2]-tile[0]<=.30*step and .06*step<=tile[3]-tile[1]<=.15*step):
-                found.append({**candidate,'anchor_mode':'lv_badge_bars'})
+            # Label rounding can end the level box on the badge's edge: look 3 px wider, then keep the badge inside.
+            x0,y0,x1,y1=region.pixels(*image.size);x0,y0,x1,y1=max(0,x0-3),max(0,y0-3),min(width,x1+3),min(height,y1+3)
+            tile=level_tile_box(image.crop((x0,y0,x1,y1)))
+            if (tile and 0<tile[0]<tile[2]<x1-x0 and 0<tile[1]<tile[3]<y1-y0
+                    and .10*step<=tile[2]-tile[0]<=.30*step and .06*step<=tile[3]-tile[1]<=.18*step):  # A stretched badge is taller.
+                badge=(x0+tile[0],y0+tile[1],x0+tile[2],y0+tile[3])
+                if badge in badges:continue  # The same bar, placed a pixel or two apart by its other label.
+                badges.add(badge)
+                region=Region((x0+max(0,tile[0]-2))/width,(y0+max(0,tile[1]-2))/height,
+                              min(x1,x0+tile[2]+2)/width,min(y1,y0+tile[3]+2)/height)
+                found.append({**candidate,'regions':{**candidate['regions'],'level':region},'anchor_mode':'lv_badge_bars'})
     return found
 
 
@@ -255,7 +270,7 @@ def locate_from_tokens(image,pages):
     for tokens in pages:
         candidates.extend(layouts(tokens, image.size,deduplicate=False))
     # Both scales must contribute to uniqueness, including partly obscured HUDs.
-    found=merge_layouts(candidates or [c for tokens in pages for c in tiny_layouts(image,tokens)],image.size)
+    found=merge_layouts(candidates or tiny_layouts(image,[t for tokens in pages for t in tokens]),image.size)
     for candidate in found:
         region=candidate['regions']['level']
         if candidate.get('level_bottom_trimmed') and region is not None:

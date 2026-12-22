@@ -618,3 +618,26 @@ def test_a_tiny_hud_is_placed_from_its_lv_label_badge_and_bars(monkeypatch):
 @pytest.mark.parametrize('change',[dict(badge=False),dict(blue=False),dict(step=110)])
 def test_tiny_hud_recovery_needs_every_landmark_and_never_reads_a_normal_size_hud(monkeypatch,change):
     assert hud.locate(tiny_hud(monkeypatch,**change)[0])==[]
+
+
+def stretched_hud(monkeypatch,labels,**change):
+    """Live: a vertically stretched bar, its badge taller than wide per digit, with only some labels read."""
+    image,red=tiny_hud(monkeypatch,step=76,badge=False,**change)
+    image.paste((240,120,20),(322,300,338,312))
+    tokens=dict(LV=dict(text='LV.',x=300,y=300,width=14,height=12,confidence=.7),HP=dict(text='HP',x=red-1,y=294,width=11,height=9,confidence=.8))
+    monkeypatch.setattr(hud,'scan',lambda *args,**kwargs:[[tokens[n]] if n in labels else [] for n in ('LV','HP')])
+    return image
+
+
+@pytest.mark.parametrize('labels',[('HP',),('LV',),('LV','HP')])
+def test_a_tiny_stretched_hud_is_found_once_from_either_label_with_its_whole_badge(monkeypatch,labels):
+    found=hud.locate(stretched_hud(monkeypatch,labels))
+    assert len(found)==1 and found[0]['anchor_step']==76
+    x0,y0,x1,y1=found[0]['regions']['level'].pixels(900,400)
+    assert x0<322 and y0<300 and x1>338 and y1>312
+
+
+def test_a_tiny_hp_label_alone_still_needs_the_badge_and_both_bars(monkeypatch):
+    image=stretched_hud(monkeypatch,('HP',));image.paste((50,56,62),(322,300,338,312))
+    assert hud.locate(image)==[]
+    assert hud.locate(stretched_hud(monkeypatch,('HP',),blue=False))==[]

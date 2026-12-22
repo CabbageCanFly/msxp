@@ -194,6 +194,15 @@ def test_repeated_grammar_repairs_cannot_confirm_numeric_loss():
     assert result['latest_percentage']['percentage']=='77.00' and result['current_pace'] is None
 
 
+def test_three_repaired_readings_in_a_row_undo_a_wrong_high_one():
+    # Live: 98.30 read as 99.30 on a HUD whose brackets never read cleanly; every later reading was held for 10 minutes.
+    rows=repaired(sequence(['98.25','99.30','98.35','98.40','98.45','98.50'],interval=20),0,2,3,4,5)
+    assert [r['public_eligible'] for r in evaluate(rows)['percentage_reviews']]==[True,True,False,False,True,True]
+    # A reading that moves back breaks the run.
+    rows=repaired(sequence(['98.25','99.30','98.35','98.30','98.45'],interval=20),0,2,3,4)
+    assert [r['public_eligible'] for r in evaluate(rows)['percentage_reviews']]==[True,True,False,False,False]
+
+
 def test_large_drop_remains_unresolved_even_with_two_or_three_distinct_clean_frames():
     rows=sequence(['75.68','25.21','25.24','75.60','75.74'])
     for n in (2,3,4):

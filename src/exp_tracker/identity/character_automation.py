@@ -12,7 +12,7 @@ from ..evidence.diagnostic_evidence import project, consistency, full_reading, C
 from ..history.diagnostics import Diagnostics, HELD_ENVELOPE, encoded, identity_held
 from .jobs import match, min_level, tier
 from ..evidence.manual import active
-from ..ocr.models import PLACEHOLDER_CHARACTER, one_letter_off, same_character_name, split_w
+from ..ocr.models import PLACEHOLDER_CHARACTER, nearly_spells, same_character_name, split_w
 from ..ocr.name_glyphs import validated as glyph_name, MIN_SCORE as GLYPH_MIN_SCORE
 from ..ocr.parsing import parse_level
 from ..evidence.diagnostic_log import observation
@@ -92,8 +92,7 @@ def name_evidence(record, *, cached=False, rules=()):
     # Capture found no tail under the read's "y" (name_ocr.untailed_y): the raw text with each y spelled v.
     if value.get('repair') == 'untailed_y' and raw_name and not refined:repaired = raw_name.replace('y', 'v')
     # Capture matched this tiny-HUD read to the only saved name it could be (models.saved_spelling).
-    saved = bool(value.get('repair') == 'saved_spelling' and raw_name and not refined
-                 and (same_character_name(raw_name, name) or one_letter_off(raw_name, name)))
+    saved = bool(value.get('repair') == 'saved_spelling' and raw_name and not refined and nearly_spells(raw_name, name))
     if saved:repaired = name
     provenance = value.get('provenance') or {}
     if (not record.get('current') or record.get('localization', {}).get('count') != 1 or value.get('status') != 'candidate'
@@ -313,7 +312,10 @@ def guard_level(store, character, record, *, support=None, rules=()):
     # (Tesseract read Lv. 19 as 13 twice); it is no regression, and the frame is judged without it.
     strict = full_reading(normalized) if normalized.get('candidate') else None
     misread = [k for k, v in (('visual_level', normalized['visual_level']), ('neural_level', (normalized.get('neural_level') or {}).get('level')))
-               if floor and v is not None and v < floor and strict and consistency(strict, v)['status'] == 'invalid']
+               if floor and v is not None and v < floor and (strict and consistency(strict, v)['status'] == 'invalid'
+                   # So did a lone Tesseract read while the neural reader confidently sees the validated level.
+                   or k == 'visual_level' and neural.get('level') == floor and (neural.get('score') or 0) >= NEURAL_SEED_SCORE
+                       and neural.get('preprocessing') == 'neutral4')]
     judged = {**record, **dict.fromkeys(misread)}  # Evaluation only; the stored record keeps both readings.
     if misread:normalized = observation(judged)
     qualified = level_evidence(judged,floor=floor,character_name=owner['label'],rules=rules)

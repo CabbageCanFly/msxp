@@ -26,9 +26,19 @@ def one_letter_off(left, right):
 TINY_STEP = 90  # HP-to-MP pixels. Below this status text is ~6 px tall or badly squeezed; most HUDs start near 100.
 
 
+LOOKALIKES = str.maketrans('1l4085', 'iiaoss')
+
+
+def nearly_spells(text, name):
+    """Tiny HUD text: the same name or one letter off, also when letters read as the digits they look like (4 for A, 0 for o)."""
+    if not (isinstance(text, str) and isinstance(name, str)):return False
+    folded = [n.casefold().translate(LOOKALIKES) for n in (text, name)]
+    return same_character_name(text, name) or one_letter_off(text, name) or folded[0] == folded[1] or one_letter_off(*folded)
+
+
 def saved_spelling(text, saved):
-    """The one saved name this read spells exactly or with one letter wrong; None when several could match."""
-    found = {n.casefold(): n for n in saved if same_character_name(text, n) or one_letter_off(text, n)}
+    """The one saved name this read nearly spells; None when several could match."""
+    found = {n.casefold(): n for n in saved if nearly_spells(text, n)}
     return next(iter(found.values())) if len(found) == 1 else None
 
 

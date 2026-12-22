@@ -840,6 +840,9 @@ def test_untailed_y_read_confirms_the_v_spelling_without_a_retry(monkeypatch):
     (76, 'IharA', ('IharA', 'Other'), 'IharA'),
     (76, 'JharA', ('IharA', 'lharA'), 'JharA'),   # Two saved names fit: no guess.
     (76, 'JhorA', ('IharA', 'Other'), 'JhorA'),   # Two letters off.
+    (76, '1h4rO', ('IharO', 'Other'), 'IharO'),   # Letters read as the digits they look like.
+    (76, '1h4rO', ('IharO', 'lharO'), '1h4rO'),   # Two saved names fit: no guess.
+    (100, '1h4rO', ('IharO', 'Other'), '1h4rO'),
     (100, 'JharA', ('IharA', 'Other'), 'JharA'),  # Ordinary HUD sizes keep the read as it is.
 ])
 def test_only_a_tiny_hud_read_one_letter_off_a_single_saved_name_is_that_name(step, read, known, expected):

@@ -227,6 +227,20 @@ def _interpret_exp(text, *, source_complete=None):
                 field_span=[text.index('['),len(text)],image_verification='required',source_completeness_verified=False,
                 trusted=False,numerical_identity_verified=False)]}
         return result
+    # Compression can erase the decimal point or leave a space. Every digit is read and the point has one
+    # possible place, but only arithmetic at an independently read level may accept the pair (project()).
+    hidden=re.fullmatch(rf'({GROUPED})([\[(1|])([0-9]{{1,2}})( ?)([0-9]{{2}})%[)\]1|]?',text)
+    if hidden and source_complete is not False:
+        interpretation=f"{hidden[1].replace('.',',')}[{hidden[3]}.{hidden[5]}%]"
+        full=_full_reading(interpretation)
+        if full:
+            edits=[dict(index=hidden.start(4),old=hidden[4],new='.',category='hidden_decimal_point')]
+            for field,reading in (('full_exp',full),('percentage',parse_percentage_only(f'[{full["percentage"]}%]'))):
+                result[field]={**base,'classification':'unique_proposal','reason':'hidden_decimal_requires_level_arithmetic',
+                    'proposals':[dict(interpretation=interpretation,reading=reading,edits=edits,
+                        field_span=[0,len(text)],image_verification='required',source_completeness_verified=False,
+                        trusted=False,numerical_identity_verified=False)]}
+            return result
     # Only a complete, unique pair may supply a missing closing bracket; no digits are added.
     if text.endswith('%') and source_complete is not False:
         closed=interpret_exp(text+']',source_complete=source_complete)

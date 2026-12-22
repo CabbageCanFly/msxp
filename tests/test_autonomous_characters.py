@@ -161,6 +161,20 @@ def test_lower_misread_contradicted_by_its_own_exp_pair_does_not_reset_a_level_u
     assert (reasons[3],floor)==((None,31) if strict_pair else ('level_regression',30))
 
 
+@pytest.mark.parametrize('neural,score,held',[(39,.95,False),(39,.8,True),(38,.95,True),(None,.95,True)])
+def test_a_lone_lower_tesseract_read_beside_the_validated_neural_level_is_no_regression(auto,neural,score,held):
+    """Live: Tesseract read a stretched 79 badge as 73 while the neural reader saw 79."""
+    _,store,policy=auto;run='first'
+    for i in (1,2,3):
+        value=record(i,level=39,bp=300+i*100,at=AT+timedelta(seconds=i*15))
+        if i==3:
+            value.update(visual_level=33,candidate=None,status='malformed_or_unavailable',neural=dict(text='unreadable'),
+                neural_level=dict(status='numeric_candidate',text=str(neural),level=neural,score=score,preprocessing='neutral4'))
+        result=policy.append(run,value,f'next{i}',config(f'next{i}'));run=result['run_id']
+    assert ((result['record'].get('level_hold') or {}).get('reason')=='level_regression') is held
+    assert store.db.execute('SELECT level FROM character_level_guard').fetchone()[0]==39
+
+
 def test_level_up_unreadability_and_same_level_death_loss(auto):
     rows=sequence(auto,['Alpha','Alpha',None,None,None,'Alpha'],
                   levels=[30,30,31,31,31,31],bps=[9900,9950,100,200,150,250])

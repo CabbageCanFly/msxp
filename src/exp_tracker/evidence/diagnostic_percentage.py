@@ -185,12 +185,14 @@ def review(rows,evidence,*,now,confirmation_seconds=CONFIRM_SECONDS,state=None):
                 clean=all(p['comparison_eligible'] and r.get('crop_suspect') is not True
                     and (p['evidence']!='grammar_recovered' or consistency(full_reading(r),p['level'])['status']=='consistent')
                     for p,r in ((point,row),(first,pending['row'])))
+                # A HUD whose brackets never read cleanly has only repaired readings: three in a row undo a wrong high one.
+                repeats=pending.get('repeats',1)+1 if independent and not expired and point['bp']>=first['bp'] else 1
                 if returned:
                     value.update(resolves_event_id=first['event_id'],resolution='suspected_ocr_anomaly')
                     if 0<=difference<LARGE_CHANGE_BP:value['break_before']='excluded_suspected_ocr_interval'
                     pending=None
                 elif (not expired and not (pending['direction']=='down' and (pending['large'] or anchor['point']['bp']-point['bp']>=LARGE_CHANGE_BP))
-                        and independent and (clean or pending.get('repaired_rise')) and point['bp']>=first['bp']):
+                        and independent and (clean or pending.get('repaired_rise') or repeats>=3) and point['bp']>=first['bp']):
                     value.update(status='corroborated_lower_baseline' if lower else 'accepted_observation',
                         reason='two_distinct_eligible_captures_cause_unverified',resolves_event_id=first['event_id'],
                         break_before='confirmed_change_new_baseline')
@@ -201,7 +203,7 @@ def review(rows,evidence,*,now,confirmation_seconds=CONFIRM_SECONDS,state=None):
                     value.update(public_eligible=False,progress_eligible=False,status='unresolved_numerical_continuity',
                         reason='confirmation_expired' if expired else 'large_decrease_requires_independent_evidence' if lower and -difference>=LARGE_CHANGE_BP else 'insufficient_independent_confirmation')
                     if expired:pending=None
-                    else:pending.update(point=point,row=row,large=pending['large'] or -difference>=LARGE_CHANGE_BP)
+                    else:pending.update(point=point,row=row,repeats=repeats,large=pending['large'] or -difference>=LARGE_CHANGE_BP)
             if pending is None and value['public_eligible'] and value['break_before'] is None and (
                     difference<0 or difference>=LARGE_CHANGE_BP or previous is anchor['point'] and edge is None and outpaces(point,row,anchor,difference,when)):
                 # A second independent capture at or above a fast repaired rise confirms it, even if also repaired.

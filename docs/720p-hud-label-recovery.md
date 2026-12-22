@@ -176,3 +176,35 @@ Most of the rest were held by the level guard after a misread digit. Upscaling t
 kept: it read a few more frames, but 1-4 of 15 percentages were wrong, against none with the current crop.
 An empty MP bar hides its blue end, so such a frame stays `missing_hud`. Private cases:
 `samples/twitch/fixed-misreads/tiny-hud/`.
+
+## A stretched tiny HUD that still went missing (2026-12-21)
+
+Streamer_L's vertically stretched 720p stream (76 px step) reached the page for only 48% of 460 captures in 2.5 hours,
+with gaps of 10.4 and 9.7 minutes. Five separate causes, each fixed on its own:
+
+- **Bar not found (82 captures).** The two OCR passes each read some labels, neither all of them; the tiny-HUD rule
+  needed the `LV.` label, and refused a badge 12 px tall. It now also starts from the `HP` label, accepts a slightly
+  taller badge, looks 3 px around it, and treats one badge as one bar.
+- **A wrong high reading could not be undone.** 98.30% read as 99.30%. A lower baseline needed a cleanly bracketed
+  reading or a matching EXP pair, and this percentage-only HUD's brackets never read cleanly. Three repaired readings in
+  a row, within the usual 60 seconds and not falling, now confirm it. Two still do not.
+- **Invisible decimal point.** `42,4331127%)` is 42,433 (1.27%). Every digit must be read, and only the
+  EXP table at an independently read level can accept the pair, as for a covered `%`. A `%`
+  read as `X` keeps its existing, stricter rule.
+- **Name letters read as digits** (`1`/`l`, `4`/`A`, `0`/`o`, `8` or `5`/`s`). On a tiny HUD such a read of exactly one saved
+  name is that name. A read that could be two saved names is still held.
+- **Tesseract reading 79 as 73.** A lower Tesseract level no longer holds a capture when the neural reader sees the validated
+  level with a score of at least 0.90.
+
+| Check | Before | After |
+| --- | --- | --- |
+| 53 live frames, 6 seconds apart: bar found | 28 | 48 (the rest: black map changes, a flashing or blended HP bar) |
+| Same frames: character name read | 24 | 45 |
+| Same frames: average time per capture | 1.56 s | 1.42 s |
+| Longest gap in the 10.4-minute stretch, page rules replayed | 10.4 min | 3.3 min |
+| 72 later live frames not used while fixing: complete EXP, name and level | 12 | 40 |
+| 24,000 recent captures from 32 streams, page rules replayed | 19,613 shown | 19,630; other streams: 2 more (both fit the EXP table), none lost or changed |
+| 363 saved frames from other streams | | no HUD gained or lost |
+
+The learned badge reader was tried on these tiles and not used: resized to square it read 37 of 46, but one as 99.
+Live results after deployment are not measured yet. Private cases: `samples/twitch/fixed-misreads/stretched-hud/`.
