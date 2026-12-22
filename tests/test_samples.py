@@ -15,7 +15,7 @@ pytestmark = [pytest.mark.samples, pytest.mark.ocr]
 
 
 def sample(number):
-    path = ROOT / f"samples/maplestory-classic-stream{number}.png"
+    path = ROOT / f"samples/twitch/screenshots/maplestory-classic-stream{number}.png"
     if not path.exists():
         pytest.skip("Private sample is intentionally excluded from public checkout")
     with Image.open(path) as image:

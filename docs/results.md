@@ -69,8 +69,8 @@ identity is not recognized.
 .\.venv\Scripts\python -m pytest -q --basetemp=artifacts/pytest-tmp
 node --test tools/obs-client.test.mjs
 node --check tools/obs-probe.mjs
-.\.venv\Scripts\ms-exp.exe inspect samples/maplestory-classic-stream1.png --config configs/stream1.json
-.\.venv\Scripts\python -m exp_tracker inspect samples/maplestory-classic-stream2.png --config configs/stream2.json
+.\.venv\Scripts\ms-exp.exe inspect samples/twitch/screenshots/maplestory-classic-stream1.png --config configs/stream1.json
+.\.venv\Scripts\python -m exp_tracker inspect samples/twitch/screenshots/maplestory-classic-stream2.png --config configs/stream2.json
 ```
 
 At completion: **86 Python tests passed, zero skipped**, including all 13 tests

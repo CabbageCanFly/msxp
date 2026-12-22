@@ -387,7 +387,7 @@ Second live run (same day, after name/job detection, level templates, bursts and
   per scan, no OCR. The OCR engine ran 12 times in the session (66 ms): detection, the level until
   its digits were learned, and the name/job labels.
 
-Offline replay of the 26 labelled Twitch frames (`samples/live-regression`, compressed and scaled,
+Offline replay of the 26 labelled Twitch frames (`samples/twitch/fixed-misreads`, compressed and scaled,
 not the target input): no reading was accepted with a wrong value. Most are rejected or not
 located (overlays, third-party trackers, scaled layouts); manual calibration is the fallback there.
 

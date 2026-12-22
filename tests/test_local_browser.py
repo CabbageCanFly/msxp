@@ -12,7 +12,7 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-FIXTURES = ROOT / 'samples/safari'
+FIXTURES = ROOT / 'samples/browser-tracker/safari-captures'
 MANIFEST = FIXTURES / 'manifest.json'
 
 
@@ -87,7 +87,7 @@ def test_safari_pickup_replay(node, tmp_path, clip):
 
 @pytest.mark.samples
 def test_local_level_scenery_replay(node, tmp_path):
-    manifest = ROOT / 'samples/local-hud/level-scenery/manifest.json'
+    manifest = ROOT / 'samples/browser-tracker/level-badge/level-scenery/manifest.json'
     if not manifest.is_file():
         pytest.skip('Run msxp test-data to restore the private level-scenery capture')
     spec = json.loads(manifest.read_text(encoding='utf-8'))

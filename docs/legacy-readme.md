@@ -117,9 +117,9 @@ Start-Process 'http://127.0.0.1:8765/overlay/demo'
 ### Inspect a screenshot
 
 ```powershell
-.\.venv\Scripts\ms-exp.exe inspect samples/maplestory-classic-stream1.png --config configs/stream1.json --debug-dir artifacts/stream1
+.\.venv\Scripts\ms-exp.exe inspect samples/twitch/screenshots/maplestory-classic-stream1.png --config configs/stream1.json --debug-dir artifacts/stream1
 # Automatic discovery currently returns correct but low-confidence candidates (exit 2):
-.\.venv\Scripts\python -m exp_tracker inspect samples/maplestory-classic-stream1.png
+.\.venv\Scripts\python -m exp_tracker inspect samples/twitch/screenshots/maplestory-classic-stream1.png
 ```
 
 - The output is JSON: parsed values, raw OCR, confidence, ROI and reasons. Exit codes: 0 accepted,

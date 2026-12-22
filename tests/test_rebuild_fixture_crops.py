@@ -40,7 +40,7 @@ def test_lossless_frames_rebuild_identical_crops_without_the_recording(manifest,
     data = json.loads(manifest.read_text())
     video = manifest.parent / data['video']
     assert rebuild.rebuild(manifest, say=lambda _: None)['created'] == 3
-    frames = video.parent / 'frames';frames.mkdir()
+    frames = video.parent / 'frames';frames.mkdir();monkeypatch.setattr(rebuild, 'FRAMES', frames)
     for example in data['examples']:
         # An integer timestamp also matches a manifest written with a trailing .0.
         seconds = example['seconds']

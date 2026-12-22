@@ -110,7 +110,7 @@ Concrete examples, pictured in `private/test-data/exp-digits/results-examples.pn
 - CharA frame 16: newly correct **879,440 / 72.68%**, including both verified
   brackets. Frame 3 remains rejected; frame 6 has no EXP evidence.
 
-`samples/maplestory-classic-stream4.png` exists and was tested without calibration.
+`samples/twitch/screenshots/maplestory-classic-stream4.png` exists and was tested without calibration.
 Visual truth is **level 1 / EXP 9 / 60.00%**. The unchanged locator found no HUD;
 manual crop diagnosis also rejected EXP with this bank. Both level recognizers
 read 1 on that manual crop. Its layout/content resembles the recording and its

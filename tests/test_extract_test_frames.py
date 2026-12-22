@@ -21,11 +21,11 @@ def test_frames_are_saved_once_then_verified_against_the_recording(tmp_path, mon
     labels.write_text(json.dumps(dict(frames=[dict(video='samples/clip.mp4', seconds=0.5), dict(video='samples/clip.mp4', seconds=2),
                                               dict(video='samples/absent.mp4', seconds=1)])))
     monkeypatch.setattr(extract, 'ROOT', tmp_path);monkeypatch.setattr(extract, 'FRAMES', labels)
-    monkeypatch.setattr(extract, 'OUT', tmp_path / 'samples/frames')
+    monkeypatch.setattr(extract, 'OUT', tmp_path / 'samples/twitch/labelled-frames')
     assert extract.main([]) == 0 and "'written': 2" in capsys.readouterr().out
-    assert sorted(p.name for p in (tmp_path / 'samples/frames').iterdir()) == ['clip-0.5s.webp', 'clip-2s.webp']
+    assert sorted(p.name for p in (tmp_path / 'samples/twitch/labelled-frames').iterdir()) == ['clip-0.5s.webp', 'clip-2s.webp']
     assert extract.main([]) == 0 and "'kept': 2" in capsys.readouterr().out  # Never rewrites.
     assert extract.main(['--check']) == 0 and "'identical': 2" in capsys.readouterr().out
-    path = tmp_path / 'samples/frames/clip-2s.webp'
+    path = tmp_path / 'samples/twitch/labelled-frames/clip-2s.webp'
     with Image.open(path) as image:image.convert('RGB').rotate(90).save(path, 'WEBP', lossless=True)
     assert extract.main(['--check']) == 1 and "'DIFFERENT': 1" in capsys.readouterr().out

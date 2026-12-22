@@ -12,7 +12,7 @@ from PIL import Image
 import pytest
 
 ROOT=Path(__file__).resolve().parents[1]
-MANIFEST=ROOT/'samples/live-regression/manifest.json'
+MANIFEST=ROOT/'samples/twitch/fixed-misreads/manifest.json'
 OCR=ROOT/'private/rapidocr/.venv'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
 pytestmark=[pytest.mark.samples,pytest.mark.ocr]
 
@@ -52,9 +52,9 @@ def test_saved_stream_recognition_and_rejection(readers,case):
     from exp_tracker.identity.character_automation import name_evidence
     from exp_tracker.ocr.exp_grammar import interpret_exp
     from exp_tracker.runtime.video import Frame,Source
-    from restore_test_data import inside
+    from restore_test_data import inside,installed_path
     from exp_tracker.runtime.capture import capture_attempt
-    path=inside(ROOT,case['path'])
+    path=inside(ROOT,installed_path(case['path']))
     if not path.is_file():pytest.skip('Private frame absent (msxp test-data)')
     with Image.open(path) as image:
         encoded=BytesIO();image.convert('RGB').save(encoded,'PNG',compress_level=1)

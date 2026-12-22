@@ -12,7 +12,7 @@ from exp_tracker.ocr.recognition import recognize
 
 root = Path(__file__).resolve().parents[1]
 for number in (1, 2):
-    with Image.open(root / f"samples/maplestory-classic-stream{number}.png") as source:
+    with Image.open(root / f"samples/twitch/screenshots/maplestory-classic-stream{number}.png") as source:
         image = source.convert("RGB")
     data = json.loads((root / f"configs/stream{number}.json").read_text())
     regions = {key: Region(*value) for key, value in data.items()}

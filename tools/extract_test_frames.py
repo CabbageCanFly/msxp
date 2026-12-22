@@ -1,6 +1,6 @@
 """Extract the labelled test frames from their recordings once, as a small private golden set.
 
-    python tools/extract_test_frames.py           # write missing frames to samples/frames/ (~300 MB)
+    python tools/extract_test_frames.py           # write missing frames to samples/twitch/labelled-frames/ (~300 MB)
     python tools/extract_test_frames.py --check   # verify every saved frame is pixel-identical to its recording
 
 Frames are lossless WebP, so tests/test_recorded_streams.py reads exactly the pixels it would decode from the
@@ -19,7 +19,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 FRAMES = ROOT / 'tests/data/recorded_frames.json'
-OUT = ROOT / 'samples/frames'
+OUT = ROOT / 'samples/twitch/labelled-frames'
 
 
 def name(frame):

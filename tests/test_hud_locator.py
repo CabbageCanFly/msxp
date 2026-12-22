@@ -401,7 +401,7 @@ def test_monster_level_tags_and_damage_numbers_do_not_become_the_level_anchor():
 def test_private_two_feed_frame_reads_only_the_main_status_bar(name,level):
     """A percentage-only EXP field; a second, smaller gameplay feed, monster Lv. tags and damage numbers share
     the frame. 71's 7 is too dim for the 160+ passes; 72's clean 7 is missed by line reads at every threshold."""
-    path=Path(__file__).parents[1]/'samples/two-feed'/name
+    path=Path(__file__).parents[1]/'samples/twitch/two-game-screens'/name
     if not path.is_file():pytest.skip('Private two-feed frames are absent; see docs/private-test-data.md')
     image=Image.open(path).convert('RGB')
     found=hud.locate(image)

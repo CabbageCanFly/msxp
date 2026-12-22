@@ -1,6 +1,6 @@
 """The live reader (shadow_capture.analyze: localization, Tesseract, RapidOCR) on labelled frames of real recordings.
 
-Frames come from the private golden set samples/frames/ (~300 MB, lossless; tools/extract_test_frames.py), or are
+Frames come from the private golden set samples/twitch/labelled-frames/ (~300 MB, lossless; tools/extract_test_frames.py), or are
 decoded from the recordings themselves when that set is absent. Neither is ever in Git. Labels and expected
 outcomes are in data/recorded_frames.json.
 It never accepts a wrong EXP pair, and frames read correctly on 2026-10-23 must still read correctly; a rejected
@@ -46,7 +46,7 @@ def frame_at(item):
     from io import BytesIO
     from PIL import Image
     from exp_tracker.runtime.video import Frame
-    saved = ROOT / 'samples/frames' / f"{Path(item['video']).stem}-{item['seconds']}s.webp"
+    saved = ROOT / 'samples/twitch/labelled-frames' / f"{Path(item['video']).stem}-{item['seconds']}s.webp"
     video = ROOT / item['video']
     if saved.is_file():
         with Image.open(saved) as image:buffer = BytesIO();image.convert('RGB').save(buffer, 'PNG');png = buffer.getvalue()

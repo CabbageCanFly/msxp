@@ -175,4 +175,4 @@ badge between them. All of these must fit, and it only applies below `TINY_STEP`
 Most of the rest were held by the level guard after a misread digit. Upscaling the EXP crop was tried and not
 kept: it read a few more frames, but 1-4 of 15 percentages were wrong, against none with the current crop.
 An empty MP bar hides its blue end, so such a frame stays `missing_hud`. Private cases:
-`samples/live-regression/tiny-hud/`.
+`samples/twitch/fixed-misreads/tiny-hud/`.

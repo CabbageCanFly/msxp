@@ -129,3 +129,13 @@ def test_incomplete_remote_manifest_cannot_silently_skip_a_fixture(tmp_path, dat
     with pytest.raises(ValueError, match='missing from remote snapshot'):
         recovery.download(tmp_path / 'project', repository=source.as_uri())
     assert not (tmp_path / 'project').exists()
+
+
+@pytest.mark.parametrize('original,installed', [
+    ('samples/live-regression/case/01.webp', 'samples/twitch/fixed-misreads/case/01.webp'),
+    ('samples/maplestory-classic-stream1.png', 'samples/twitch/screenshots/maplestory-classic-stream1.png'),
+    ('private/exp-digits/bank.json', 'private/test-data/exp-digits/bank.json'),
+    ('samples/frames-extra/a.webp', 'samples/frames-extra/a.webp'),  # Only whole folder names match.
+    ('samples/twitch/fixed-misreads/case/01.webp', 'samples/twitch/fixed-misreads/case/01.webp')])
+def test_original_manifest_paths_map_to_the_regrouped_folders(original, installed):
+    assert recovery.installed_path(original) == installed

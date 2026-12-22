@@ -51,10 +51,11 @@ rejects a labelled `0 [0.00%]` pair. Neither its expected value nor the test was
 | `private/obscured-hud/` | Stream screenshots; `tools/collect_hud_frames.py` writes here |
 | `private/activity-review/` | The maintainer's visitor report |
 | `private/rapidocr/`, `private/name-glyphs.json` | Used by the running tracker, at the same paths on the server |
-| `samples/` | Full frames, screenshots, live regressions, browser captures and pickup recordings |
+| `samples/twitch/` | Full frames, screenshots and fixed misreads for the live Twitch tracker |
+| `samples/browser-tracker/` | Safari captures, a level badge and pickup recordings for the `/local` page |
 
-The data repository's manifest still lists the `private/test-data/` folders directly under `private/`;
-`tools/restore_test_data.py` puts them in the right place. A checkout from before 2026-12-21 should move its
+The data repository's manifest and the saved label files still use the older folder names;
+`tools/restore_test_data.py` (`MOVED`) translates them. A checkout from before 2026-12-21 should move its
 folders the same way, or `msxp test-data` downloads them again.
 
 ## Two kinds of tests
@@ -77,7 +78,7 @@ skip this set when its private manifest is absent. Existing test expectations st
 
 ### Safari browser captures
 
-The original 2026-11 Safari set adds **139 MB** of required inputs under `samples/safari/`: twelve
+The original 2026-11 Safari set adds **139 MB** of required inputs under `samples/browser-tracker/safari-captures/`: twelve
 lossless HUD strips, six pickup archives containing 542 PNG frames, and their private labels
 and provenance manifest. `msxp test-data` restores these through the existing checksum manifest.
 No expanded RGBA files, OCR caches, local history exports or installed language models are backed up.
@@ -93,7 +94,7 @@ every saved HUD reading must succeed exactly. The earlier allowance for two unre
 HUD strips was removed after Safari native-font recovery read all saved cases. Pickup clip c05
 still permits one missed item.
 Items are never invented or over-counted, meso amounts are exact, and saved job/name cases must match.
-Additional private manifests under `samples/safari/*/manifest.json` extend the set without
+Additional private manifests under `samples/browser-tracker/safari-captures/*/manifest.json` extend the set without
 changing the backed-up base manifest. Nine additional HUD captures in four extension directories bring the set to 21 HUD cases.
 Their nine PNGs and four manifests add **655,066 bytes** of required inputs, backed up in the
 private data repository at commit `09ebc0d6`. Another **3,638,737 bytes** of originals are optional
@@ -115,23 +116,23 @@ All original capture pixels are retained losslessly; generated RGBA/PGM files ca
 
 | Data | Where | Recreatable from |
 | --- | --- | --- |
-| **Golden frames: the 206 labelled frames, lossless (292 MB)** | `samples/frames/*.webp` | `python tools/extract_test_frames.py` (needs the recordings); **back these up** |
+| **Golden frames: the 206 labelled frames, lossless (292 MB)** | `samples/twitch/labelled-frames/*.webp` | `python tools/extract_test_frames.py` (needs the recordings); **back these up** |
 | Three optional source recordings (9.13 GB) | `samples/sample-stream.mp4`, `-stream2.mp4`, `-stream3.mp4` | Only needed to extract new moments not in the saved full-frame cache; existing tests/crop sets do not need them |
 | Labelled frames: timestamps and HUD values | committed in [`tests/data/recorded_frames.json`](../tests/data/recorded_frames.json), and the private manifests below | The labels are in Git |
 | Level-up crop set (234 crops, recording 1) | `private/test-data/levelup-evaluation/` | `python tools/rebuild_fixture_crops.py private/test-data/levelup-evaluation/manifest.json` |
 | Cross-stream crop sets (2 × 90 crops, recordings 2 and 3) | `private/test-data/cross-stream/stream2/`, `stream3/` | the same tool with each `manifest.json` |
-| Two-feed screenshots (percentage-only HUD, second gameplay feed): 1–21 at level 71, 23–29 at level 72 after a feed swap (70 MB) | `samples/two-feed/` | Nothing; copy `two-feed/` back from the private test-data repository |
+| Two-feed screenshots (percentage-only HUD, second gameplay feed): 1–21 at level 71, 23–29 at level 72 after a feed swap (70 MB) | `samples/twitch/two-game-screens/` | Nothing; copy `two-feed/` back from the private test-data repository |
 | Saved capture logs for replay tests | `private/test-data/test-fixtures/runs/` | A frozen copy of tracker logs. Tests read an anonymized copy built from it using the private `names.json` |
-| Compact live regressions (28.5 MB) | `samples/live-regression/` | Restore with `msxp test-data`; the private manifest holds the labels and provenance |
-| Faint status-name stroke, 3 frames at 720p (1.5 MB) | `samples/live-regression/faint-name-stroke/` | Restore with `msxp test-data`; an extension manifest there adds the cases without changing the base one |
-| 1440p read at 1080p, 3 frames (5.0 MB) | `samples/live-regression/downscaled-1440p/` | Restore with `msxp test-data`; an extension manifest there adds the cases. Recreate from a paired recording with the capture FFmpeg filter |
-| Bottom-edge HUD, 3 frames and manifest (3,553,758 bytes) | `samples/live-regression/bottom-edge-hud/` | Private fixture commit `a3b5c4a9`; restore with `msxp test-data` |
+| Compact live regressions (28.5 MB) | `samples/twitch/fixed-misreads/` | Restore with `msxp test-data`; the private manifest holds the labels and provenance |
+| Faint status-name stroke, 3 frames at 720p (1.5 MB) | `samples/twitch/fixed-misreads/faint-name-stroke/` | Restore with `msxp test-data`; an extension manifest there adds the cases without changing the base one |
+| 1440p read at 1080p, 3 frames (5.0 MB) | `samples/twitch/fixed-misreads/downscaled-1440p/` | Restore with `msxp test-data`; an extension manifest there adds the cases. Recreate from a paired recording with the capture FFmpeg filter |
+| Bottom-edge HUD, 3 frames and manifest (3,553,758 bytes) | `samples/twitch/fixed-misreads/bottom-edge-hud/` | Private fixture commit `a3b5c4a9`; restore with `msxp test-data` |
 | Badge digit crops, 1,903 hand-checked plus the held-out set (4.1 MB zipped) | `private/training/badge-digits/`, `private/training/badge-digits-holdout/` | Not restored by `msxp test-data`; unzip `research/badge-digits/` from the private repository in the project folder, then move both folders from `private/` into `private/training/` |
-| Pickup counting checkpoints (223 KB) | `samples/local-pickups/chrome-stack/` | Restore with `msxp test-data`; used by the unmerged `feat/pickup-debug-recording` branch |
-| Two labelled pickup recordings, lossless video (508 MB) | `samples/local-pickups/perion-b/`, `henesys-c/` | Not backed up; replay with that branch's `tools/pickup_recording.py` and each folder's `labels.json` |
-| Tiny and stretched status bars, 4 frames at 720p (2.7 MB) | `samples/live-regression/tiny-hud/` | Private fixture commit `4e1cddb8`; restore with `msxp test-data`. Recreate with `tools/collect_hud_frames.py` from a stream with under 90 px between the HP and MP labels |
-| Tail-less `y` status names, 2 frames at 1080p (2.7 MB) | `samples/live-regression/untailed-y/` | Private fixture commit `4cb88aba`; restore with `msxp test-data`. Its `name_offsets` re-read each name with the crop moved a pixel or two; recreate with `tools/collect_hud_frames.py` from a name the OCR misreads by margin |
-| Safari browser replays (139 MB) | `samples/safari/` | Restore with `msxp test-data`; lossless HUD PNGs, original pickup archives and private labels |
+| Pickup counting checkpoints (223 KB) | `samples/browser-tracker/pickup-recordings/chrome-stack/` | Restore with `msxp test-data`; used by the unmerged `feat/pickup-debug-recording` branch, which still expects `samples/local-pickups/` |
+| Two labelled pickup recordings, lossless video (508 MB) | `samples/browser-tracker/pickup-recordings/perion-b/`, `henesys-c/` | Not backed up; replay with that branch's `tools/pickup_recording.py` and each folder's `labels.json` |
+| Tiny and stretched status bars, 4 frames at 720p (2.7 MB) | `samples/twitch/fixed-misreads/tiny-hud/` | Private fixture commit `4e1cddb8`; restore with `msxp test-data`. Recreate with `tools/collect_hud_frames.py` from a stream with under 90 px between the HP and MP labels |
+| Tail-less `y` status names, 2 frames at 1080p (2.7 MB) | `samples/twitch/fixed-misreads/untailed-y/` | Private fixture commit `4cb88aba`; restore with `msxp test-data`. Its `name_offsets` re-read each name with the crop moved a pixel or two; recreate with `tools/collect_hud_frames.py` from a name the OCR misreads by margin |
+| Safari browser replays (139 MB) | `samples/browser-tracker/safari-captures/` | Restore with `msxp test-data`; lossless HUD PNGs, original pickup archives and private labels |
 
 `tools/rebuild_fixture_crops.py --check` regenerates every crop from its saved full frame (or recording fallback) and compares pixels
 without writing. On 2026-10-23 all 414 crops above came back identical.
@@ -162,7 +163,7 @@ OCR worker once, and `msxp install` repairs such an environment (it restores pip
 
 ## Backing up, and why other people can't run these
 
-**Back up `samples/frames/` (292 MB)**, plus `private/` if you want the crop sets and capture logs. A cloud
+**Back up `samples/twitch/labelled-frames/` (292 MB)**, plus `private/` if you want the crop sets and capture logs. A cloud
 folder is plenty. Keep the recordings only while you plan to label new examples.
 
 Other people cannot have this data, at any size. A stream frame shows the streamer's webcam, overlays and
@@ -184,7 +185,7 @@ gameplay. That is the one way to publish real frames.
 
 The reviewed I/l collision set (2026-12-13) contains three visually checked native
 1080p frames and an extension manifest in
-`samples/live-regression/reviewed-name-collision/`. They show the same ambiguous
+`samples/twitch/fixed-misreads/reviewed-name-collision/`. They show the same ambiguous
 name glyph with a Magician job at level 15; the private manifest keeps expected raw
 OCR and operator-supplied canonical spelling separate. The public regression checks
 both through the normal reader and reviewed-name resolver. The files are backed up
@@ -203,15 +204,15 @@ the frames that showed it as a private regression, without being asked. Prefer t
 one closest to any new threshold, and the worst one. Add them only after visually confirming the label.
 
 1. **Where it goes.** Lossless frames (PNG or WebP) in `samples/<neutral-name>/`, crop sets under
-   `private/`. Folder and file names describe the layout, not the person: `samples/two-feed/`, not a
+   `private/`. Folder and file names describe the layout, not the person: `samples/twitch/two-game-screens/`, not a
    streamer's login. Both locations are ignored by Git. Convert captures with Pillow
    `save(..., 'WEBP', lossless=True)` and confirm the decoded RGB bytes match the source.
 2. **Where labels go.** Expected values live in the test itself, in a committed label file such as
    `tests/data/recorded_frames.json`, or in a private fixture manifest; never in folder or file names. Code
    and docs use placeholders (`streamer_a`, `CharA`); real names stay in private files such as `names.json`.
-   Whole-frame capture cases go in an **extension manifest**, `samples/live-regression/<case>/manifest.json`
+   Whole-frame capture cases go in an **extension manifest**, `samples/twitch/fixed-misreads/<case>/manifest.json`
    (same format as the base one): `tests/test_live_capture_regressions.py` loads every one through the real
-   tracker, and the backed-up base manifest stays unchanged. The Safari set does the same under `samples/safari/`.
+   tracker, and the backed-up base manifest stays unchanged. The Safari set does the same under `samples/browser-tracker/safari-captures/`.
 3. **Back it up.** Add the files to `msxp-test-data` so `msxp test-data` restores them, then add a row
    to the table above saying where they live and how to recreate them. Never clone the whole data repository
    (it is several GB, with hundreds of frames at its root, so even a cone sparse clone pulls about 300 MB):
@@ -220,7 +221,7 @@ one closest to any new threshold, and the worst one. Add them only after visuall
    cd ..   # beside this checkout
    git clone --depth 1 --filter=blob:none --no-checkout --config core.autocrlf=false https://github.com/CabbageCanFly/msxp-test-data.git msxp-test-data
    cd msxp-test-data
-   MSYS_NO_PATHCONV=1 git sparse-checkout set --no-cone /manifest.json /README.md /project/samples/live-regression/<case>/
+   MSYS_NO_PATHCONV=1 git sparse-checkout set --no-cone /manifest.json /README.md /project/samples/twitch/fixed-misreads/<case>/
    git checkout main
    ```
 
@@ -250,7 +251,7 @@ other scales, which those profiles reject by design.
 
 ## Local level scenery fixture
 
-`samples/local-hud/level-scenery/` adds a private 121x37 level-preview PNG and manifest.
+`samples/browser-tracker/level-badge/level-scenery/` adds a private 121x37 level-preview PNG and manifest.
 It contains orange scenery and a complete badge, with no names or chat. Its provenance
 records lossless reversal of the preview's 3x nearest-neighbor display; the original
 full capture and calibration were not saved. `msxp test-data` restores both through
@@ -260,7 +261,7 @@ OCR regression; without the private manifest this one sample test explicitly ski
 ## Public percentage recovery fixtures
 
 Four lossless native frames and an extension manifest under
-`samples/live-regression/percentage-unicode-closer/` require public eligibility
+`samples/twitch/fixed-misreads/percentage-unicode-closer/` require public eligibility
 for complete percent fields with a Unicode or missing closing bracket.
 The set is 4,078,858 bytes, in the private fixture repository since
 `b7dcfbd1`. The test checks public

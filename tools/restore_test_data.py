@@ -15,14 +15,26 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = 'https://github.com/CabbageCanFly/msxp-test-data.git'
-# These folders moved into private/test-data/ on 2026-12-21; the data repository's manifest keeps their original targets.
-MOVED = {'adaptive-ocr', 'cross-stream', 'exp-digits', 'level-digits', 'levelup-evaluation', 'numeric-classifier',
-         'ocr-evaluation', 'test-fixtures'}
+# Folders regrouped on 2026-12-21. The data repository's manifest and the saved label files keep the original paths.
+MOVED = {
+    **{f'private/{name}': f'private/test-data/{name}' for name in (
+        'adaptive-ocr', 'cross-stream', 'exp-digits', 'level-digits', 'levelup-evaluation', 'numeric-classifier',
+        'ocr-evaluation', 'test-fixtures')},
+    **{f'samples/maplestory-classic-stream{n}.png': f'samples/twitch/screenshots/maplestory-classic-stream{n}.png'
+       for n in (1, 2, 4, 5, 6)},
+    'samples/frames': 'samples/twitch/labelled-frames',
+    'samples/live-regression': 'samples/twitch/fixed-misreads',
+    'samples/two-feed': 'samples/twitch/two-game-screens',
+    'samples/safari': 'samples/browser-tracker/safari-captures',
+    'samples/local-hud': 'samples/browser-tracker/level-badge',
+    'samples/local-pickups': 'samples/browser-tracker/pickup-recordings',
+}
 
 
 def installed_path(relative):
-    root, _, rest = relative.partition('/')
-    return f'private/test-data/{rest}' if root == 'private' and rest.split('/')[0] in MOVED else relative
+    for old, new in MOVED.items():
+        if relative == old or relative.startswith(old + '/'):return new + relative[len(old):]
+    return relative
 
 
 def inside(root, relative):

@@ -20,6 +20,7 @@ from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parents[1]
+FRAMES = ROOT / 'samples/twitch/labelled-frames'
 
 
 def video_path(manifest, data):
@@ -31,7 +32,7 @@ def video_path(manifest, data):
 def frame_at(video, seconds):
     """Prefer the exact saved pixels; decode the recording only when the frame is absent."""
     for timestamp in dict.fromkeys((str(seconds), format(seconds, '.15g'))):
-        saved = video.parent / 'frames' / f'{video.stem}-{timestamp}s.webp'
+        saved = FRAMES / f'{video.stem}-{timestamp}s.webp'
         if saved.is_file():
             with Image.open(saved) as image:return image.convert('RGB')
     if not video.is_file():raise ValueError(f'source frame or recording not found: {video} at {seconds}s')

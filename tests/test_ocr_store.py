@@ -92,7 +92,7 @@ def test_real_saved_ocr_trust_sqlite_restart_and_bridging_policy(saved, tmp_path
 
 def test_real_plausible_tesseract_fallback_is_never_trusted(saved, tmp_path):
     records, crops, profile_path = saved
-    sample = ROOT / "samples/maplestory-classic-stream1.png"
+    sample = ROOT / "samples/twitch/screenshots/maplestory-classic-stream1.png"
     if not sample.exists():
         pytest.skip("Private original screenshot is intentionally absent")
     profile = GlyphProfile.load(profile_path)
