@@ -1096,6 +1096,11 @@ two saved names fit, the read stays as it is. Replaying three recorded hours put
 19 of 180 captures were accepted in the first, while a three-level jump waited for confirmation, then 113 of 180
 and 110 of 160. HUDs of 90 px and more never use this rule.
 
+The crop is only about 12 rows tall, so when its bottom edge rounds a row too high it cuts the letters and several are
+garbled at once (`1hm8i`). A read that fits no saved name is therefore repeated one row lower. On 12 live frames of
+Streamer_S (two reads each) the cut crop never matched the saved name, and the lower one matched about 9 times in 10
+with no wrong name.
+
 Limitation: on a tiny HUD, a new character one letter off a saved one is taken for the saved one until an operator
 adds it. A misspelled duplicate that is already saved must be removed first, or both names fit and nothing is repaired.
 

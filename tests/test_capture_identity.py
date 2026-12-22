@@ -855,3 +855,21 @@ def test_tiny_hud_misreads_of_a_saved_character_agree_on_one_switch():
     layouts = candidate(x=780, y=1000, step=76)
     values = [inspect(state, index, name, layouts=layouts) for index, name in enumerate(('JharA', 'lharA'))]
     assert values[-1]['suggestion']['pending_switch']['name'] == 'IharA'
+
+
+@pytest.mark.parametrize('step,expected', [(76, 'IharA'), (100, '1hm8i')])
+def test_a_tiny_hud_name_cut_off_at_the_bottom_is_read_one_row_lower(step, expected):
+    """Live: the crop's bottom edge rounded a row too high, and the garbled reads held every reading."""
+    state = IdentityCapture('channel', confirmed='IharA', interval=0)
+    layouts, f = candidate(x=780, y=1000, step=step), make_frame(0)
+    image = Image.new('RGB', (1920, 1080), 'black')
+    from exp_tracker.ocr.name_ocr import name_region
+    left, top, right, bottom = name_region(layouts[0], image.size)['box']
+    image.paste((100, 100, 100), (left, bottom, right, bottom + 1))  # The row the first crop misses.
+    def read_name(crop):
+        whole = crop.getpixel((0, crop.height - 1)) == (100, 100, 100)
+        return dict(text='JharA' if whole else '1hm8i', raw=dict(txts=['JharA' if whole else '1hm8i'], scores=[.8 if whole else .7]))
+    evidence = state.inspect(dict(current=True, candidate=None, visual_level=None), f, image, layouts, read_name,
+                             {1: 10000, 2: 20000}, max_age=15, clock=lambda: 101)['evidence']
+    assert evidence['name'] == expected
+    if step < 90:assert evidence['first_read']['text'] == '1hm8i' and evidence['score'] == .8

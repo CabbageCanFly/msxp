@@ -288,10 +288,25 @@ class IdentityCapture:
                     read = (read[0], spelled)
                 # Tiny HUD text loses whole strokes (an "I" read as "J" or dropped, an "x" as a "w"), so there a read
                 # one letter off exactly one saved name is that name; it can't switch to a misspelled duplicate.
-                tiny = (saved_spelling(read[1], (self.suggestions.reference, *self.known))
-                        if read and layouts[0].get('anchor_step', TINY_STEP) < TINY_STEP else None)
+                tiny = None
+                if layouts[0].get('anchor_step', TINY_STEP) < TINY_STEP:
+                    names = (self.suggestions.reference, *self.known)
+                    first = dict(text=response.get('text'), score=read and read[0])
+                    tiny = read and saved_spelling(read[1], names)
+                    if not tiny:
+                        # Rounding can cut off the letters' last row, garbling several of them: look one row lower.
+                        left, top, right, bottom = region['box']
+                        lower = image.crop((left, top + 1, right, min(image.height, bottom + 1)))
+                        try:
+                            retries = [(value, parsed(value)) for value in
+                                       (read_name(clean_name_crop(lower, binary=binary)) for binary in (None, False))]
+                            best = max((r for r in retries if r[1]), key=lambda r: r[1][0], default=None)
+                            tiny = best and saved_spelling(best[1][1], names)
+                            if tiny:response, read = best
+                        except (OSError, RuntimeError, ValueError, KeyError):
+                            pass  # Optional context must not discard the original name evidence.
                 if tiny:
-                    evidence.update(first_read=dict(text=response.get('text'), score=read[0]), repair='saved_spelling')
+                    evidence.update(first_read=first, repair='saved_spelling')
                     read = (read[0], tiny)
                 glyphs = refine(crop,read[1]) if read and not tiny else None
                 observed = validated(read[1],glyphs) if glyphs else read and read[1]
