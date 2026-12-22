@@ -33,9 +33,9 @@ CHARACTER_NOTICES = dict(
         "and history. This can't be undone; only a receipt (name, reason, rows removed) is kept. The name is freed: if capture "
         "reads it again, it starts as a new character.",
     set_job="Shows on the profile within about 30 seconds. Automatic reading can still move it up a tier later; it never lowers it.",
-    allow_resets="From the next capture, 3 frames with this name at half its level or lower, over 40 seconds or more, start it over "
-        "at that level with no job: for a streamer who deletes and recreates it under the same name (challenge runs). Its history "
-        "and daily totals stay, and the profile shows how often it was recreated. A misread could reset it too; that's the trade.",
+    allow_resets="From the next capture, 3 frames with this name at a lower level, over 40 seconds or more, start it over "
+        "at that level with no job (above half the old level, its EXP must prove the new one): for a streamer who deletes "
+        "and recreates it under the same name (challenge runs). Its history and daily totals stay, and the profile shows how often it was recreated. A misread could reset it too; that's the trade.",
     disallow_resets='A lower level is held as a misread again, as for every other character. Past resets stay recorded.')
 ROSTER_NOTICE = ('Rename preserves the character ID. A database-managed roster reconciles the name at a safe capture boundary. '
                  'For JSON-managed capture, update the private roster character label before restarting. '

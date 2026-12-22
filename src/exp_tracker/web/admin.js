@@ -377,7 +377,7 @@ function nameForm(action) {
     restore_character: 'Shows this character on public pages again, and automatic tracking may switch to this name again.',
     delete_character: "Permanently removes this invalidated character and all its readings, sessions, corrections and history, so its name is free for a real character later. It can't be undone. The newest character or session on the site waits until another is recorded.",
     set_job: `Currently ${scope.job ? `${scope.job.job} (${scope.job.source === 'ocr' ? 'read from the stream' : 'set here'})` : 'not set'}. Shown on the profile; automatic reading can move it up a tier later.`,
-    allow_resets: `For a character the streamer deletes and recreates under the same name (challenge runs): a much lower level starts it over instead of being held as a misread. Reset ${scope.resets?.length ?? 0} times so far.`,
+    allow_resets: `For a character the streamer deletes and recreates under the same name (challenge runs): a lower level that its EXP proves, or one at most half the old, starts it over instead of being held as a misread. Reset ${scope.resets?.length ?? 0} times so far.`,
     disallow_resets: `A lower level is held as a misread again. Reset ${scope.resets?.length ?? 0} times so far; those stay recorded.`}[action];
   $('name-submit').textContent = naming ? 'Review name change' : job ? 'Review job' : action === 'invalidate_character' ? 'Review invalidation' : action === 'delete_character' ? 'Review deletion' : resets ? 'Review' : 'Review restore';
   $('rename-form').hidden = false; $('editor').hidden = true;

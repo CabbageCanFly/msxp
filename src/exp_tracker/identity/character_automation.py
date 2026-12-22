@@ -26,7 +26,7 @@ NEURAL_PERCENTAGE_SECONDS = 300
 NEURAL_PERCENTAGE_MIN_SECONDS = 30
 NEURAL_PERCENTAGE_SCORE = .99
 # Opt-in resets (store.resets_allowed): RESET_SAMPLES frames at least RESET_MIN_SECONDS apart in total, with levels that
-# never fall, each at most half the old level (a restart is never first seen just below it; a one-digit misread is).
+# never fall, each at most half the old level or proven by its EXP pair (leveled off stream; a one-digit misread is not).
 RESET_SAMPLES, RESET_MIN_SECONDS, RESET_GAP_SECONDS = 3, 40, 300
 JOB_GAP_SECONDS = 300  # Job reads are a minute or more apart, so two agreeing ones may span several captures.
 
@@ -210,14 +210,17 @@ def release_held(store, character, low, high, at, proof):
 
 
 def reset_vote(record, normalized, claims, label, floor, *, rules=()):
-    """This frame's vote for a recreated character, or None: the right name, every level reader on one level at most
-    half the old one, and (when read) an EXP pair that fits that level."""
-    name = name_evidence(record, rules=rules)
-    if (not claims or len(set(claims)) != 1 or claims[0] * 2 > floor or not name or not same_character_name(name['name'], label)
+    """This frame's vote for a recreated character, or None: the right name, every level reader on one lower level, and
+    an EXP pair that fits it and rules out the old level. Without that proof: at most half the old level, no pair
+    that contradicts it, and a full-frame name read (minutes apart; a proven frame may use a cached one)."""
+    if (not claims or len(set(claims)) != 1 or claims[0] >= floor
             or not normalized['received_at'] or not normalized['frame_sha256'] or record.get('automatic_identity_risk')):
         return None
     strict = full_reading(normalized) if normalized.get('candidate') else None
-    if strict and consistency(strict, claims[0])['status'] == 'invalid':
+    fits = consistency(strict, claims[0])['status']
+    proven = fits == 'consistent' and consistency(strict, floor)['status'] == 'invalid'
+    name = name_evidence(record, cached=proven, rules=rules)
+    if fits == 'invalid' or not proven and claims[0] * 2 > floor or not name or not same_character_name(name['name'], label):
         return None
     return dict(level=claims[0], name=name['name'], received_at=normalized['received_at'], frame_sha256=normalized['frame_sha256'])
 

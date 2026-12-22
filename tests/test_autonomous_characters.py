@@ -9,6 +9,7 @@ import sqlite3
 
 import pytest
 
+from exp_tracker.identity import character_automation as automation
 from exp_tracker.identity.character_automation import AutonomousCharacters
 from exp_tracker.history.diagnostics import Diagnostics
 from exp_tracker.evidence.exp_requirements import requirement
@@ -1348,7 +1349,7 @@ def test_run_writer_metadata_matches_committed_runs_without_per_attempt_reload(c
 
 
 def resets_run(auto, frames, *, allowed=True):
-    """frames: (level, bp) or (level, bp, name); 15 s apart after three Lv. 60 frames. Returns hold reasons."""
+    """frames: (level, bp[, name[, changes to the record]]); 15 s apart after three Lv. 60 frames. Returns hold reasons."""
     _,store,policy=auto
     cid=store._channel('alpha')['selected_character_id']
     if allowed:store.set_resets_allowed(cid,True)
@@ -1356,10 +1357,12 @@ def resets_run(auto, frames, *, allowed=True):
     rows=sequence(auto,['Alpha']*3,levels=[60,60,60],bps=[4000,4100,4200])
     run=rows[-1]['run_id'];reasons=[]
     for i,frame in enumerate(frames,4):
-        level,bp,name=(*frame,'Alpha')[:3]
+        level,bp,name,changes=(*frame,*('Alpha',{})[len(frame)-2:])
         index=store.db.execute('SELECT COUNT(*) FROM diagnostic_attempts WHERE run_id=?',(run,)).fetchone()[0]+1  # A reset starts a new run.
         value=record(index,name,level=level,bp=bp,at=AT+timedelta(seconds=i*15)) if level else dict(
             record(index,level=60,at=AT+timedelta(seconds=i*15)),visual_level=None,candidate=None,status='malformed_or_unavailable',neural=dict(text='unreadable'))
+        value.update(changes)
+        if changes.get('cached'):value['character_name']['evidence']['provenance']['search']='cached_region'
         r=policy.append(run,value,f'r{i}',config(f'r{i}'));run=r['run_id']
         reasons.append((r['record'].get('level_hold') or {}).get('reason'))
     return cid,reasons
@@ -1392,7 +1395,10 @@ def test_reset_needs_the_flag_a_real_drop_and_levels_that_never_fall(auto):
 
 
 @pytest.mark.parametrize('frames',[
-    [(45,1000),(45,2000),(46,500),(46,900)],         # Under 60 but over half: a misread, held.
+    [(60,bp,'Alpha',dict(visual_level=50)) for bp in (4300,4400,4500,4600)],  # 60 read as 50: its EXP fits only Lv. 60.
+    [(45,0),(45,0),(45,0),(45,0)],                   # Over half, and 0[0.00%] fits every level: no proof.
+    [(45,bp,'Alpha',dict(candidate=None,neural=dict(text='unreadable'))) for bp in (1000,2000,3000,4000)],  # No EXP read either.
+    [(1,bp,'Alpha',dict(cached=True,candidate=None,neural=dict(text='unreadable'))) for bp in (1000,2000,3000,4000)],  # Unproven: full-frame names only.
     [(1,1000),(9,3000),(2,500),(2,2000)],            # A falling level restarts the chain, so 3 votes never span 40 s.
     [(1,1000,None),(1,3000,None),(2,500,None),(2,2000,None)],  # No name read: no votes.
 ])
@@ -1401,6 +1407,25 @@ def test_misreads_never_reset(auto,frames):
     cid,_=resets_run(auto,frames)
     assert not store.character_resets(cid)
     assert store.db.execute('SELECT level FROM character_level_guard WHERE character_id=?',(cid,)).fetchone()[0]==60
+
+
+def test_character_leveled_off_stream_past_half_is_reset_by_its_exp(auto):
+    """Lv. 60 recreated and first seen at 45: the EXP pairs fit 45 and rule out 60, so cached name reads count too."""
+    _,store,_=auto
+    cid,reasons=resets_run(auto,[(45,bp,'Alpha',dict(cached=True)) for bp in (9000,9400,9800)]+[(46,300),(46,700)])
+    assert reasons==['reset_confirmation_pending']*3+[None]*2
+    assert [(r['from_level'],r['to_level']) for r in store.character_resets(cid)]==[(60,46)]
+
+
+def test_lookalike_name_without_its_job_never_votes_for_a_reset():
+    """Two I/l names told apart by job: a lower-level frame with no job read may be the other character."""
+    value=record(1,'CharAl',level=9);evidence=value['character_name']['evidence']
+    rules=[dict(name='CharAl',family='Swordsman'),dict(name='CharAI',family='Magician')]
+    normal=automation.observation(value)
+    assert automation.reset_vote(value,normal,[9],'CharAl',92)['level']==9
+    for search in ('full_frame','cached_region'):
+        evidence['provenance']['search']=search
+        assert automation.reset_vote(value,normal,[9],'CharAl',92,rules=rules) is None
 
 
 def test_unreadable_frames_pause_a_reset_chain(auto):

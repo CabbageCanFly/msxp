@@ -29,8 +29,11 @@ raise the retention high-water marks so their IDs are never reused. Measured on 
 
 **Allow resets** is for the rare character a streamer deletes and recreates under the same name
 (challenge runs and speedruns). Every other character holds a lower level as a misread. With it on, a
-lower level is a reset vote when the name reads as the character, every level reader agrees, the level
-is at most half the old one, and a strict EXP pair (if read) fits it. Three votes whose levels never
+lower level is a reset vote when the name reads as the character, every level reader agrees, and the
+frame's EXP pair fits that level and rules out the old one: `47,061 [85.72%]` fits Lv. 26, never Lv. 33.
+Such a frame may use a cached name read. Without that proof (no full pair, or `0 [0.00%]`) the level must be
+at most half the old one, any pair must not contradict it, and the name needs a full-frame read. A name that
+needs its job to tell it apart (reviewed I/l names) never votes until the job settles it. Three votes whose levels never
 fall (1, 1, 2 counts; 3 then 2 starts over), spanning 40 s or more, reset it: the level floor becomes
 the new level, the job is cleared (capture reads it again), a `character_resets` row records the old and
 new level, and manual baselines from before the reset stop lifting the floor. The first two votes are
@@ -43,10 +46,10 @@ forgets its remembered numbers and job). The cards, bars and Pace then count onl
 with the Lv. 60 run's EXP; daily History keeps every day. The profile shows a restart icon and the count
 by the name, and the History tab
 breaks its line at the drop with a dashed ↻ rule; each day's tooltip shows the job saved by then. A
-misread could still reset an opted-in character (three agreeing frames at half its level); the operator
-accepts that. **Stop resets** returns it to normal; past resets stay recorded. A reset can only be seen
-while the new character is below half the old level on stream; one first seen higher needs the
-[repair CLI](level-floor-repair.md). Untested on real footage (no recreated character recorded yet).
+misread could still reset an opted-in character (three agreeing frames at half its level), and so could a
+streamer replaying their own older video of it full screen for 40 s; the operator accepts that. **Stop
+resets** returns it to normal; past resets stay recorded. A reset can only be seen while the new character
+is below the old level; one first seen at or above it looks like ordinary play.
 
 Reviewing a rename, job, resets choice, invalidation, restore or deletion rehearses it on the database itself in
 one transaction that is always rolled back (milliseconds). Correction reviews still rehearse on a
