@@ -50,7 +50,7 @@ rejects a labelled `0 [0.00%]` pair. Neither its expected value nor the test was
 | `private/design-sources/` | Sources for the app icon and the website background |
 | `private/obscured-hud/` | Stream screenshots; `tools/collect_hud_frames.py` writes here |
 | `private/activity-review/` | The maintainer's visitor report |
-| `private/rapidocr/`, `private/name-glyphs.json` | Used by the running tracker, at the same paths on the server |
+| `private/rapidocr/` | Used by the running tracker, at the same path on the server |
 | `samples/twitch/` | Full frames, screenshots and fixed misreads for the live Twitch tracker |
 | `samples/browser-tracker/` | Safari captures, a level badge and pickup recordings for the `/local` page |
 

@@ -14,7 +14,7 @@ MIN_SCORE = .75
 @cache
 def bank():
     try:
-        payload = (Path(__file__).resolve().parents[3] / 'private/name-glyphs.json').read_bytes()
+        payload = (Path(__file__).parents[1] / 'data/name-glyphs.json').read_bytes()
         if len(payload) > 8192:return None
         data = json.loads(payload)
         if data['version'] != 1 or set(data['templates']) != {'0', 'O'}:return None

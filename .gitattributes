@@ -2,3 +2,5 @@
 *.cmd text eol=crlf
 /msxp text eol=lf
 *.sh text eol=lf
+# Hashed at runtime: the bytes must match on every platform.
+/src/exp_tracker/data/name-glyphs.json -text

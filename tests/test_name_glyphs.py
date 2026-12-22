@@ -135,3 +135,9 @@ def test_saved_spelling_votes_only_one_letter_from_the_raw_read(raw,name,score,e
     assert bool(name_evidence(value)) is eligible
     evidence.pop('repair')
     assert name_evidence(value) is None
+
+
+def test_shipped_shapes_are_valid_and_tell_zero_from_o():
+    glyphs.bank.cache_clear()
+    _, templates = glyphs.bank()
+    assert {c: glyphs.classify(image, templates) for c, image in templates.items()} == {'0': '0', 'O': 'O'}

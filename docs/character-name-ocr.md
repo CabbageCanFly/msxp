@@ -43,12 +43,11 @@ bounded glyphs, checks the original raw name/score and rejects malformed, mismat
 stale, duplicate or competing-HUD evidence. Low-quality unrelated letters remain a
 limitation of this alternate name gate; repeated wrong evidence can still pass.
 
-The optional calibration is `private/name-glyphs.json` under the checkout, kept
-outside Git with the other private OCR calibration data. Version 1 contains exactly
+The calibration ships as `src/exp_tracker/data/name-glyphs.json` (until 2026-12-21 it was a private file
+copied by hand). It holds only two game-font shapes. Version 1 contains exactly
 `0` and `O` templates, each a 24-by-20 grayscale array encoded as 960 hex characters.
 An absent/invalid calibration disables correction and preserves baseline behavior.
-It is cached once per process: install the reviewed private calibration before
-restarting capture/API processes. Replacing it makes old correction proofs with a
+It is cached once per process: restart capture/API processes after changing it. Replacing it makes old correction proofs with a
 different digest unavailable for fresh identity votes; it does not rename or merge
 existing characters. No setting, dependency or CLI flag is added.
 
