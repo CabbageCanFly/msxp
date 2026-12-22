@@ -114,17 +114,19 @@ def _interpret_exp(text, *, source_complete=None):
                 image_verification='required',source_completeness_verified=False)])
         return result
     # A whole 1DD.DD% field is the bounded opening-bracket confusion, not an arbitrary numeric prefix.
-    leading = re.fullmatch(r'1([1-9][0-9]\.[0-9]{2})%([\]1I])', text)
+    # A stretched HUD's square brackets read as round ones; '(' is never a digit, so it may open one- or two-digit
+    # percentages, but a '1' still needs two more digits ('18.65%)' could be 18.65 or [8.65).
+    leading = re.fullmatch(r'1([1-9][0-9]\.[0-9]{2})%([\]1I)])', text) or re.fullmatch(r'\(([0-9]{1,2}\.[0-9]{2})%([\]1I)])', text)
     if leading and source_complete is not False:
         interpretation=f'[{leading[1]}%]'
-        edits=[dict(index=0,old='1',new='[',category='opening_bracket')]
+        edits=[dict(index=0,old=text[0],new='[',category='opening_bracket')]
         if leading[2]!=']':edits.append(dict(index=len(text)-1,old=leading[2],new=']',category='closing_bracket'))
         proposal=dict(interpretation=interpretation,reading=parse_percentage_only(interpretation),
             edits=edits,field_span=[0,len(text)],
             image_verification='required',source_completeness_verified=False,
             trusted=False,numerical_identity_verified=False)
-        result['percentage'].update(classification='unique_proposal',reason='leading_one_bracket_recovery',proposals=[proposal])
-        result['percentage_hypotheses']=[proposal]  # Retained for the existing optional crop retry.
+        result['percentage'].update(classification='unique_proposal',reason='leading_one_bracket_recovery' if text[0]=='1' else 'round_bracket_recovery',proposals=[proposal])
+        if text[0]=='1':result['percentage_hypotheses']=[proposal]  # Retained for the existing optional crop retry.
         return result
     strict, only = _full_reading(text), parse_percentage_only(text)
     if strict or only:

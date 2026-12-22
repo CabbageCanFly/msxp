@@ -28,6 +28,17 @@ This change adds no OCR calls, model, dependency, command or schema migration.
 Restart the capture and API processes when deploying the code; no deployment or
 production data rewrite was performed for this local change.
 
+## Round brackets (2026-12-21)
+
+A vertically stretched HUD's square brackets read as round ones. `188.65%)` now follows the `1DD.DD%` rule above, and
+`(88.65%)` is a complete field: `(` is never a digit, so one- or two-digit percentages are allowed after it. `18.65%)`
+stays unrepaired by these rules because it could be 18.65 or `[8.65)`. The digits are not checked by this rule; a wrong
+one that jumps ahead (`(89.51%)` between 88.49 and 88.56) is held for a second capture like any other repaired reading.
+
+On 51,976 recorded texts from 45 streams, 30 more were usable and all were within one point of a neighbouring reading.
+One existing value changed: `117.14%)` had been read as 7.14 and is now 17.14, matching the readings around it. These fields also
+count as complete for layout-first scanning, so such captures can skip the full-frame scan (1.5 s to 0.6 s on one frame).
+
 ## Complete percent-terminated fields and public readings (2026-11-28)
 
 The public pipeline recovers complete fields such as `[43.25%】`, `[43.30%`

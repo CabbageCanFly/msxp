@@ -289,7 +289,7 @@ def guard_level(store, character, record, *, support=None, rules=()):
     name=name_evidence(record, rules=rules)
     # '138.54%1' / '[38.54%1' are the same percentage-only HUD with a bracket read as '1'; votes never use its digits.
     bracketed=(normalized['status']=='malformed_or_unavailable'
-        and re.fullmatch(r'[\[1][0-9]{1,2}\.[0-9]{2}%[\]1I)]',normalized['raw_text'] or '') is not None)
+        and re.fullmatch(r'[\[(1][0-9]{1,2}\.[0-9]{2}%[\]1I)]',normalized['raw_text'] or '') is not None)
     safe_frame=bool(floor is not None and session_id is not None
         and neural.get('preprocessing')=='neutral4' and (neural.get('score') or 0)>=NEURAL_SEED_SCORE
         and neural.get('source_complete') is not False and normalized['visual_level'] in (None,neural.get('level'))

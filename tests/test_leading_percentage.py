@@ -41,7 +41,7 @@ def evaluate(rows,now=None):
 
 @pytest.mark.parametrize('raw,pct,edits',[
     ('155.64%1','55.64',2),('155.67%1','55.67',2),('155.84%1','55.84',2),
-    ('194.55%]','94.55',1),('195.11%1','95.11',2),('158.09%I','58.09',2),
+    ('194.55%]','94.55',1),('195.11%1','95.11',2),('158.09%I','58.09',2),('188.65%)','88.65',2),
 ])
 def test_bracket_repair_is_an_ordinary_percentage_proposal_on_the_first_capture(raw,pct,edits):
     parsed=interpret_exp(raw)
@@ -76,6 +76,25 @@ def test_bracket_repair_is_an_ordinary_percentage_proposal_on_the_first_capture(
 ])
 def test_bracket_rule_does_not_strip_other_numeric_prefixes_or_fill_missing_digits(raw):
     assert interpret_exp(raw)['percentage']['reason']!='leading_one_bracket_recovery'
+
+
+@pytest.mark.parametrize('raw,pct',[('(88.73%)','88.73'),('(8.65%)','8.65'),('(88.73%]','88.73'),('(18.65%1','18.65')])
+def test_round_brackets_are_square_brackets(raw,pct):
+    parsed=interpret_exp(raw)
+    assert parsed['percentage']['reason']=='round_bracket_recovery' and not parsed['full_exp']['proposals']
+    assert reading(evaluate([hypothesis(1,raw)])[0])['percentage']==pct
+    assert not interpret_exp(raw,source_complete=False)['percentage']['proposals']
+
+
+@pytest.mark.parametrize('raw',['18.65%)','1(88.73%)','(188.73%)','(88.7%)','(88.73)','88.73%('])
+def test_round_brackets_never_drop_or_add_a_digit(raw):
+    parsed=interpret_exp(raw)['percentage']
+    assert parsed['reason'] not in ('round_bracket_recovery','leading_one_bracket_recovery')
+
+
+def test_a_wrong_digit_between_round_brackets_waits_for_a_second_capture():
+    values=evaluate([hypothesis(i,raw) for i,raw in enumerate(('188.49%)','(89.51%)','188.56%)','(88.59%)'),1)])
+    assert [reading(r) and reading(r)['percentage'] for r in values]==['88.49',None,'88.56','88.59']
 
 
 def test_long_malformed_streak_needs_no_clean_support_and_incremental_results_match():
