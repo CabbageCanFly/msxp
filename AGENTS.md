@@ -33,3 +33,16 @@ until measurements establish a need for more infrastructure.
 - Use Conventional Commits for logical local milestones. Do not add frameworks or
   services to this feasibility milestone. Document measured and untested behavior separately.
 
+## Destructive shell commands
+
+For recursive deletion and anything else that can destroy files:
+
+- Resolve the target to its canonical path and check that it exists and is inside the folder you mean
+  to clean. Follow no links or junctions out of it.
+- In Bash, quote paths and fail on empty variables: `"${DIR:?}/name"`, never `$DIR/name`. Leave only an
+  intended glob outside the quotes (`"${DIR:?}"/*.png`) and put `--` before the paths. In PowerShell,
+  check the variable is not empty and use `-LiteralPath`.
+- List the exact targets first, preferably from a Bash array, then delete that same list.
+- Keep deletion in its own command, never combined with commits, edits, notes or other work.
+- If a safety warning flags a command, fix the cause. Do not retry it or ask for approval of the same command.
+- If the scope is still unclear, ask before deleting.
