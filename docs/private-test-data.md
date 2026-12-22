@@ -109,7 +109,10 @@ All original capture pixels are retained losslessly; generated RGBA/PGM files ca
 | Compact live regressions (28.5 MB) | `samples/live-regression/` | Restore with `msxp test-data`; the private manifest holds the labels and provenance |
 | Faint status-name stroke, 3 frames at 720p (1.5 MB) | `samples/live-regression/faint-name-stroke/` | Restore with `msxp test-data`; an extension manifest there adds the cases without changing the base one |
 | 1440p read at 1080p, 3 frames (5.0 MB) | `samples/live-regression/downscaled-1440p/` | Restore with `msxp test-data`; an extension manifest there adds the cases. Recreate from a paired recording with the capture FFmpeg filter |
-| Bottom-edge HUD, 3 frames and manifest (3,553,758 bytes) | `samples/live-regression/bottom-edge-hud/` | Private fixture commit `ac6c5cf3`, local and unpushed; restore becomes available elsewhere after the owner pushes it |
+| Bottom-edge HUD, 3 frames and manifest (3,553,758 bytes) | `samples/live-regression/bottom-edge-hud/` | Private fixture commit `a3b5c4a9`; restore with `msxp test-data` |
+| Badge digit crops, 1,903 hand-checked plus the held-out set (4.1 MB zipped) | `private/badge-digits/`, `private/badge-digits-holdout/` | Not restored by `msxp test-data`; unzip `research/badge-digits/` from the private repository in the project folder |
+| Pickup counting checkpoints (223 KB) | `samples/local-pickups/chrome-stack/` | Restore with `msxp test-data`; used by the unmerged `feat/pickup-debug-recording` branch |
+| Two labelled pickup recordings, lossless video (508 MB) | `samples/local-pickups/perion-b/`, `henesys-c/` | Not backed up; replay with that branch's `tools/pickup_recording.py` and each folder's `labels.json` |
 | Tiny and stretched status bars, 4 frames at 720p (2.7 MB) | `samples/live-regression/tiny-hud/` | Private fixture commit `4e1cddb8`; restore with `msxp test-data`. Recreate with `tools/collect_hud_frames.py` from a stream with under 90 px between the HP and MP labels |
 | Tail-less `y` status names, 2 frames at 1080p (2.7 MB) | `samples/live-regression/untailed-y/` | Private fixture commit `4cb88aba`; restore with `msxp test-data`. Its `name_offsets` re-read each name with the crop moved a pixel or two; recreate with `tools/collect_hud_frames.py` from a name the OCR misreads by margin |
 | Safari browser replays (139 MB) | `samples/safari/` | Restore with `msxp test-data`; lossless HUD PNGs, original pickup archives and private labels |
@@ -169,7 +172,7 @@ The reviewed I/l collision set (2026-12-13) contains three visually checked nati
 name glyph with a Magician job at level 15; the private manifest keeps expected raw
 OCR and operator-supplied canonical spelling separate. The public regression checks
 both through the normal reader and reviewed-name resolver. The files are backed up
-in private fixture commit `b50c97c8` (published separately by the owner). Regenerate
+in private fixture commit `a3b5c4a9`. Regenerate
 only from equivalent reviewed footage; the canonical spelling cannot be recovered
 from the identical glyph alone.
 
