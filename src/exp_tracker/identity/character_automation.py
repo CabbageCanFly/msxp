@@ -12,7 +12,7 @@ from ..evidence.diagnostic_evidence import project, consistency, full_reading, C
 from ..history.diagnostics import Diagnostics, HELD_ENVELOPE, encoded, identity_held
 from .jobs import match, min_level, tier
 from ..evidence.manual import active
-from ..ocr.models import PLACEHOLDER_CHARACTER, same_character_name, split_w
+from ..ocr.models import PLACEHOLDER_CHARACTER, one_letter_off, same_character_name, split_w
 from ..ocr.name_glyphs import validated as glyph_name, MIN_SCORE as GLYPH_MIN_SCORE
 from ..ocr.parsing import parse_level
 from ..evidence.diagnostic_log import observation
@@ -91,6 +91,10 @@ def name_evidence(record, *, cached=False, rules=()):
     repaired = split_w(raw_name) if value.get('repair') == 'split_w' and raw_name and not refined else None
     # Capture found no tail under the read's "y" (name_ocr.untailed_y): the raw text with each y spelled v.
     if value.get('repair') == 'untailed_y' and raw_name and not refined:repaired = raw_name.replace('y', 'v')
+    # Capture matched this tiny-HUD read to the only saved name it could be (models.saved_spelling).
+    saved = bool(value.get('repair') == 'saved_spelling' and raw_name and not refined
+                 and (same_character_name(raw_name, name) or one_letter_off(raw_name, name)))
+    if saved:repaired = name
     provenance = value.get('provenance') or {}
     if (not record.get('current') or record.get('localization', {}).get('count') != 1 or value.get('status') != 'candidate'
             or value.get('received_at') != record.get('received_at')
@@ -98,7 +102,7 @@ def name_evidence(record, *, cached=False, rules=()):
             or not isinstance(name, str) or same_character_name(name, PLACEHOLDER_CHARACTER) or not name.isascii() or not name.isalnum()
             or not 4 <= len(name) <= 12
             or type(score) not in (int, float) or not math.isfinite(score)
-            or not (GLYPH_MIN_SCORE if refined else NEURAL_SEED_SCORE) <= score <= 1
+            or not (GLYPH_MIN_SCORE if refined or saved else NEURAL_SEED_SCORE) <= score <= 1
             or provenance.get('layout_count') != 1 or provenance.get('search') not in (('full_frame', 'cached_region') if cached else ('full_frame',))
             or not isinstance(texts, list) or len(texts) != 1 or not isinstance(texts[0], str)
             or len(texts[0]) > 160 or (refined or repaired or raw_name) != name

@@ -17,7 +17,7 @@ from PIL import Image, ImageChops, ImageOps
 import pytesseract
 from pytesseract import Output
 
-from exp_tracker.ocr.models import Region
+from exp_tracker.ocr.models import Region, TINY_STEP
 from exp_tracker.ocr.parsing import parse_level
 from exp_tracker.ocr.recognition import _ocr, _read_field, _tokens, configure_tesseract, ocr_engine
 from exp_tracker.ocr.badge_digits import read_badge
@@ -164,6 +164,40 @@ def merge_layouts(candidates,size):
     return result
 
 
+def tiny_layouts(image,tokens):
+    """A HUD too small for OCR to read its HP/MP/EXP labels (6 px tall): the larger LV label, the orange
+    level badge and the left ends of the red HP and blue MP bars place the same geometry instead."""
+    pixels=image.convert('RGB').load();width,height=image.size;found=[]
+    def start(left,right,y,colour):
+        """First x of four matching pixels in a row; compression can recolour a single one."""
+        run=0
+        for x in range(max(0,left),min(width,right)):
+            run=run+1 if colour(*pixels[x,y]) else 0
+            if run==4:return x-3
+        return None
+    for lv in tokens:
+        if label(lv)!='LV' or not 6<=lv['height']<=TINY_STEP*.15:continue
+        y=round(lv['y']+lv['height'])
+        if y>=height:continue
+        x=round(lv['x'])
+        red=start(x+90,x+round(2.1*TINY_STEP),y,lambda r,g,b:r>=110 and r>2.5*max(g,b))
+        if red is None:continue
+        blue=start(red+40,red+TINY_STEP,y,lambda r,g,b:b>=110 and b>1.2*g and b>1.8*r)
+        if blue is None:continue
+        step=blue-red
+        if abs(red-lv['x']-1.87*step)>.06*step:continue
+        size=dict(y=lv['y']-.054*step,height=.082*step,confidence=0.)
+        anchors=[dict(size,text=name,x=red+n*step,width=w*step) for n,(name,w) in enumerate((('HP',.14),('MP',.16),('EXP',.2)))]
+        for candidate in layouts([lv,*anchors],image.size):
+            region=candidate['regions']['level']
+            if region is None:continue
+            crop=image.crop(region.pixels(*image.size));tile=level_tile_box(crop)
+            if (tile and 0<tile[0]<tile[2]<crop.width and 0<tile[1]<tile[3]<crop.height
+                    and .10*step<=tile[2]-tile[0]<=.30*step and .06*step<=tile[3]-tile[1]<=.15*step):
+                found.append({**candidate,'anchor_mode':'lv_badge_bars'})
+    return found
+
+
 def _ocr_pages(images, psm):
     """One Tesseract process for several images: one process start and model load, faster PNG
     encoding of identical pixels. Measured token-identical to one _ocr call per image."""
@@ -221,7 +255,7 @@ def locate_from_tokens(image,pages):
     for tokens in pages:
         candidates.extend(layouts(tokens, image.size,deduplicate=False))
     # Both scales must contribute to uniqueness, including partly obscured HUDs.
-    found=merge_layouts(candidates,image.size)
+    found=merge_layouts(candidates or [c for tokens in pages for c in tiny_layouts(image,tokens)],image.size)
     for candidate in found:
         region=candidate['regions']['level']
         if candidate.get('level_bottom_trimmed') and region is not None:

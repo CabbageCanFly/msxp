@@ -11,7 +11,7 @@ import time
 from exp_tracker.evidence.diagnostic_evidence import CONFIRM_GAP_SECONDS, NEURAL_SEED_SCORE, WRAP_FROM_BP, WRAP_TO_BP
 from exp_tracker.evidence.exp_consistency import MODES, assess, displayed_bp
 from exp_tracker.identity.jobs import match, min_level, next_level, tier
-from exp_tracker.ocr.models import Reading, one_letter_off, same_character_name, split_w
+from exp_tracker.ocr.models import Reading, TINY_STEP, one_letter_off, same_character_name, saved_spelling, split_w
 from exp_tracker.ocr.name_glyphs import refine, validated
 from exp_tracker.identity.validation import Observation, validate_transition
 from exp_tracker.ocr.name_ocr import clean_name_crop, job_region, name_region, name_text, second_look, untailed_y
@@ -286,13 +286,20 @@ class IdentityCapture:
                 if read and (spelled := untailed_y(crop, read[1])):
                     evidence.update(first_read=dict(text=response.get('text'), score=read[0]), repair='untailed_y')
                     read = (read[0], spelled)
-                glyphs = refine(crop,read[1]) if read else None
+                # Tiny HUD text loses whole strokes (an "I" read as "J" or dropped, an "x" as a "w"), so there a read
+                # one letter off exactly one saved name is that name; it can't switch to a misspelled duplicate.
+                tiny = (saved_spelling(read[1], (self.suggestions.reference, *self.known))
+                        if read and layouts[0].get('anchor_step', TINY_STEP) < TINY_STEP else None)
+                if tiny:
+                    evidence.update(first_read=dict(text=response.get('text'), score=read[0]), repair='saved_spelling')
+                    read = (read[0], tiny)
+                glyphs = refine(crop,read[1]) if read and not tiny else None
                 observed = validated(read[1],glyphs) if glyphs else read and read[1]
                 reference = self.suggestions.reference
                 saved = (reference, *self.known)
                 target = lambda name: next((n for n in saved if same_character_name(name, n)), None)
                 # A strong plain read of another saved name needs no repair; a retry could only weaken it.
-                if reference and not same_character_name(observed, reference) and not (target(observed) and read[0] >= NEURAL_SEED_SCORE):
+                if reference and not tiny and not same_character_name(observed, reference) and not (target(observed) and read[0] >= NEURAL_SEED_SCORE):
                     second = read_name(second_look(crop))
                     second_read = parsed(second)
                     retry_read = None

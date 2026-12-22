@@ -593,3 +593,28 @@ def test_tall_lv_token_merged_with_the_hud_frame_yields_to_the_normal_one():
     found=hud.merge_layouts(pages[0]+pages[1],(1920,1080))
     assert len(found)==1 and found[0]['regions']['level']==pages[0][0]['regions']['level'] and not found[0].get('level_ambiguous')
     assert hud.merge_layouts(pages[1],(1920,1080))[0]['regions']['level']==pages[1][0]['regions']['level']  # Alone it still serves.
+
+
+def tiny_hud(monkeypatch,step=72,badge=True,blue=True,scale_tokens=None):
+    """A bar whose HP/MP/EXP labels OCR can't read: only the LV label comes back."""
+    x,y=300,300;red=x+round(1.87*step);image=Image.new('RGB',(900,400),(50,56,62))
+    height=round(.12*step)
+    if badge:image.paste((240,120,20),(x+round(.33*step),y+1,x+round(.55*step),y+1+round(.1*step)))
+    image.paste((190,0,5),(red,y+3,red+step-6,y+15))
+    if blue:image.paste((20,165,215),(red+step,y+3,red+step+30,y+15))
+    tokens=[dict(text='LV.',x=x,y=y,width=14,height=height,confidence=.7)]
+    monkeypatch.setattr(hud,'scan',lambda *args,**kwargs:[tokens,[]])
+    return image,red
+
+
+def test_a_tiny_hud_is_placed_from_its_lv_label_badge_and_bars(monkeypatch):
+    image,red=tiny_hud(monkeypatch)
+    found=hud.locate(image)
+    assert len(found)==1 and found[0]['anchor_mode']=='lv_badge_bars' and found[0]['anchor_step']==72
+    assert found[0]['anchors']['hp']['x']==red and found[0]['regions']['level'] is not None
+    assert found[0]['regions']['exp'].x0==pytest.approx((red+2.26*72)/900)
+
+
+@pytest.mark.parametrize('change',[dict(badge=False),dict(blue=False),dict(step=110)])
+def test_tiny_hud_recovery_needs_every_landmark_and_never_reads_a_normal_size_hud(monkeypatch,change):
+    assert hud.locate(tiny_hud(monkeypatch,**change)[0])==[]

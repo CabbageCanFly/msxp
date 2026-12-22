@@ -155,3 +155,24 @@ Replay of the last 24 hours of every stream through the VPS's own history pipeli
 only Streamer_D changes, public points 12 → 435 of 454. A real EXP drop (51% → 46.49%)
 was confirmed by two consistent frames. The 18 still-held frames had no badge level
 (the cached HUD layout kept a full scan that missed the `LV.` text) or no EXP text.
+
+## Tiny HUDs whose labels cannot be read (2026-12-21)
+
+Streamer_T's 720p stream shows the status bar with 72 px between the HP and MP labels (a 1080p HUD has
+about 153). The HP/MP/EXP labels are 6 px tall there: Tesseract reads `EXPs`, `BPs`, `Des` or `WP`, and all 107
+captures that searched a frame were `missing_hud`. The EXP, level and name crops are still readable.
+
+When neither page yields a layout, `tiny_layouts()` places the same geometry from what does survive: the taller
+LV label, the left ends of the red HP and blue MP bars (their distance is the step), and a complete orange level
+badge between them. All of these must fit, and it only applies below `TINY_STEP` (90 px).
+
+| Check on saved frames | Before | After |
+| --- | --- | --- |
+| Streamer_T, 17 frames from two streams a few days apart | 1 found | 17 found |
+| 660 frames under `samples/` and `private/obscured-hud/` | | no false HUD, no existing layout changed; 1 frame of another tiny HUD recovered |
+| 14 minutes of VOD at one frame per 20 s, through the real store | not run | 24 of 42 accepted, percentages rising steadily |
+
+Most of the rest were held by the level guard after a misread digit. Upscaling the EXP crop was tried and not
+kept: it read a few more frames, but 1-4 of 15 percentages were wrong, against none with the current crop.
+An empty MP bar hides its blue end, so such a frame stays `missing_hud`. Private cases:
+`samples/live-regression/tiny-hud/`.

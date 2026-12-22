@@ -110,6 +110,7 @@ All original capture pixels are retained losslessly; generated RGBA/PGM files ca
 | Faint status-name stroke, 3 frames at 720p (1.5 MB) | `samples/live-regression/faint-name-stroke/` | Restore with `msxp test-data`; an extension manifest there adds the cases without changing the base one |
 | 1440p read at 1080p, 3 frames (5.0 MB) | `samples/live-regression/downscaled-1440p/` | Restore with `msxp test-data`; an extension manifest there adds the cases. Recreate from a paired recording with the capture FFmpeg filter |
 | Bottom-edge HUD, 3 frames and manifest (3,553,758 bytes) | `samples/live-regression/bottom-edge-hud/` | Private fixture commit `ac6c5cf3`, local and unpushed; restore becomes available elsewhere after the owner pushes it |
+| Tiny and stretched status bars, 3 frames at 720p (2.2 MB) | `samples/live-regression/tiny-hud/` | Private fixture commit `c18ce752`, local and unpushed; restore becomes available elsewhere after the owner pushes it. Recreate with `tools/collect_hud_frames.py` from a stream with under 90 px between the HP and MP labels |
 | Tail-less `y` status names, 2 frames at 1080p (2.7 MB) | `samples/live-regression/untailed-y/` | Private fixture commit `4cb88aba`; restore with `msxp test-data`. Its `name_offsets` re-read each name with the crop moved a pixel or two; recreate with `tools/collect_hud_frames.py` from a name the OCR misreads by margin |
 | Safari browser replays (139 MB) | `samples/safari/` | Restore with `msxp test-data`; lossless HUD PNGs, original pickup archives and private labels |
 

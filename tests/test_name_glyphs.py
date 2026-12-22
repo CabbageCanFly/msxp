@@ -125,3 +125,13 @@ def test_untailed_y_repair_votes_only_for_the_v_spelling(raw,name,score,eligible
     assert bool(name_evidence(value)) is eligible
     evidence.pop('repair')
     assert name_evidence(value) is None
+
+
+@pytest.mark.parametrize('raw,name,score,eligible',[('JharA','IharA',.80,True),('harAB','IharAB',.80,True),('IharA','IharA',.80,True),
+    ('JharA','IharA',.70,False),('JhorA','IharA',.95,False)])
+def test_saved_spelling_votes_only_one_letter_from_the_raw_read(raw,name,score,eligible):
+    value = record(1,raw,score=score);evidence = value['character_name']['evidence']
+    evidence.update(name=name,repair='saved_spelling')
+    assert bool(name_evidence(value)) is eligible
+    evidence.pop('repair')
+    assert name_evidence(value) is None

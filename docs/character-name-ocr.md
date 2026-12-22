@@ -1082,6 +1082,23 @@ native-size reads with a real `y`, `g` or `q` (9 streamers) were judged tailed, 
 changed nothing outside the live case. Untested: a real `y` whose tail rows alone are covered
 by an overlay would read as `v`.
 
+### Misspelled saved names on tiny HUDs
+
+Below `TINY_STEP` (90 px between the HP and MP labels) whole strokes of a name disappear. Streamer_S's stream is
+also stretched vertically by about 1.4x, and a name like `IharA` came back as `JharA`, `lharA` or `harA`. Votes never
+agreed, so 2,998 of 3,041 captures were held under the previous character; the spelling that did reach 0.90 was
+the one missing its first letter, which then became a new character. Undoing the stretch did not help enough (at best
+14 of 20 reads right, none at 0.90).
+
+There, a read spelled like exactly one of the streamer's saved names, or one letter off it, is that name
+(`saved_spelling()`, `repair: saved_spelling`, raw OCR kept). It counts as name evidence from a score of 0.75. When
+two saved names fit, the read stays as it is. Replaying three recorded hours put the readings on the right character:
+19 of 180 captures were accepted in the first, while a three-level jump waited for confirmation, then 113 of 180
+and 110 of 160. HUDs of 90 px and more never use this rule.
+
+Limitation: on a tiny HUD, a new character one letter off a saved one is taken for the saved one until an operator
+adds it. A misspelled duplicate that is already saved must be removed first, or both names fit and nothing is repaired.
+
 ### Job (class) from the status panel
 
 The job is printed on the line directly above the name. `job_region()` uses the name

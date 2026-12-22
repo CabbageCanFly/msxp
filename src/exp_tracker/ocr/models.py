@@ -23,6 +23,15 @@ def one_letter_off(left, right):
     return any(b[:i] + b[i + 1:] == a for i in range(len(b)))
 
 
+TINY_STEP = 90  # HP-to-MP pixels. Below this status text is ~6 px tall or badly squeezed; most HUDs start near 100.
+
+
+def saved_spelling(text, saved):
+    """The one saved name this read spells exactly or with one letter wrong; None when several could match."""
+    found = {n.casefold(): n for n in saved if same_character_name(text, n) or one_letter_off(text, n)}
+    return next(iter(found.values())) if len(found) == 1 else None
+
+
 def split_w(text):
     """The status font's W has a split middle that OCR can read as "Wv" or "vv"."""
     return SPLIT_W.sub('W', text)

@@ -832,3 +832,26 @@ def test_untailed_y_read_confirms_the_v_spelling_without_a_retry(monkeypatch):
                           lambda crop: calls.append(crop) or response('Chay'), {}, max_age=15, clock=lambda: 101)
     assert len(calls) == 1 and value['evidence']['name'] == 'Chav' and value['hold_reasons'] == []
     assert value['evidence']['repair'] == 'untailed_y' and value['evidence']['first_read']['text'] == 'Chay'
+
+
+@pytest.mark.parametrize('step,read,known,expected', [
+    (76, 'JharA', ('IharA', 'Other'), 'IharA'),   # The thin first letter read as another one,
+    (76, 'harAB', ('IharAB', 'Other'), 'IharAB'),  # or lost.
+    (76, 'IharA', ('IharA', 'Other'), 'IharA'),
+    (76, 'JharA', ('IharA', 'lharA'), 'JharA'),   # Two saved names fit: no guess.
+    (76, 'JhorA', ('IharA', 'Other'), 'JhorA'),   # Two letters off.
+    (100, 'JharA', ('IharA', 'Other'), 'JharA'),  # Ordinary HUD sizes keep the read as it is.
+])
+def test_only_a_tiny_hud_read_one_letter_off_a_single_saved_name_is_that_name(step, read, known, expected):
+    state = IdentityCapture('channel', confirmed='Tracked', known=known, interval=0)
+    evidence = inspect(state, 0, read, layouts=candidate(x=780, y=1000, step=step))['evidence']
+    assert evidence['name'] == expected
+    assert (evidence.get('repair') == 'saved_spelling') is (step < 90 and expected in known)
+
+
+def test_tiny_hud_misreads_of_a_saved_character_agree_on_one_switch():
+    """Live: the first letter changed from frame to frame, so no two reads ever agreed and every reading was held."""
+    state = IdentityCapture('channel', confirmed='Tracked', known=('IharA',), interval=0)
+    layouts = candidate(x=780, y=1000, step=76)
+    values = [inspect(state, index, name, layouts=layouts) for index, name in enumerate(('JharA', 'lharA'))]
+    assert values[-1]['suggestion']['pending_switch']['name'] == 'IharA'
