@@ -79,6 +79,9 @@ Showing who is live requires a Twitch application's client ID and secret in `.en
 (see [Settings](#settings)). With them, tracking also skips streams that are offline or outside
 MapleStory. Capture options and details: [commands reference](docs/commands.md).
 
+msxp can automatically detect Twitch username changes using saved account IDs.
+[Twitch rename setup and details](docs/streamer-username-changes.md#automatic-detection).
+
 ![Player profile showing recent pace, next-level estimates and EXP history](docs/images/player-profile.png)
 
 *Player profile with recent pace, next-level estimates and EXP history.*

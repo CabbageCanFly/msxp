@@ -46,7 +46,8 @@ The coordinator needs the updated code to acknowledge that pause.
 
 The 157-channel Helix batch was measured in a read-only check. The automatic
 apply, failure, and recovery paths are tested with synthetic rosters and mocked
-Twitch responses. A production automatic rename has not been exercised.
+Twitch responses. On December 22, 2026, the production tracker applied two verified
+renames on startup. Both old profile URLs redirected to their updated profiles.
 
 ## Manual rename
 
