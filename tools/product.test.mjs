@@ -1546,6 +1546,17 @@ test('character sort pills default to Level and sort by Name, Level and Last see
   }
 });
 
+test('Characters by Level break ties on EXP %, like Streamers; no reading ranks as 0% and unknown levels stay last',async()=>{
+  const at='2026-01-01T00:00:00Z',row=(channel,level,bp,extra={})=>({id:channel,channel,label:channel,level,last_seen_at:at,
+    reading:bp==null?null:{level:{value:level},bp,percentage:(bp/100).toFixed(2),timestamp:at},...extra});
+  // 'e' was read at 99% of Lv. 90, then its badge showed 91: it stands at the start of 91.
+  const characters=[row('a',91,5000),row('b',91,7500),row('c',92,100),row('d',91,null),row('f',null,null),
+    row('e',91,9900,{reading:{level:{value:90},bp:9900,percentage:'99.00',timestamp:at},display_level:{value:91,timestamp:'2026-01-01T00:01:00Z'}})];
+  const p=page('board',server([{characters,served_at:at}]).fetch,'?mode=characters');await settle();
+  assert.deepEqual(p.elements.entries.children.map(r=>r.dataset.character),['c','b','a','d','e','f']);
+  assert.deepEqual(p.elements.entries.children.map(r=>r.dataset.rank),[1,2,3,4,5,6]);
+});
+
 test('Last seen orders characters by saved EXP readings, ignoring newer character sightings',async()=>{
   const characters=[
     {...ALPHA,channel:'alpha',last_seen_at:'2026-01-01T00:00:00Z',reading:{timestamp:'2025-12-31T09:00:00Z'}},

@@ -330,7 +330,8 @@ function metricValue(p,key,minutes=windowMinutes) {
   return pace && pace.age>=0 && pace.age<=minutes*60?pace.estimates.exp_per_hour?.value.approximate ?? null:null;
 }
 // Level ties break on EXP % within the level (Lv. 65 at 75% ranks above Lv. 65 at 50%).
-function sortValue(p,key) { const value=metricValue(p,key);return key==='level' && value!=null?value+(shownReading(p.reading,p.display_level)?.bp ?? 0)/10000:value; }
+function levelOrder(p,level) { return level==null?null:level+(shownReading(p.reading,p.display_level)?.bp ?? 0)/10000; }
+function sortValue(p,key) { const value=metricValue(p,key);return key==='level'?levelOrder(p,value):value; }
 function ranked(players,key) {
   const rows=players.map(player=>({player,value:metricValue(player,key),order:sortValue(player,key)})).sort((a,b)=>(a.order==null)-(b.order==null)||(b.order??0)-(a.order??0)||a.player.channel.localeCompare(b.player.channel));
   let rank=null,previous=null;
@@ -581,7 +582,7 @@ function renderCharacters() {
   const all=data?.characters ?? [],matching=all.filter(r=>shown(!!r.online) && `${nameText(r)} ${r.channel} ${(r.previous_usernames ?? []).join(' ')}`.toLowerCase().includes(search));
   showJobCounts(matching.map(r=>r.job));
   const filtered=matching.filter(r=>jobMatches(r.job));
-  filtered.sort((a,b)=>(order==='level'?(b.level ?? -1)-(a.level ?? -1):order==='name'?a.label.localeCompare(b.label):
+  filtered.sort((a,b)=>(order==='level'?(levelOrder(b,b.level) ?? -1)-(levelOrder(a,a.level) ?? -1):order==='name'?a.label.localeCompare(b.label):
     (Date.parse(b.reading?.timestamp) || 0)-(Date.parse(a.reading?.timestamp) || 0)) || a.channel.localeCompare(b.channel) || a.id-b.id);
   const page=arrange(filtered.map((r,index)=>({...r,rank:index+1})),r=>!!r.online,order!=='name' && grouped()),rows=page.rows;
   const focus=document.activeElement?.closest?.('#entries a')?.getAttribute('href');
