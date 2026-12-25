@@ -208,3 +208,25 @@ with gaps of 10.4 and 9.7 minutes. Five separate causes, each fixed on its own:
 
 The learned badge reader was tried on these tiles and not used: resized to square it read 37 of 46, but one as 99.
 Live results after deployment are not measured yet. Private cases: `samples/twitch/fixed-misreads/stretched-hud/`.
+
+## Labels under a browser's sharing bar (2026-12-25)
+
+Streamer_U's browser showed its "is sharing a window" bar over the top pixel rows of the MP and EXP labels at 1080p.
+OCR still read `LV.` and `HP`, but no layout could form, so every capture was `missing_hud` for over three hours. The EXP
+text itself stays readable, first with the EXP number covered and later with the percentage covered.
+
+When neither the normal labels nor `tiny_layouts()` place a bar, `covered_layouts()` needs four things: a clean `LV` label,
+a clean `HP` label, the blue MP bar starting one step after `HP`, and the whole orange level badge in its box. The two
+label distances must agree within 2%, because a shifted label would cut the first EXP digit.
+
+| Check | Before | After |
+| --- | --- | --- |
+| 46 covered VOD frames over 3 hours: bar found | 0 | 45 |
+| The 46 EXP crops read by the server's reader | | 44 correct; 2 read a last `3` as `8` (0.05% high) |
+| Page rules replayed on 24 later frames | none shown | first 2 held for confirmation, 22 shown |
+| Time per capture on this stream, one worker, HUD cache on | 3.9 s | 0.9 s |
+| 385 saved frames from other streams | | 16 more real bars placed by the plain scan, no false bar |
+
+Missed frames are mostly a flashing or faded MP bar, or a black map change; an empty MP bar also stays `missing_hud`. A bar
+covering more of the digits than this one was not tested. Live results after deployment are not measured yet. Private
+cases: `samples/twitch/fixed-misreads/covered-labels/`.

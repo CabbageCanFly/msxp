@@ -164,17 +164,49 @@ def merge_layouts(candidates,size):
     return result
 
 
+def bar_start(pixels,left,right,y,colour):
+    """First x of four matching pixels in a row; compression can recolour a single one."""
+    run=0
+    for x in range(left,right):
+        run=run+1 if colour(*pixels[x,y]) else 0
+        if run==4:return x-3
+    return None
+
+
+def mp_blue(r,g,b):return b>=110 and b>1.2*g and b>1.8*r
+
+
+def covered_layouts(image,tokens):
+    """Something over the MP and EXP labels (a browser's "is sharing a window" bar): the clean LV and HP labels place
+    the same geometry when the blue MP bar starts one step after HP and the whole orange level badge is in its box.
+    The bar's edge sets the exact step."""
+    pixels=None;width,height=image.size;found=[]
+    for hp in (t for t in tokens if re.fullmatch('HP',t['text'],re.I)):
+        for lv in (t for t in tokens if re.fullmatch('LV[.:,]?',t['text'],re.I)):
+            step=(hp['x']-lv['x'])/1.9
+            if step<TINY_STEP or not .05*step<=hp['height']<=.12*step or lv['height']>.15*step:continue
+            y,start=round(hp['y']+.21*step),hp['x']+step
+            if y>=height or start+.1*step>=width:continue
+            pixels=pixels or image.convert('RGB').load()
+            blue=bar_start(pixels,round(start-.04*step),round(start+.04*step)+4,y,mp_blue)
+            if blue is None:continue
+            step=(blue-lv['x'])/2.9
+            if abs(blue-hp['x']-step)>.02*step:continue  # A label OCR shifted would cut the first EXP digit.
+            placed=[{**hp,'text':text,'x':blue+n*step,'confidence':0.} for n,text in ((-1,'HP'),(0,'MP'),(1,'EXP'))]
+            for candidate in layouts([lv,*placed],image.size,deduplicate=False):
+                region=candidate['regions']['level']
+                if region is None:continue
+                crop=image.crop(region.pixels(width,height));tile=level_tile_box(crop)
+                if tile and 0<tile[0]<tile[2]<crop.width and 0<tile[1]<tile[3]<crop.height:
+                    found.append({**candidate,'anchor_mode':'lv_hp_badge_mp_bar'})
+    return found
+
+
 def tiny_layouts(image,tokens):
     """A HUD too small for OCR to read all its HP/MP/EXP labels (6 px tall): the LV or HP label, the orange
     level badge and the left ends of the red HP and blue MP bars place the same geometry instead."""
     pixels=image.convert('RGB').load();width,height=image.size;found=[];badges=set()
-    def start(left,right,y,colour):
-        """First x of four matching pixels in a row; compression can recolour a single one."""
-        run=0
-        for x in range(max(0,left),min(width,right)):
-            run=run+1 if colour(*pixels[x,y]) else 0
-            if run==4:return x-3
-        return None
+    def start(left,right,y,colour):return bar_start(pixels,max(0,left),min(width,right),y,colour)
     for token in sorted(tokens,key=lambda t:label(t)!='HP'):
         name=label(token)
         if name not in ('LV','HP') or not 6<=token['height']<=TINY_STEP*.15:continue
@@ -185,7 +217,7 @@ def tiny_layouts(image,tokens):
         if y>=height:continue
         red=start(left,right,y,lambda r,g,b:r>=110 and r>2.5*max(g,b))
         if red is None:continue
-        blue=start(red+40,red+TINY_STEP,y,lambda r,g,b:b>=110 and b>1.2*g and b>1.8*r)
+        blue=start(red+40,red+TINY_STEP,y,mp_blue)
         if blue is None:continue
         step=blue-red
         if name=='LV':
@@ -270,7 +302,10 @@ def locate_from_tokens(image,pages):
     for tokens in pages:
         candidates.extend(layouts(tokens, image.size,deduplicate=False))
     # Both scales must contribute to uniqueness, including partly obscured HUDs.
-    found=merge_layouts(candidates or tiny_layouts(image,[t for tokens in pages for t in tokens]),image.size)
+    if not candidates:
+        tokens=[t for page in pages for t in page]
+        candidates=tiny_layouts(image,tokens) or covered_layouts(image,tokens)
+    found=merge_layouts(candidates,image.size)
     for candidate in found:
         region=candidate['regions']['level']
         if candidate.get('level_bottom_trimmed') and region is not None:
