@@ -132,7 +132,7 @@ All original capture pixels are retained losslessly; generated RGBA/PGM files ca
 | Two labelled pickup recordings, lossless video (508 MB) | `samples/browser-tracker/pickup-recordings/perion-b/`, `henesys-c/` | Not backed up; replay with that branch's `tools/pickup_recording.py` and each folder's `labels.json` |
 | Tiny and stretched status bars, 4 frames at 720p (2.7 MB) | `samples/twitch/fixed-misreads/tiny-hud/` | Private fixture commit `4e1cddb8`; restore with `msxp test-data`. Recreate with `tools/collect_hud_frames.py` from a stream with under 90 px between the HP and MP labels |
 | Stretched status bar, 3 live frames at 720p | `samples/twitch/fixed-misreads/stretched-hud/` | Not in the data repository yet |
-| Browser sharing bar over the MP and EXP labels, 3 frames at 1080p and 3 at 720p | `samples/twitch/fixed-misreads/covered-labels/` | Not in the data repository yet |
+| Browser sharing bar over the MP and EXP labels, 3 frames at 1080p and 3 at 720p | `samples/twitch/fixed-misreads/covered-labels/` | In the data repository since `69709ef7` |
 | Tail-less `y` status names, 2 frames at 1080p (2.7 MB) | `samples/twitch/fixed-misreads/untailed-y/` | Private fixture commit `4cb88aba`; restore with `msxp test-data`. Its `name_offsets` re-read each name with the crop moved a pixel or two; recreate with `tools/collect_hud_frames.py` from a name the OCR misreads by margin |
 | Safari browser replays (139 MB) | `samples/browser-tracker/safari-captures/` | Restore with `msxp test-data`; lossless HUD PNGs, original pickup archives and private labels |
 
