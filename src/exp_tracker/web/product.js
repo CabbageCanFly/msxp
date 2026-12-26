@@ -1345,8 +1345,9 @@ function drawPercentageHistory() {
   el('history-note').title='';
 }
 // Rows change about once per capture (~40 s each), so the list refreshes every 4 s, and every 30 s while
-// its tab is hidden (returning refreshes at once). Profiles and OBS overlays keep 2 s; their polls are small.
-function pollDelay() { return view!=='board'?2000:document.hidden?30000:4000; }
+// its tab is hidden (returning refreshes at once). An empty list retries after 1 s. Profiles and OBS overlays keep
+// 2 s; their polls are small.
+function pollDelay() { return view!=='board'?2000:document.hidden?30000:data?4000:1000; }
 // Rows a Streamers poll left out are as this page holds them apart from their ages, which move on with the clock.
 function aged(value,seconds) {
   if(Array.isArray(value))value.forEach(v=>aged(v,seconds));
@@ -1541,12 +1542,13 @@ if(view==='board') {
     if(typeof saved.onlineFirst==='boolean')onlineFirst=saved.onlineFirst;
     if(Number.isInteger(saved.pageLimit) && saved.pageLimit>PAGE)pageLimit=Math.min(saved.pageLimit,PAGE*40);
     if(Array.isArray(saved.jobFilter))jobFilter=[...new Set(saved.jobFilter.filter(p=>p && JOB_FILTERS.has(p)))];
-    // Coming back draws the rows the list last showed (ages moved on) instead of an empty list until the first poll.
-    const held=(()=>{try {return JSON.parse(sessionStorage.getItem('player-list-rows'));} catch {return null;}})(),away=Date.now()-held?.at;
-    if(held?.mode===boardMode && held.data && away>=0 && away<600000){
-      data=held.data;receivedAt=performance.now()-away;
-      queueMicrotask(()=>{renderBoard();delete document.body.dataset.loading;});  // Once the rest of this script has run.
-    }
+  }
+  // Every load in this tab draws the rows the list last showed (ages moved on) instead of an empty list until a poll
+  // succeeds, which on a phone can take several seconds. Only the filters above depend on how the visitor got here.
+  const held=(()=>{try {return JSON.parse(sessionStorage.getItem('player-list-rows'));} catch {return null;}})(),away=Date.now()-held?.at;
+  if(held?.mode===boardMode && held.data && away>=0){
+    data=held.data;receivedAt=performance.now()-away;
+    queueMicrotask(()=>{renderBoard();delete document.body.dataset.loading;});  // Once the rest of this script has run.
   }
   buildJobFilter();showJobFilter();
   el('job-panel').addEventListener('change',event=>{  // Ticking adds a pick, unticking removes it; the menu stays open.
@@ -1569,7 +1571,7 @@ if(view==='board') {
     const board={mode:boardMode,sort,characterSort,presence,windowMinutes,search:el('character-filter').value,jobFilter,pageLimit,onlineFirst};
     try {history.replaceState({...history.state,board},'');} catch {}
     try {sessionStorage.setItem('player-list',JSON.stringify(board));} catch {}
-    try {if(data && !failed)sessionStorage.setItem('player-list-rows',JSON.stringify({mode:shownMode,data,at:Date.now()-(performance.now()-receivedAt)}));} catch {}
+    try {if(data)sessionStorage.setItem('player-list-rows',JSON.stringify({mode:shownMode,data,at:Date.now()-(performance.now()-receivedAt)}));} catch {}
   });
   document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>selectBoard(button.dataset.mode)));
   el('character-filter').addEventListener('input',renderBoard);

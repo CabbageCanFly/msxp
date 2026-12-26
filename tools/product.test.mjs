@@ -28,7 +28,7 @@ function page(view='overlay',fetcher=()=>new Promise(()=>{}),search='',api=null,
   const characterSortButtons=['name','level','recent'].map(value=>Object.assign(new Element(),{dataset:{characterSort:value}}));
   const pathname=view==='overlay'?'/live/overlay/alpha':view==='board'?'/':'/stream/alpha';
   const modes=['streamers','characters'].map(mode=>{const button=new Element();button.dataset.mode=mode;return button;});
-  const context=vm.createContext({Intl,Date:clock,BigInt,AbortController,URL,URLSearchParams,ResizeObserver:class {observe(){}},Math:Object.assign(Object.create(Math),{random}),performance:{now:()=>0,getEntriesByType:()=>[{type:navigationType}]},
+  const context=vm.createContext({Intl,queueMicrotask,Date:clock,BigInt,AbortController,URL,URLSearchParams,ResizeObserver:class {observe(){}},Math:Object.assign(Object.create(Math),{random}),performance:{now:()=>0,getEntriesByType:()=>[{type:navigationType}]},
     location:{pathname,search,href:'http://127.0.0.1:8765'+pathname+search,origin:'http://127.0.0.1:8765'},innerWidth:390,innerHeight:700,
     history:{state:historyState,length:1,go:steps=>visits.push(['go',steps]),pushState:(s,t,u)=>{context.history.state=s;context.history.length++;visits.push(['push',String(u)]);},replaceState:(s,t,u)=>{context.history.state=s;visits.push(['replace',String(u)]);}},
     sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},
@@ -1818,6 +1818,24 @@ test('direct homepage visits and its own title start fresh even when the tab or 
     assert.equal(fresh.run('windowMinutes'),5);assert.equal(fresh.elements['character-filter'].value,'');
     assert.equal(fresh.run('jobFilter.length'),0);
   }
+});
+
+test('the list draws its last rows on every return, even after a failed poll, a long absence or a plain link',async()=>{
+  const settle=()=>new Promise(setImmediate),offline=async()=>{throw new Error('offline');},storage=new Map();let online=true;
+  const list=page('board',async()=>online?{ok:true,json:async()=>({players:[player()]})}:offline(),'',null,Math.random,undefined,storage);
+  await settle();assert.equal(list.elements.entries.children.length,1);
+  online=false;await list.run('poll()');assert.equal(list.elements.connection.textContent,'Reconnecting');
+  list.events.pagehide();
+  const saved=JSON.parse(storage.get('player-list-rows'));
+  for(const [query,minutes] of [['?restore=list',0],['?restore=list',11],['',0],['',600]]) {
+    storage.set('player-list-rows',JSON.stringify({...saved,at:saved.at-minutes*60000}));
+    const back=page('board',offline,query,null,Math.random,undefined,storage);await settle();
+    assert.equal(back.elements.entries.children.length,1,`${query} after ${minutes} min`);
+    assert.equal(back.timers.at(-1),4000);
+  }
+  // Rows of the other list are not shown, and an empty list asks again sooner.
+  const other=page('board',offline,'?mode=characters',null,Math.random,undefined,storage);await settle();
+  assert.equal(other.elements.entries.children.length,0);assert.equal(other.timers.at(-1),1000);
 });
 
 test('unavailable or malformed saved list settings keep the homepage link usable',()=>{
