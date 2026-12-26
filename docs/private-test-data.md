@@ -157,7 +157,7 @@ Measured on 2026-10-23 (labels are provisional visual transcriptions by one revi
 
 The one wrong pair is a 9 read as an 8: `1,241 [99.82%]` for `1,241 [99.92%]` at level 9. The EXP
 table contradicts it (1,241 / 1,242 = 99.92%), so later consistency checks can reject it once the level
-is known. The test marks it as a known misread; it fails loudly if the reader starts reading it right.
+is known. The test checks that the table still rejects that pair, or that the frame is read right.
 
 This test also catches a broken OCR environment. Every frame would come back rejected, as happened
 locally on 2026-10-23 when the RapidOCR environment lost `pip` and `certifi`. `msxp doctor` now runs the
@@ -179,6 +179,13 @@ What anyone can run instead:
 - the public suite: about 2,960 tests, 94% of `src/exp_tracker` (95% with the private tests);
 - their own real-world check: record a stream selected for testing, label frames in
   `tests/data/recorded_frames.json` style, and run `tools/extract_test_frames.py` and this test.
+
+Since 2026-12-26 the one exception in Git is `tests/data/digit-crops/`: 40 crops (98 KB) showing only EXP digits or an
+orange level badge, cut as the server cuts them. They have no names, faces or chat, and check that real digits read
+correctly on Linux too. They cannot test finding the status bar. The owner approved publishing them.
+
+GitHub runs every test without private data on each push (`.github/workflows/tests.yml`, `-m "not samples"`), on the
+server's Linux. Mark a new test that needs private data with `@pytest.mark.samples`, or it shows as a skip there.
 
 A shareable real-world set would need permission from the streamers in it, or a recording of your own
 gameplay. That is the one way to publish real frames.
@@ -241,15 +248,10 @@ one closest to any new threshold, and the worst one. Add them only after visuall
    git diff --cached | grep -i "<any new name>"
    ```
 
-## Lost on 2026-10-23
+## Removed on 2026-12-26
 
-An artifacts cleanup deleted `artifacts/live-benchmark/` and `artifacts/green-test-20261015-215403/`,
-crops of an Oct 15 live capture. They were the calibration and regression data of the **glyph-profile
-OCR experiment** (`private/test-data/ocr-evaluation/*glyph-profile*`, half of `private/test-data/exp-digits/bank.json`). The
-live tracker does not use that path. Those 68 tests now skip, saying which folders are missing.
-Restoring them needs a new live capture at that HUD scale: the remaining recordings use
-other scales, which those profiles reject by design.
-
+An artifacts cleanup on 2026-10-23 deleted the crops of an Oct 15 live capture that calibrated the **glyph-profile
+OCR experiment**. The live tracker does not use that path, so its 68 tests, which could only skip, were removed.
 
 ## Local level scenery fixture
 

@@ -12,13 +12,16 @@ until measurements establish a need for more infrastructure.
   to this repository. Report sample skips separately from passes. Changes confined to
   private, Git-ignored scripts do not require the full suite; run relevant self-checks
   or focused tests instead. Documentation-only changes do not require the suite.
+  While editing, `python -m pytest --quick` leaves out the tests that took 1 s or more last time; it never
+  replaces the full run before a commit. GitHub also runs every test without private data on each push.
 - Reuse normal pytest temporary storage; do not accumulate a new permanent `--basetemp` per run.
   Remove disposable browser profiles after review. Preserve unique fixtures separately from generated output;
   see `docs/private-test-data.md` for verified recovery from the private test-data repository.
 - Never hardcode expected sample readings in production code or infer character identity
   from level/EXP alone. Reject uncertain readings and preserve the last accepted state.
 - Do not add screenshots, crops, credentials, databases or logs to Git. Samples are
-  private fixtures; only generated synthetic fixtures may be committed.
+  private fixtures; only generated synthetic fixtures may be committed. The one exception is
+  `tests/data/digit-crops/`: crops showing only EXP digits or a level badge, never a name, face or chat.
 - When a fix addresses a real-footage edge case and you have access to the private test-data
   repository, also add 2-3 of its frames there as regressions, using a shallow sparse clone and never
   a full one; follow docs/private-test-data.md#adding-new-private-test-data. Without access, skip this step.
