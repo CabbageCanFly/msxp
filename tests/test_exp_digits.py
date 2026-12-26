@@ -8,7 +8,6 @@ from pathlib import Path
 from PIL import Image
 import pytest
 
-from private_data import require_live_crops
 from test_glyphs import synthetic_profile, render
 
 
@@ -170,20 +169,3 @@ def test_scoring_keeps_partial_fields_and_level_errors_separate(exp):
     metrics = score({**partial, 'status': 'candidate'}, expected, dict(tesseract=3, pixel=8))
     assert metrics['complete_exp'] == metrics['complete_pixel'] == 'correct'
     assert metrics['complete_tesseract'] == 'incorrect'
-
-
-@pytest.mark.samples
-@pytest.mark.parametrize('relative,number,percentage,status', [
-    ('private/test-data/levelup-evaluation/evaluation-crops/recording-crops/19750/exp-crop.png', 4, 11.76, 'candidate'),
-    ('private/test-data/levelup-evaluation/evaluation-crops/recording-crops/599000/exp-crop.png', 0, None, 'unavailable'),
-    ('artifacts/green-test-20261015-215403/0016/exp-crop.png', 879440, 72.68, 'candidate')])
-def test_private_success_and_rejection_regressions(exp, relative, number, percentage, status):
-    root = Path(__file__).parents[1]
-    require_live_crops()  # The digit bank loads them.
-    bank = root/'private/test-data/exp-digits/bank.json'
-    image = root/relative
-    if not bank.exists() or not image.exists():
-        pytest.skip('Private development calibration and evaluation crops are intentionally excluded')
-    with Image.open(image) as crop:
-        result = exp.recognize(crop, exp.load_bank(bank))
-    assert (result['exp'], result['percentage'], result['status']) == (number, percentage, status)

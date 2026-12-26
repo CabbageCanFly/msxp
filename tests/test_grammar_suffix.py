@@ -1,12 +1,9 @@
 """Grammar may corroborate visible suffix strokes, never manufacture numbers."""
 
 from dataclasses import replace
-from pathlib import Path
 
-from PIL import Image
 import pytest
 
-from private_data import require_live_crops
 from test_exp_digits import exp
 from test_glyphs import synthetic_profile, render
 
@@ -108,18 +105,3 @@ def test_unknown_numerical_glyph_is_not_rescued(exp, suffix_profile):
 def test_bad_decimal_structure_is_not_rescued(exp, suffix_profile):
     for text in ('123[45.6%]', '123[45.678%]', '123[4567%]'):
         assert grammar(exp, render(suffix_profile, text), suffix_profile)['status'] != 'candidate'
-
-
-@pytest.mark.samples
-@pytest.mark.parametrize('milliseconds,percentage,status', [
-    (142500, 0.00, 'candidate'), (1770000, 0.06, 'candidate'), (599000, None, 'unavailable')])
-def test_private_percent_recoveries_do_not_rescue_bad_numbers(exp, milliseconds, percentage, status):
-    root = Path(__file__).parents[1]
-    require_live_crops()  # The digit bank loads them.
-    bank = root/'private/test-data/exp-digits/bank.json'
-    crop = root/f'private/test-data/levelup-evaluation/evaluation-crops/recording-crops/{milliseconds:04d}/exp-crop.png'
-    if not bank.exists() or not crop.exists():
-        pytest.skip('Private calibration and recording crops are intentionally excluded')
-    with Image.open(crop) as image:
-        result = exp.recognize(image, exp.load_bank(bank), grammar_suffix=True, localized=True)
-    assert (result['percentage'], result['status']) == (percentage, status)

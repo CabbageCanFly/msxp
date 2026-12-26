@@ -46,30 +46,41 @@ def readers():
         resident.close();pool.close()
 
 
+def saved_frame(png):
+    from exp_tracker.runtime.video import Frame
+    return Frame(png,1,time.monotonic(),datetime.now(timezone.utc).isoformat())
+
+
+def server_read(readers,png,identity=None):
+    """One saved frame through the server's own capture path: resident OCR workers and layout-first HUD search."""
+    from exp_tracker.runtime.capture import capture_attempt
+    from exp_tracker.runtime.video import Source
+    class Session:
+        source_bytes=0
+        def __init__(self,*a,**kw):pass
+        def frame(self,**kw):return saved_frame(png)
+        def close(self):pass
+    pool,resident,requirements=readers
+    args=SimpleNamespace(timeout=10,max_age=600,ocr_timeout=30,ocr_python=OCR,save_crops=False,
+        output=ROOT/'private/not-written.jsonl',experimental_neural_level=True,layout_first_hud=True)
+    return capture_attempt(args,Source('file','saved-frame'),requirements,1,session_factory=Session,
+        resident=resident,tesseract=pool,identity=identity)
+
+
 @pytest.mark.parametrize('case',cases())
 def test_saved_stream_recognition_and_rejection(readers,case):
     from exp_tracker.identity.capture_identity import IdentityCapture
     from exp_tracker.identity.character_automation import name_evidence
     from exp_tracker.ocr.exp_grammar import interpret_exp
-    from exp_tracker.runtime.video import Frame,Source
     from restore_test_data import inside,installed_path
-    from exp_tracker.runtime.capture import capture_attempt
     path=inside(ROOT,installed_path(case['path']))
     if not path.is_file():pytest.skip('Private frame absent (msxp test-data)')
     with Image.open(path) as image:
         encoded=BytesIO();image.convert('RGB').save(encoded,'PNG',compress_level=1)
-    class Session:
-        source_bytes=0
-        def __init__(self,*a,**kw):pass
-        def frame(self,**kw):return Frame(encoded.getvalue(),1,time.monotonic(),datetime.now(timezone.utc).isoformat())
-        def close(self):pass
-    expected=case['expected'];pool,resident,requirements=readers
+    expected=case['expected'];_,resident,requirements=readers
     identity=IdentityCapture('streamer_a',confirmed=expected.get('confirmed_name'),known=expected.get('known_names',()),
                              reviewed_names=expected.get('reviewed_names', ())) if 'name' in expected else None
-    args=SimpleNamespace(timeout=10,max_age=600,ocr_timeout=30,ocr_python=OCR,save_crops=False,
-        output=ROOT/'private/not-written.jsonl',experimental_neural_level=True,layout_first_hud=True)
-    result=capture_attempt(args,Source('file',str(path)),requirements,1,session_factory=Session,
-        resident=resident,tesseract=pool,identity=identity)
+    result=server_read(readers,encoded.getvalue(),identity)
     if 'reject' in expected:
         assert result['reasons']==[expected['reject']]
         assert result['candidate'] is None and result['percentage_only_candidate'] is None
@@ -124,7 +135,7 @@ def test_saved_stream_recognition_and_rejection(readers,case):
                 box=[left+dx,top+dy,right,min(image.height,bottom+dy)]
                 with pytest.MonkeyPatch.context() as patch:
                     patch.setattr(capture_identity,'name_region',lambda *_:dict(box=box))
-                    shifted=state.inspect(dict(current=True,candidate=None,visual_level=None),Session().frame(),image,[{}],
+                    shifted=state.inspect(dict(current=True,candidate=None,visual_level=None),saved_frame(encoded.getvalue()),image,[{}],
                         lambda crop:neural_line(crop,OCR,30,resident=resident,metrics={}),requirements,max_age=600)['evidence']
                 assert shifted['name']==expected['name'],(dx,dy,shifted.get('first_read'))
                 found.add(shifted.get('repair'))

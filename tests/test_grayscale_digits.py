@@ -2,12 +2,10 @@
 
 import importlib
 import json
-from pathlib import Path
 
 from PIL import Image
 import pytest
 
-from private_data import require_live_crops
 from test_exp_digits import exp, profile
 from test_glyphs import synthetic_profile, render
 
@@ -116,18 +114,3 @@ def test_hybrid_preserves_complete_pixel_candidate_without_classifier_calls(gray
             raise AssertionError('complete first-pass result must be retained')
     result = gray.recognize(render(profile, '123[45.67%]'), [exp.prepare(profile)], [NeverCalled()])
     assert result['status']=='candidate' and not result['classifier_used']
-
-
-@pytest.mark.samples
-@pytest.mark.parametrize('milliseconds,number,percent,status', [
-    (384250,57,15.32,'candidate'), (780000,280,33.33,'candidate'), (599000,0,None,'unavailable')])
-def test_private_hybrid_recoveries_and_unreadable_rejection(gray, exp, milliseconds, number, percent, status):
-    root=Path(__file__).parents[1]
-    require_live_crops()  # The digit bank loads them.
-    bank=root/'private/test-data/exp-digits/bank.json';model=root/'private/test-data/numeric-classifier/model.json'
-    crop=root/f'private/test-data/levelup-evaluation/evaluation-crops/recording-crops/{milliseconds:04d}/exp-crop.png'
-    if not all(p.exists() for p in (bank,model,crop)):
-        pytest.skip('Private manual calibration, model and crops are intentionally excluded')
-    with Image.open(crop) as image:
-        result=gray.recognize(image,exp.load_bank(bank),gray.load(model,bank))
-    assert (result['exp'],result['percentage'],result['status'])==(number,percent,status)

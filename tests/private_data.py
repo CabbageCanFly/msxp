@@ -1,4 +1,4 @@
-"""Private test data that is never in Git: live-capture crops, and saved recordings of real streams.
+"""Private test data that is never in Git: saved recordings of real streams.
 
 Code and docs use only placeholder names (streamer_a, CharA, ...). Where the recordings exist, the private
 names.json maps each placeholder to its real name, and tests read an anonymized copy of the recordings, so
@@ -16,17 +16,9 @@ import tempfile
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-LIVE_CROPS = (ROOT / 'artifacts/live-benchmark', ROOT / 'artifacts/green-test-20261015-215403')
 RECORDINGS = Path('private/test-data/test-fixtures/runs')
 NAMES = ROOT / 'private/test-data/test-fixtures/names.json'
 ANONYMIZED = Path('private/test-data/test-fixtures/runs-public-names')
-
-
-def require_live_crops():
-    """Skip, like other private-sample tests, when the crops these labels and banks were built from are absent."""
-    missing = [path.name for path in LIVE_CROPS if not path.is_dir()]
-    if missing:
-        pytest.skip(f'Private live crops are absent ({", ".join(missing)}); see docs/private-test-data.md')
 
 
 @cache

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 from PIL import Image
 import pytest
@@ -144,10 +145,11 @@ def test_resolved_output_cannot_escape_through_symlink(collector, args, tmp_path
     elsewhere.mkdir()
     private = tmp_path / 'private'
     private.mkdir()
-    try:
-        (private / 'obscured-hud').symlink_to(elsewhere, target_is_directory=True)
-    except OSError:
-        pytest.skip('OS does not permit creating test symlinks')
+    link = private / 'obscured-hud'
+    if sys.platform == 'win32':  # A junction needs no special permission, unlike a symlink.
+        import _winapi
+        _winapi.CreateJunction(str(elsewhere), str(link))
+    else:link.symlink_to(elsewhere, target_is_directory=True)
     with pytest.raises(ValueError, match='Output must'):
         collector.prepare(args)
     assert not list(elsewhere.iterdir())
