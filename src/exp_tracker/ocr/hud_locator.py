@@ -5,6 +5,7 @@ No game assets or calibration ship here. Bank paths resolve relative to its JSON
 anchor_step is the HP-to-MP distance in that profile's development imagery.
 """
 
+from dataclasses import replace
 from itertools import combinations
 import math
 import os
@@ -176,9 +177,16 @@ def bar_start(pixels,left,right,y,colour):
 def mp_blue(r,g,b):return b>=110 and b>1.2*g and b>1.8*r
 
 
+def outline_end(pixels,left,right,y):
+    """First x of four darker pixels right after a gauge's white outline, which stays while a low MP bar blinks."""
+    for x in range(left,right):
+        if min(pixels[x-1,y])>=200 and all(max(pixels[n,y])<200 for n in range(x,x+4)):return x
+    return None
+
+
 def covered_layouts(image,tokens):
     """Something over the MP and EXP labels (a browser's "is sharing a window" bar): the clean LV and HP labels place
-    the same geometry when the blue MP bar starts one step after HP and the whole orange level badge is in its box.
+    the same geometry when the MP bar starts one step after HP and the whole orange level badge is in its box.
     The bar's edge sets the exact step."""
     pixels=None;width,height=image.size;found=[]
     for hp in (t for t in tokens if re.fullmatch('HP',t['text'],re.I)):
@@ -188,17 +196,20 @@ def covered_layouts(image,tokens):
             y,start=round(hp['y']+.21*step),hp['x']+step
             if y>=height or start+.1*step>=width:continue
             pixels=pixels or image.convert('RGB').load()
-            blue=bar_start(pixels,round(start-.04*step),round(start+.04*step)+4,y,mp_blue)
-            if blue is None:continue
-            step=(blue-lv['x'])/2.9
-            if abs(blue-hp['x']-step)>.02*step:continue  # A label OCR shifted would cut the first EXP digit.
-            placed=[{**hp,'text':text,'x':blue+n*step,'confidence':0.} for n,text in ((-1,'HP'),(0,'MP'),(1,'EXP'))]
+            left,right=round(start-.04*step),round(start+.04*step)
+            bar=bar_start(pixels,left,right+4,y,mp_blue) or outline_end(pixels,left,right,y)
+            if bar is None:continue
+            step=(bar-lv['x'])/2.9
+            if abs(bar-hp['x']-step)>.02*step:continue  # A label OCR shifted would cut the first EXP digit.
+            placed=[{**hp,'text':text,'x':bar+n*step,'confidence':0.} for n,text in ((-1,'HP'),(0,'MP'),(1,'EXP'))]
             for candidate in layouts([lv,*placed],image.size,deduplicate=False):
                 region=candidate['regions']['level']
                 if region is None:continue
                 crop=image.crop(region.pixels(width,height));tile=level_tile_box(crop)
                 if tile and 0<tile[0]<tile[2]<crop.width and 0<tile[1]<tile[3]<crop.height:
-                    found.append({**candidate,'anchor_mode':'lv_hp_badge_mp_bar'})
+                    # The dot of a half-covered "EXP." reads as '[' in front of the number; .03 would cut the first digit.
+                    exp=candidate['regions']['exp'];exp=replace(exp,x0=exp.x0+.01*step/width)
+                    found.append({**candidate,'regions':{**candidate['regions'],'exp':exp},'anchor_mode':'lv_hp_badge_mp_bar'})
     return found
 
 

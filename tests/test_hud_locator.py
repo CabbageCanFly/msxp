@@ -643,22 +643,24 @@ def test_a_tiny_hp_label_alone_still_needs_the_badge_and_both_bars(monkeypatch):
     assert hud.locate(stretched_hud(monkeypatch,('HP',),blue=False))==[]
 
 
-def covered_hud(monkeypatch,badge=True,blue=True,lv={},hp={}):
+def covered_hud(monkeypatch,badge=True,blue=True,outline=False,lv={},hp={}):
     """Live: a browser's "is sharing a window" bar hides the tops of MP and EXP, so OCR reads only LV and HP."""
     step=160;x,y=300,300;left=x+round(1.9*step);image=Image.new('RGB',(1200,400),(50,56,62))
     if badge:image.paste((240,120,20),(x+52,y+1,x+82,y+16))
     if blue:image.paste((5,150,225),(left+step,y+15,left+step+40,y+35))
+    if outline:image.paste((230,230,235),(left+step-3,y+15,left+step,y+35))
     tokens=[dict(text='LV.',x=x,y=y,width=27,height=20,confidence=.9)|lv,dict(text='HP',x=left,y=y-10,width=23,height=14,confidence=.8)|hp]
     monkeypatch.setattr(hud,'scan',lambda *args,**kwargs:[tokens,tokens])
     return image,left,step
 
 
-@pytest.mark.parametrize('lv',[{},dict(text='LV,')])
-def test_covered_mp_and_exp_labels_are_placed_from_lv_hp_badge_and_the_mp_bar(monkeypatch,lv):
-    image,left,step=covered_hud(monkeypatch,lv=lv)
+# Live: a low MP bar blinks dark, but its white outline stays.
+@pytest.mark.parametrize('change',[{},dict(lv=dict(text='LV,')),dict(blue=False,outline=True)])
+def test_covered_mp_and_exp_labels_are_placed_from_lv_hp_badge_and_the_mp_bar(monkeypatch,change):
+    image,left,step=covered_hud(monkeypatch,**change)
     found=hud.locate(image)
     assert len(found)==1 and found[0]['anchor_mode']=='lv_hp_badge_mp_bar' and found[0]['anchor_step']==pytest.approx(step)
-    assert found[0]['regions']['exp'].x0==pytest.approx((left+2.26*step)/1200) and found[0]['regions']['level'] is not None
+    assert found[0]['regions']['exp'].x0==pytest.approx((left+2.27*step)/1200) and found[0]['regions']['level'] is not None
 
 
 @pytest.mark.parametrize('change',[dict(badge=False),dict(blue=False),dict(lv=dict(height=36)),dict(hp=dict(text='HP5')),dict(hp=dict(x=610))])

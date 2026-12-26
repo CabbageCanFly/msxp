@@ -216,7 +216,7 @@ OCR still read `LV.` and `HP`, but no layout could form, so every capture was `m
 text itself stays readable, first with the EXP number covered and later with the percentage covered.
 
 When neither the normal labels nor `tiny_layouts()` place a bar, `covered_layouts()` needs four things: a clean `LV` label,
-a clean `HP` label, the blue MP bar starting one step after `HP`, and the whole orange level badge in its box. The two
+a clean `HP` label, the MP bar starting one step after `HP`, and the whole orange level badge in its box. The two
 label distances must agree within 2%, because a shifted label would cut the first EXP digit.
 
 | Check | Before | After |
@@ -227,6 +227,16 @@ label distances must agree within 2%, because a shifted label would cut the firs
 | Time per capture on this stream, one worker, HUD cache on | 3.9 s | 0.9 s |
 | 385 saved frames from other streams | | 16 more real bars placed by the plain scan, no false bar |
 
-Missed frames are mostly a flashing or faded MP bar, or a black map change; an empty MP bar also stays `missing_hud`. A bar
-covering more of the digits than this one was not tested. Live results after deployment are not measured yet. Private
+Streamer_V had the same bar at 720p. The first version, live from 23:26 Toronto time, read them again but skipped captures
+while their low MP bar blinked, because it looked only for blue; the gauge's white outline now marks the same spot. The dot of
+the half-covered `EXP.` was also read as a `[` before the number, so this fallback starts the EXP crop .01 step later (1 px at 720p).
+
+| Second version | Before | After |
+| --- | --- | --- |
+| Streamer_V, 70 live frames: read correctly | | 67 (3 not found, none wrong) |
+| Streamer_U, 48 VOD frames: bar found / read correctly | 47 / 45 | 48 / 46 |
+| Time per capture, 15 blinking frames, one worker, HUD cache on | 1.38 s | 0.49 s |
+| 388 saved frames from other streams | | 17 real bars placed, no false bar |
+
+Remaining misses are frames where OCR garbles the `LV` or `HP` label. A bar covering more of the digits was not tested. Private
 cases: `samples/twitch/fixed-misreads/covered-labels/`.
