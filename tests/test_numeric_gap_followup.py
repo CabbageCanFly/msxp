@@ -187,6 +187,7 @@ def saved_replay(store):
     return replay(store,'streamer_a',folders,as_of=now)
 
 
+@pytest.mark.samples
 def test_saved_streamer_a_boundary_and_recovered_gains_and_unchanged_source_records(tracking,monkeypatch):
     import exp_tracker.api.server as server_module
     from tests.test_server import request

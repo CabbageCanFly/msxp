@@ -102,6 +102,7 @@ def test_current_level_only_follows_the_visible_possible_level_without_changing_
     assert d.rolling_history('alpha',now=now)['current_level']==43
 
 
+@pytest.mark.samples
 @pytest.mark.parametrize('clock,folders,expected,boundary_gain',[
     ('2026-10-19T14:42:43.515014+00:00',['20261019T143653Z-028bbd29','20261019T144105Z-03f4aa88'],16038+3716,3716),
     ('2026-10-19T11:28:56.524233+00:00',['20261019T103818Z-62816188','20261019T112644Z-9a0733f3','20261019T112802Z-be8257c7'],16977+1275,1275),

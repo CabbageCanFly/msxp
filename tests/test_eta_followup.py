@@ -273,6 +273,7 @@ def test_historical_eta_replay_prunes_only_after_supported_intervals(tracking,mo
     assert result['observations'][-1]['percentage_review']['progress_eligible']
 
 
+@pytest.mark.samples
 @pytest.mark.parametrize('channel',['streamer_a','streamer_e'])
 def test_saved_followup_checkpoints(tmp_path,channel):
     path=recorded('private/test-data/test-fixtures/runs/20261018T195958Z-eee70469/streamer_a/93dddb3313a5445e86d7d12dd3fb9917/capture.jsonl'

@@ -79,6 +79,7 @@ def test_shipped_model_is_valid():
     assert data['version'] == 1 and len(data['weights']) == data['grid'] ** 2 + 1
 
 
+@pytest.mark.samples
 @pytest.mark.parametrize('folder', ['badge-digits', 'badge-digits-holdout'])  # Training set; never-trained VODs.
 def test_shipped_model_reads_checked_badges_without_wrong_levels(folder):
     folder = ROOT / 'private/training' / folder

@@ -210,6 +210,7 @@ def test_public_gain_and_pace_share_selected_character_segments(tracking,switch_
     assert any(g['start']==(NOW+timedelta(seconds=20)).isoformat() and g['end']==(NOW+timedelta(seconds=40)).isoformat() for g in rolling['chart_intervals']) is not switch_character
 
 
+@pytest.mark.samples
 @pytest.mark.parametrize('as_of,folders,expected,strict_expected,first_exp,last_exp',[
     ('2026-10-19T11:28:56.524233+00:00',['20261019T103818Z-62816188','20261019T112644Z-9a0733f3','20261019T112802Z-be8257c7'],18252,10375,549538,567790),
     ('2026-10-19T10:40:56.881611+00:00',['20261019T095936Z-ef8a3750','20261019T103818Z-62816188'],18162,17175,370489,388651)])

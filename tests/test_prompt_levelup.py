@@ -140,6 +140,7 @@ def test_public_projection_and_rolling_history_resume_without_trusted_writes(tra
     assert not store.db.execute('select 1 from observations').fetchone()
 
 
+@pytest.mark.samples
 def test_saved_streamer_a_first_new_level_and_two_punctuation_recoveries(tracking):
     from tests.test_cross_level_product import replay,SAVED
     from exp_tracker.history.product import player

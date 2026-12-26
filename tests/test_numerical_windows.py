@@ -258,6 +258,7 @@ def test_recent_window_replays_old_rotation_quarantine_before_retaining_one_hour
     assert result['gain']['approximate']==(7520*1497832//10000)-(7510*1497832//10000)
 
 
+@pytest.mark.samples
 @pytest.mark.parametrize('channel',['streamer_a','streamer_b'])
 def test_saved_live_failure_checkpoints_are_causal_read_only_regressions(tmp_path,channel):
     source=recorded('private/test-data/test-fixtures/runs/20261018T185429Z-fdb644c0/streamer_a/096543bcaabb45f18f07f30eebc4111e/capture.jsonl'

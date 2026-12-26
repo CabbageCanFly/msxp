@@ -146,6 +146,7 @@ def test_competing_or_stale_geometry_never_runs_field_ocr(modules,stale):
     assert result['reasons']==['local_receipt_age_exceeded' if stale else 'multiple_huds']
 
 
+@pytest.mark.samples
 @pytest.mark.parametrize('folder,suffix,count,before,after',[
     ('20261019T092547Z-0e1bd0f9','',60,43,54),
     ('20261019T092547Z-0e1bd0f9','b84401fd96444d2582dc724ee8310584',11,9,11),

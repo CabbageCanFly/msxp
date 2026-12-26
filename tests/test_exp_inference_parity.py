@@ -113,6 +113,7 @@ def saved_pairs():
     return pairs
 
 
+@pytest.mark.samples
 def test_exp_derived_outputs_match_for_saved_readings_and_synthetic_pairs(monkeypatch):
     pairs=saved_pairs()
     if not pairs:pytest.skip('private saved capture unavailable')

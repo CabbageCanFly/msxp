@@ -166,6 +166,7 @@ def replay(store,channel,folders,stop=None,as_of=None):
     return d,datetime.fromisoformat(max(stamps))
 
 
+@pytest.mark.samples
 def test_saved_level68_checkpoint_includes_old_level_and_restores_after_restart(tmp_path):
     db=tmp_path/'saved.sqlite3'
     with Store(db) as store:
@@ -186,6 +187,7 @@ def test_saved_level68_checkpoint_includes_old_level_and_restores_after_restart(
         assert player(d.snapshot('streamer_a',now=now,limit=640),now=now,recent_snapshot=d.recent_snapshot('streamer_a',now=now))['recent_windows']==p['recent_windows']
 
 
+@pytest.mark.samples
 def test_saved_65_to_66_and_unobserved_streamer_e_advancement(tmp_path):
     with Store(tmp_path/'saved.sqlite3') as store:
         d,now=replay(store,'streamer_a',['20261018T001050Z-b970792e'])
@@ -202,6 +204,7 @@ def test_saved_65_to_66_and_unobserved_streamer_e_advancement(tmp_path):
         assert old['tracked_exp']['approximate']>w['gain']['approximate']
 
 
+@pytest.mark.samples
 def test_unobserved_streamer_e_level_advance_retains_both_sides_but_no_transition_gain(tmp_path):
     with Store(tmp_path/'streamer_e.sqlite3') as store:
         d,_=replay(store,'streamer_e',['20261018T211439Z-794bf39d'],as_of=datetime.fromisoformat('2026-10-18T23:02:00+00:00'))

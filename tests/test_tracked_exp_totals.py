@@ -245,6 +245,7 @@ def test_rebuilding_one_published_channel_keeps_the_other_channels_entry(trackin
         assert server.publisher.entry('beta') is beta and server.publisher.entry('alpha')['tracked']['intervals']==2
 
 
+@pytest.mark.samples
 def test_saved_streamer_f_exact_discrepancy_is_fixed_and_nested_after_sqlite_restart(tmp_path):
     db=tmp_path/'streamer_f.sqlite3';as_of=datetime.fromisoformat('2026-10-19T01:03:54.273738+00:00')
     with Store(db) as store:

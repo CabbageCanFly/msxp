@@ -179,6 +179,7 @@ def test_saved_logs_are_read_once_in_run_order(tmp_path):
     assert [len(r) for r in logs]==[4,2] and logs[1][1]['attempted_at']==(NOW+timedelta(seconds=60)).isoformat()
 
 
+@pytest.mark.samples
 @pytest.mark.parametrize('channel',['streamer_f','streamer_e','streamer_a'])
 def test_saved_logs_match_full_replay_while_streamed(tmp_path,channel):
     """Real missing/malformed OCR, level-ups, rotation, restarts and long inactivity.

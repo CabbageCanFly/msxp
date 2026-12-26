@@ -240,6 +240,7 @@ def test_homepage_matches_card_presentation_without_mutating_publications(tracki
         assert p.entries==before
 
 
+@pytest.mark.samples
 @pytest.mark.parametrize('channel',['streamer_f','streamer_e','streamer_a'])
 def test_saved_publications_match_reference(tmp_path,clock,channel):
     # Read each file once: active rotation tails must not change this invocation's inputs.
@@ -268,6 +269,7 @@ def test_saved_publications_match_reference(tmp_path,clock,channel):
                 nested(server.publisher.entry(channel)['tracked'])
 
 
+@pytest.mark.samples
 def test_saved_publication_preserves_pruned_arithmetic_veto(tracking,clock,tmp_path):
     path,store,_=tracking
     clock.at=datetime.fromisoformat('2026-10-19T03:52:21.976670+00:00')

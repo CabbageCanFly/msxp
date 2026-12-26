@@ -28,7 +28,7 @@ addopts = "-n 8 --dist=worksteal"
 testpaths = ["tests"]
 pythonpath = ["src"]
 markers = [
-    "samples: requires private sample images and the local OCR engine",
+    "samples: requires private data (footage, crops or saved logs); GitHub leaves these out",
     "ocr: requires the local Tesseract engine",
 ]
 
