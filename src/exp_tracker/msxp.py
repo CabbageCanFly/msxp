@@ -80,7 +80,7 @@ msxp: MapleStory Classic EXP tracker
                  msxp health      missed captures in the last hour, and why
                  msxp cleanup     keep only the last 24 h of raw readings (add --apply)
                  msxp alert       Discord message when a live stream is stuck (see Alerts below)
-                 msxp test        run the test suite
+                 msxp test        run the test suite (--quick leaves out the slow tests)
                  msxp test-data   download only the private files needed by tests
                  msxp where       where your settings, database, logs and backups are
                  msxp logs        follow the log (on a server: tracker, api, cleanup or alert)

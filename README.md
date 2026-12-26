@@ -138,7 +138,7 @@ percentage is shown instead.
 | `msxp health` | Missed captures in the last hour, and why |
 | `msxp cleanup` | Keeps only the last 24 hours of raw readings (`--apply` to delete) |
 | `msxp alert` | Discord message when a live stream is stuck; `streamer LOGIN min MINUTES` sets its wait (`default` resets); `test`, `--dry-run`, `--watch`; server `on`, `status`, `off`, `remove` ([alerts](docs/vps-deployment.md#stuck-stream-alerts)) |
-| `msxp test` | Runs the test suite |
+| `msxp test` | Runs the test suite (`--quick` leaves out the slow tests while you are making changes) |
 | `msxp test-data` | Downloads only the required private test files; `--check` verifies installed files |
 | `msxp where` | Where the settings, database, logs and backups are |
 | `msxp logs` | Follow or browse logs; filter by time or text (on a server: `tracker`, `api`, `cleanup` or `alert`) |

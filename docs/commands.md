@@ -145,7 +145,11 @@ before capture restarts.
 
 ## Tests and private test data
 
-`msxp test` runs the test suite. With Node.js 18 or newer installed, it also runs the browser
+`msxp test` runs the test suite. `msxp test --quick` leaves out the tests that took 1 second or more the
+last time they ran on this PC, for quick checks while making changes; run the full suite before a commit.
+The first run on a new checkout has no saved timings yet, so it runs everything.
+
+With Node.js 18 or newer installed, it also runs the browser
 tracker's synthetic checks and the restored Safari capture replays, which skip when Node.js is
 absent. The replays use the page's own bundled OCR engine, so they give the browser's results on
 any machine.
